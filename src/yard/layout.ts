@@ -110,6 +110,12 @@ export const SHRINE = { x: 9.5, z: 14.5 };
 export const ROAST = { x: FIRE.x + 1.7, z: FIRE.z + 1.5 };
 /** Where you stand on the beach to skip stones; they fly along (dx, dz). */
 export const SKIP = { x: 22.5, z: 40.9, dx: 0, dz: 1 };
+/**
+ * The kitchen garden's fence, by where its corner posts stand: x0 against the music room's stone footing
+ * (0.15 proud of the wall), z0 in line with the room's back wall, x1 out where the pine past it leaves no
+ * gap a body fits through. (The rest of the garden is below, with the other things that stand in the way.)
+ */
+export const PLOT = { x0: MUSIC_WING.x1 + 0.24, x1: 38.05, z0: 10.9, z1: 13.85 };
 
 /** Footpaths as polylines; the terrain is painted and kept clear along them. */
 export const PATHS: [number, number][][] = [
@@ -394,7 +400,9 @@ const STILL_FITS = (p: Prop): boolean => {
   if (p.kind === "stone") return now > 0.12 && now < 0.6;
   return now > 0.5;
 };
-export const PROPS: Prop[] = scatter().filter((p) => !SHRINE_VIEW(p) && STILL_FITS(p));
+/** A flower that came up inside the garden's fence is left out: the plot is beds and a path. */
+const IN_GARDEN = (p: Prop): boolean => p.solid === 0 && p.x > PLOT.x0 - 0.2 && p.x < PLOT.x1 + 0.2 && p.z > PLOT.z0 - 0.2 && p.z < PLOT.z1 + 0.2;
+export const PROPS: Prop[] = scatter().filter((p) => !SHRINE_VIEW(p) && STILL_FITS(p) && !IN_GARDEN(p));
 
 // ---------- collisions ----------
 interface Circle {
@@ -492,22 +500,48 @@ function propSolids(): Solid[] {
   return out;
 }
 
-/** The garden behind the house: three rows of corn, three of pumpkins (skipped where a tree got there first). */
-export const GARDEN: { x: number; z: number; crop: "corn" | "pumpkin" }[] = [];
-for (let r = 0; r < 2; r++)
-  for (let i = 0; i < 3; i++) {
-    const x = 37.2 + i * 2.25, z = 9.6 + r * 2.1;
-    if (freeAt(x, z)) GARDEN.push({ x, z, crop: r === 0 ? "corn" : "pumpkin" });
-  }
-
+/*
+  The kitchen garden: a fenced plot against the music room's east wall, on the
+  level ground beside the house (further out the ground falls to the beach and
+  climbs to the hill, and crops and fence stood about on the slope at odd
+  heights). The wall is its west side; a low fence closes the other three, its
+  back run butting the wall's stone footing. A grass path runs in along the
+  wall, under the window, from a gateway between the front run's end and the
+  house; three beds of tilled soil run from the path to the east fence, corn
+  at the back and pumpkins in front (rows across the view, so each plant
+  shows: beds running away from it stacked their crops into one). Between the
+  beds is a furrow too narrow to step into.
+*/
+/** The beds, on the island's 16-texel grid (the ground draws their soil, view3d/yard/world.ts GROUND_CHUNK). */
+export const BEDS: { x0: number; z0: number; x1: number; z1: number; crop: "corn" | "pumpkin" }[] = [
+  { x0: 35.875, z0: 11.125, x1: 37.875, z1: 11.75, crop: "corn" },
+  { x0: 35.875, z0: 12, x1: 37.875, z1: 12.625, crop: "pumpkin" },
+  { x0: 35.875, z0: 12.875, x1: 37.875, z1: 13.5, crop: "pumpkin" },
+];
+/** Each plant in the beds, along the middle of its bed (scale: of the Kenney model). */
+export const GARDEN: { x: number; z: number; crop: "corn" | "pumpkin"; scale: number; rot: number }[] = BEDS.flatMap((b, j) => {
+  const n = b.crop === "corn" ? 4 : 3, step = (b.x1 - b.x0) / n, cz = (b.z0 + b.z1) / 2;
+  return Array.from({ length: n }, (_, i) => ({
+    // (a little off the line and each its own size and turn, as planted by hand)
+    x: b.x0 + step * (i + 0.5),
+    z: cz + ((i + j) % 2 ? 0.04 : -0.03),
+    crop: b.crop,
+    scale: b.crop === "corn" ? [1.7, 1.58, 1.74, 1.62][i] : [1.38, 1.2, 1.3][(i + j) % 3],
+    rot: i * 2.1 + j * 1.3,
+  }));
+});
 /**
- * The low fence running out from the sides of the two wings, along the line it
- * has always run (clear of the trees that grew up beside it): [x of the house
- * end, x of the far end]. (`z` is the rails; the fence model stands
- * FENCE_MODEL_Z further south of them.)
+ * The fence, run by run from post to post (a run's end posts stand on its ends; corners are shared): out
+ * from the wall at the back, down the east side, and along the front to the gateway, its end post in line
+ * with the beds' ends.
  */
-export const FENCE = { z: 12.39, west: [HOUSE.x0 - 0.1, HOUSE.x0 - 0.1 - 7.8], east: [HOUSE.x1 + 0.1, HOUSE.x1 + 0.1 + 7.8] };
-export const FENCE_MODEL_Z = 1.21;
+export const FENCE: { ax: number; az: number; bx: number; bz: number }[] = [
+  { ax: PLOT.x0, az: PLOT.z0, bx: PLOT.x1, bz: PLOT.z0 },
+  { ax: PLOT.x1, az: PLOT.z0, bx: PLOT.x1, bz: PLOT.z1 },
+  { ax: PLOT.x1, az: PLOT.z1, bx: BEDS[0].x0 + 0.06, bz: PLOT.z1 },
+];
+/** Half the thickness of the fence's posts and rails (the model's, at the size it is drawn). */
+const RAIL = 0.09;
 /** Firewood stacked against the game room's front wall, and the two pots either side of the door, in the lounge's porch. */
 export const WOODPILE = { x: GAME_WING.x0 + 0.95, z: GAME_WING.z1 + 0.75, rot: 1.57 };
 export const DOOR_POTS: { x: number; z: number }[] = [
@@ -536,9 +570,14 @@ export const OBSTACLES: Solid[] = [
   alongX(29.4, 22.6, -0.3, 0.3, 0.12),
   alongX(26.4, 40.2, 0.35, 0.26, 0.12),
   ...DOOR_POTS.map((p) => round(p.x, p.z, 0.44)),
-  bar((FENCE.west[0] + FENCE.west[1]) / 2, FENCE.z, 1, 0, Math.abs(FENCE.west[0] - FENCE.west[1]) / 2, 0.1, true),
-  bar((FENCE.east[0] + FENCE.east[1]) / 2, FENCE.z, 1, 0, Math.abs(FENCE.east[0] - FENCE.east[1]) / 2, 0.1, true),
-  ...GARDEN.flatMap((g) => (g.crop === "corn" ? [round(g.x - 0.5, g.z, 0.2), round(g.x + 0.5, g.z, 0.18)] : [round(g.x - 0.4, g.z + 0.1, 0.3), round(g.x + 0.55, g.z - 0.1, 0.25)])),
+  // the garden's fence (low: you can hop it), and its beds whole (you keep to the path), with an edge along
+  // their ends from fence to fence, so the path's side is straight, not round ends and furrows to snag on
+  ...FENCE.map((f): Solid => ({ ...f, r: RAIL, low: true })),
+  ...BEDS.map((b): Solid => {
+    const r = (b.z1 - b.z0) / 2, z = (b.z0 + b.z1) / 2;
+    return { ax: b.x0 + r, az: z, bx: b.x1 - r, bz: z, r };
+  }),
+  { ax: BEDS[0].x0 + 0.1, az: PLOT.z0, bx: BEDS[0].x0 + 0.1, bz: PLOT.z1, r: 0.1 },
   ...ISLET_PROPS.filter((p) => p.solid > 0).map((p) =>
     p.model === "tent_smallOpen" ? alongZ(p.x, p.z, p.rot, 0.4, 1.0) : p.model === "sign" ? alongX(p.x, p.z, p.rot, 0.28, 0.12) : round(p.x, p.z, p.model === "statue_head" ? 1.05 : p.solid),
   ),

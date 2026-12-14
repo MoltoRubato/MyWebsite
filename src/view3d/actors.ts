@@ -364,7 +364,10 @@ function petMaterial(kind: string): { mat: THREE.Material; w: number; h: number 
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.needsUpdate = true;
-  const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, alphaToCoverage: true });
+  // (a hard alpha cut, as the 2D view's nearest-neighbour sprite has. Alpha to coverage feathered the card's edge:
+  // soft in the multisampled picture, and at rest, where the card is drawn alone with no multisampling
+  // (roomgrid.ts drawOver), its edge pixels' alpha fell under the cut that pass keeps, and the outline lost pixels)
+  const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5 });
   mat.shadowSide = THREE.DoubleSide;
   const out = { mat, w: img.naturalWidth, h: img.naturalHeight };
   petMats.set(kind, out);
@@ -646,33 +649,44 @@ export class RedButton {
 }
 
 // ---------- interaction marker ----------
-export function makeMarker(): THREE.Sprite {
+/**
+ * The "use me" marker's own layer: at rest the room is drawn on its art's grid, where the marker would be a smear
+ * of a few texels; it is drawn over the finished picture at full resolution (view3d/index.ts, roomgrid.ts).
+ */
+export const MARKER_LAYER = 10;
+/** The 2D view's marker (game.ts): a gold triangle 14 room px across and 9 down. */
+const MARKER_W = 14, MARKER_H = 9;
+/**
+ * The "use me" marker: the 2D view's gold triangle as pixel art, `w` x `h` pixels of `unit` world units each
+ * (the rooms: room px; the island passes its own texels). A pixel is gold where the triangle covers half of it,
+ * so the sides step evenly and the two halves mirror.
+ */
+export function makeMarker(w = MARKER_W, h = MARKER_H, unit = U): THREE.Sprite {
   const c = document.createElement("canvas");
-  c.width = c.height = 64;
+  c.width = w;
+  c.height = h;
   const g = c.getContext("2d")!;
-  g.lineJoin = "round";
-  g.beginPath();
-  g.moveTo(10, 14);
-  g.lineTo(54, 14);
-  g.lineTo(32, 50);
-  g.closePath();
-  g.lineWidth = 9;
-  g.strokeStyle = "#1c1206";
-  g.stroke();
   g.fillStyle = "#e7a33e";
-  g.fill();
-  g.beginPath();
-  g.moveTo(18, 18);
-  g.lineTo(46, 18);
-  g.lineTo(32, 26);
-  g.closePath();
-  g.fillStyle = "#ffd98a";
-  g.fill();
+  const N = 16; // samples down each row
+  for (let r = 0; r < h; r++) {
+    for (let x = 0; x < w; x++) {
+      let cover = 0;
+      for (let i = 0; i < N; i++) {
+        const y = r + (i + 0.5) / N, inset = ((w / 2) * y) / h;
+        cover += Math.max(0, Math.min(w - inset, x + 1) - Math.max(inset, x));
+      }
+      if (cover / N >= 0.5) g.fillRect(x, r, 1, 1);
+    }
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, toneMapped: false, transparent: true }));
-  s.scale.set(0.62, 0.62, 1);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, toneMapped: false, transparent: true, opacity: 0.95 }));
+  s.scale.set(w * unit, h * unit, 1);
   s.renderOrder = 20;
+  s.layers.enable(MARKER_LAYER);
   s.visible = false;
   return s;
 }

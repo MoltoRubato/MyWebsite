@@ -385,17 +385,18 @@ describe("the edge of the chart", () => {
 
 describe("the low fence", () => {
   it("is vaulted by leaning on it squarely, and slid along otherwise", () => {
-    const F = L.FENCE;
-    const x = (F.west[0] + F.west[1]) / 2;
-    const { b, pos } = start(x, F.z + 1.5);
-    const log = go(b, pos, [0, -1], 2);
+    // the garden's back fence, from behind it: over onto the path along the house, or along it to the house
+    const z = L.PLOT.z0, x = (L.MUSIC_WING.x1 + L.BEDS[0].x0) / 2 + 0.07;
+    const { b, pos } = start(x, z - 1.5);
+    const log = go(b, pos, [0, 1], 2);
     expect(log.hop?.kind).toBe("vault");
-    expect(log.hop!.z).toBeLessThan(F.z - L.BODY);
+    expect(log.hop!.z).toBeGreaterThan(z + L.BODY);
     expect(roomAt(log.hop!.x, log.hop!.z)).toBe(true);
-    const side = start(x, F.z + 1.5);
-    const slid = go(side.b, side.pos, [0.75, -0.66], 1.5);
+    const x1 = L.PLOT.x1 - 0.6;
+    const side = start(x1, z - 1.5);
+    const slid = go(side.b, side.pos, [-0.75, 0.66], 1.5);
     expect(slid.hop).toBeNull();
-    expect(side.pos.z).toBeGreaterThan(F.z + L.BODY);
-    expect(side.pos.x).toBeGreaterThan(x + 2);
+    expect(side.pos.z).toBeLessThan(z - L.BODY);
+    expect(side.pos.x).toBeLessThan(x1 - 2);
   });
 });

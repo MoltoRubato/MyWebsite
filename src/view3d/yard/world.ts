@@ -80,9 +80,16 @@ const GRASS = [C(0x74b453), C(0x63a650), C(0x74b453), C(0x6aac4e), C(0x9bc246)];
   ragged pixel edges, not blends.
 */
 const r = (a: [number, number, number, number]): string => `vec4( ${a.map((v) => v.toFixed(1)).join(", ")} )`;
+/** The garden's beds in texels of the ground (x0, z0, x1, z1): `bed` is the one this texel is in, if any. */
+const BEDS_GLSL = L.BEDS.map((b) => {
+  const t = [b.x0, b.z0, b.x1, b.z1].map((v) => Math.round(v * TEXELS).toFixed(1));
+  return `if ( cell.x >= ${t[0]} && cell.y >= ${t[1]} && cell.x < ${t[2]} && cell.y < ${t[3]} ) bed = vec4( ${t.join(", ")} );`;
+}).join("\n  ");
 const GROUND_CHUNK = /* glsl */ `
 {
   vec2 cell = floor( vCelPos.xz * ${TEXELS.toFixed(1)} );
+  vec4 bed = vec4( 0.0 );
+  ${BEDS_GLSL}
   // (the borders wander a little, in steps of a 2-texel block: ragged edges, not a speckled seam)
   float j = ( celHash( floor( cell / 2.0 ) ) - 0.5 ) * 0.2;
   float h = vCelPos.y;
@@ -107,6 +114,17 @@ const GROUND_CHUNK = /* glsl */ `
     art = celArt( ${r(RECT.sand)}, uv );
     // now and then a tuft of the turf hangs over onto the sand, a texel or two wide
     if ( h > beach - rise && celHash( floor( cell / vec2( 2.0, 1.0 ) ) + 41.0 ) < 0.14 ) art = celArt( ${r(RECT.grass)}, uv ) * vec3( 0.78, 0.84, 0.8 );
+  } else if ( bed.z > 0.0 ) {
+    // a garden bed: tilled soil, the paths' dirt turned darker and richer, in ridges along the bed (each lit
+    // on its near side, a dark furrow after it), inside a texel of darker earth all round
+    art = celArt( ${r(RECT.dirt)}, uv ) * vec3( 0.8, 0.69, 0.64 );
+    vec2 l = cell - bed.xy, sz = bed.zw - bed.xy;
+    bool down = sz.y > sz.x;
+    float across = down ? l.x : l.y, along = down ? l.y : l.x, wide = down ? sz.x : sz.y, span = down ? sz.y : sz.x;
+    float k = mod( across - 1.0, 3.0 );
+    if ( k > 1.5 ) art *= 0.76;
+    else if ( k < 0.5 ) art *= 1.1;
+    if ( across < 0.5 || along < 0.5 || across > wide - 1.5 || along > span - 1.5 ) art = celArt( ${r(RECT.dirt)}, uv ) * vec3( 0.64, 0.56, 0.56 );
   } else if ( vGround + j > 0.5 ) {
     art = celArt( ${r(RECT.dirt)}, uv );
     // the edge of the path: a texel or two of darker earth under the grass
@@ -941,6 +959,8 @@ export interface Placement {
   scale?: number;
   /** Non-uniform squash: [x, y, z] multipliers on top of scale. */
   stretch?: [number, number, number];
+  /** A lean about the copy's own z axis (radians, before `rot`): +x end up. A fence section follows a slope with it. */
+  tilt?: number;
 }
 export interface ModelOpts {
   sway?: number;
@@ -956,7 +976,7 @@ export async function instances(name: string, places: Placement[], opts: ModelOp
   const parts = await loadModel(name);
   const group = new THREE.Group();
   group.name = name;
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), yAxis = new THREE.Vector3(0, 1, 0);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), qt = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), yAxis = new THREE.Vector3(0, 1, 0), zAxis = new THREE.Vector3(0, 0, 1);
   // (tall things fade, a copy at a time, when one stands between the camera and the player: one amount
   // per copy, shared by all of the model's parts; index.ts sets it. The parts' own buffers are shared.)
   const fade = opts.hole ? new THREE.InstancedBufferAttribute(new Float32Array(places.length), 1) : null;
@@ -978,6 +998,7 @@ export async function instances(name: string, places: Placement[], opts: ModelOp
       const ground = opts.float ? 0 : L.groundAt(pl.x, pl.z);
       p.set(pl.x, ground + (pl.y ?? 0), pl.z);
       q.setFromAxisAngle(yAxis, pl.rot ?? 0);
+      if (pl.tilt) q.multiply(qt.setFromAxisAngle(zAxis, pl.tilt));
       s.set(sc * st[0], sc * st[1], sc * st[2]);
       mesh.setMatrixAt(i, m.compose(p, q, s));
     });
@@ -1128,6 +1149,8 @@ export function buildGrass(count: number): THREE.InstancedMesh {
     q.setFromAxisAngle(yAxis, R() * Math.PI);
     const k = 0.65 + R() * R() * 1.3;
     s.set(0.8 + R() * 0.8, k, 1);
+    // (none in the garden's tilled beds; asked after the tuft's draws, so every other tuft stays where it was)
+    if (L.BEDS.some((b) => x > b.x0 - 0.06 && x < b.x1 + 0.06 && z > b.z0 - 0.06 && z < b.z1 + 0.06)) continue;
     mesh.setMatrixAt(n, m.compose(p, q, s));
     mesh.setColorAt(n, c);
     n++;
@@ -1796,28 +1819,40 @@ async function campfire(x: number, z: number): Promise<THREE.Group> {
   return g;
 }
 
+/**
+ * The Nature Kit's fence sections, as the garden's fence uses them: the size a section is drawn at (its
+ * length, before it is stretched to fit a run), how far in from a section's end the middle of its end post
+ * is, and how far its rails lie from the model's middle (all but the first as shares of a section).
+ */
+const FENCE_LEN = 2.6, POST = 0.035, RAIL_Z = 0.465;
+
 /** One-off Kenney models around the landmarks (fire circle, tent, canoe, fences...). */
 export async function buildDressing(): Promise<THREE.Group> {
   const g = new THREE.Group();
   g.name = "dressing";
-  const F = L.FIRE, H = L.HOUSE, D = L.DOOR;
+  const F = L.FIRE, D = L.DOOR;
   const fence: Placement[] = [];
-  // a low fence runs out from both corners of the house
-  for (let i = 0; i < 3; i++) {
-    fence.push({ x: H.x0 - 1.4 - i * 2.6, z: L.FENCE.z + L.FENCE_MODEL_Z, scale: 2.6 });
-    fence.push({ x: H.x1 + 1.4 + i * 2.6, z: L.FENCE.z + L.FENCE_MODEL_Z, scale: 2.6 });
-  }
+  L.FENCE.forEach((f, i) => {
+    // the garden's fence, a run at a time: whole sections stretched to fit, the end posts on the run's ends
+    // (so two runs share each corner post), each section tilted to stand on the ground at both its posts
+    const len = Math.hypot(f.bx - f.ax, f.bz - f.az), dx = (f.bx - f.ax) / len, dz = (f.bz - f.az) / len;
+    const n = Math.max(1, Math.round(len / FENCE_LEN));
+    // (the model's posts are 0.07 of a section wide at its ends: the run is drawn that much past its corners)
+    const e = (POST * len) / (n - 2 * POST), sec = (len + 2 * e) / n, rot = Math.atan2(-dz, dx);
+    for (let k = 0; k < n; k++) {
+      const t0 = -e + k * sec, at = (t: number): number => L.groundAt(f.ax + dx * t, f.az + dz * t);
+      const h0 = at(t0 + sec * POST), h1 = at(t0 + sec * (1 - POST)), mid = t0 + sec / 2;
+      // (the rails lie along the model's edge, RAIL_Z of a section in from its middle: its middle goes that far
+      // the other way; one run of two at each corner sits a hair lower, so the shared post's faces never meet)
+      const x = f.ax + dx * mid + Math.sin(rot) * RAIL_Z * FENCE_LEN, z = f.az + dz * mid + Math.cos(rot) * RAIL_Z * FENCE_LEN;
+      const y = (h0 + h1) / 2 - L.groundAt(x, z) - (i % 2) * 0.02;
+      fence.push({ x, z, y, rot, scale: FENCE_LEN, stretch: [sec / FENCE_LEN, 1, 1], tilt: Math.atan2(h1 - h0, sec * (1 - 2 * POST)) });
+    }
+  });
   const stones: Placement[] = [];
   for (let i = 0; i < 5; i++) stones.push({ x: D.x + Math.sin(i * 1.7) * 0.35, z: D.z + 2.1 + i * 1.15, rot: i * 1.3, scale: 1.25, y: 0.02 });
-  const garden: Placement[] = [], corn: Placement[] = [], pumpkins: Placement[] = [];
-  for (let r = 0; r < 2; r++)
-    for (let i = 0; i < 3; i++) {
-      const x = 37.2 + i * 2.25, z = 9.6 + r * 2.1;
-      if (!L.freeAt(x, z)) continue;
-      garden.push({ x, z, scale: 2.2, rot: Math.PI / 2, y: 0.02 });
-      if (r === 0) corn.push({ x: x - 0.5, z, scale: 1.7 }, { x: x + 0.5, z, scale: 1.55 });
-      else pumpkins.push({ x: x - 0.4, z: z + 0.1, scale: 1.5, rot: i }, { x: x + 0.55, z: z - 0.1, scale: 1.2, rot: i * 2 });
-    }
+  const corn: Placement[] = [], pumpkins: Placement[] = [];
+  for (const g of L.GARDEN) (g.crop === "corn" ? corn : pumpkins).push({ x: g.x, z: g.z, scale: g.scale, rot: g.rot });
   const parts = await Promise.all([
     instances("campfire_stones", [{ x: F.x, z: F.z, scale: 3.1 }]),
     campfire(F.x, F.z),
@@ -1833,7 +1868,6 @@ export async function buildDressing(): Promise<THREE.Group> {
     signposts([{ x: 29.4, z: 22.6, scale: 3.0, rot: -0.3 }, { x: 26.4, z: 40.2, scale: 2.6, rot: 0.35 }]),
     instances("fence_simple", fence, { hole: true }),
     instances("path_stoneCircle", stones, { shadow: false }),
-    instances("crops_dirtDoubleRow", garden, { shadow: false }),
     instances("crops_cornStageC", corn, { sway: 0.08, hole: true }),
     instances("crop_pumpkin", pumpkins),
     instances("pot_large", L.DOOR_POTS.map((p) => ({ x: p.x, z: p.z, scale: 1.7 }))),

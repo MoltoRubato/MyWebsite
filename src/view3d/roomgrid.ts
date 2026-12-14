@@ -358,6 +358,30 @@ export class RoomGrid {
     r.autoClear = auto;
   }
 
+  /**
+   * Draw what is on `layer` (the "use me" marker) through `view` straight onto the screen, over the picture
+   * `present` left there: after it, at full resolution, as the 2D view draws the marker over everything.
+   */
+  drawTop(scene: THREE.Scene, view: THREE.OrthographicCamera, layer: number): void {
+    const r = this.renderer, cam = this.overCam;
+    cam.copy(view);
+    cam.layers.set(layer);
+    cam.updateMatrixWorld();
+    cam.updateProjectionMatrix();
+    const back = scene.background, auto = r.autoClear, sm = r.shadowMap.autoUpdate;
+    scene.background = null;
+    r.autoClear = false;
+    r.shadowMap.autoUpdate = false;
+    try {
+      r.setRenderTarget(null);
+      r.render(scene, cam);
+    } finally {
+      r.shadowMap.autoUpdate = sm;
+      r.autoClear = auto;
+      scene.background = back;
+    }
+  }
+
   dispose(): void {
     // (its depth texture goes with it: the target owns it)
     this.low?.dispose();

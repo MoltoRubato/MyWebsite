@@ -204,7 +204,7 @@ export function init(g: GameApi): void {
   });
   panelInner.addEventListener("scroll", updatePanelFade, { passive: true });
   document.querySelectorAll<HTMLElement>("[data-nav]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", (e) => {
       const k = btn.getAttribute("data-nav");
       if (k === "menu") {
         setMenu(!header.classList.contains("nav-open"));
@@ -220,6 +220,9 @@ export function init(g: GameApi): void {
         game?.toggleSound(btn);
       } else if (k === "mode") {
         game?.toggleViewMode();
+        // a click or tap hands the keys back to the game (so Space or Enter does not flip the view again);
+        // a keyboard press keeps its focus
+        if (e.detail > 0) btn.blur();
       } else if (k === "home") {
         game?.travelTo("lounge");
         setMenu(false);

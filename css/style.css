@@ -129,7 +129,9 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
   border:8px solid transparent;border-image:var(--kit-slot) 8 fill;image-rendering:pixelated;
   font:13px 'Silkscreen',monospace;letter-spacing:1px;cursor:pointer}
 .hd-mode:active{transform:none}
-.hd-mode:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* keyboard focus lights the key, as hover does (a ring drawn round the slot read as a cheap box) */
+.hd-mode:focus-visible{outline:none}
+.hd-mode:focus-visible .hm-thumb{border-image-source:var(--kit-btn-gold-hover)}
 .hd-mode[disabled]{opacity:.4;cursor:not-allowed}
 /* -4px: the labels sit on the key's face (the top 16px of the key sprite, under
    its 2px outline), with three pixels of gold above and below the letters */

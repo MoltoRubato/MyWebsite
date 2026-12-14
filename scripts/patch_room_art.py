@@ -20,6 +20,10 @@ patch sets fixed pixels. Art pixels are 2x2 room px; coordinates below are room 
   red cushion button (Theme Sorter singles, Basement 108): its four reds and two inks, cut down
   from 12 x 8 to 6 x 5 art pixels. Two 8 x 8 frames side by side: up, and pressed (the dome a
   pixel lower and shorter).
+- lounge front door: the floor inside the doorway was drawn up to a fifth brighter, as if daylight came
+  in, and the gap in the wall below it held a pale stone step. Both read as light through the door, at
+  night too. The lit wood goes back to the floor's own colours (each lit colour is a floor colour times
+  one of two tints, BRIGHT) and the step becomes the floor (it repeats every PERIOD px). The mat stays.
 
 Usage: python scripts/patch_room_art.py
 """
@@ -101,6 +105,51 @@ OLD_SHADOW = (552, 428, 8, 18)
 FOOT = 446
 
 
+# --- lounge front door ------------------------------------------------------
+# room px, end exclusive. The doorway's floor runs x 416..480. Its light fades in over BAND_ROWS and its
+# two outer columns each side (BRIGHT[0]); inside them, DOOR_ROWS are brighter still (BRIGHT[1]).
+DOOR_X = (416, 480)
+BAND_ROWS = (356, 364)
+DOOR_ROWS = (364, 428)
+DOOR_STEP_ROWS = (428, 448)  # the gap in the wall under the doorway
+DOOR_CLEAN_ROWS = (300, 356)  # unlit floor above, for its colours and the step's pixels
+BRIGHT = ((1.101, 1.097, 1.043), (1.203, 1.192, 1.089))  # per channel, fitted: every lit colour is within 4 of one
+# the mat's own colours, which the light never touched
+MAT = {(90, 88, 103), (177, 186, 115), (110, 125, 97)}
+# the plank lines' two darks in the brighter light land close together, so they are paired by hand
+DARK_LINES = {(156, 97, 73): (128, 78, 66), (156, 104, 73): (128, 84, 66)}
+
+
+def unbright_door(im: Image.Image) -> None:
+    """The lounge doorway's floor in the floor's own colours, and the step under it floor too."""
+    px = im.load()
+    x0, x1 = DOOR_X
+    floor = {px[x, y][:3] for x in range(x0, x1) for y in range(*DOOR_CLEAN_ROWS)}
+    back: dict[tuple, tuple] = {}
+
+    def unlit(x: int, y: int, level: int) -> None:
+        c = px[x, y]
+        k = c[:3]
+        if k in floor or k in MAT:
+            return  # unlit already (a second run), or the mat
+        key = (k, level)
+        if key not in back:
+            t = BRIGHT[level]
+            hand = DARK_LINES.get(k) if level == 1 else None
+            back[key] = hand or min(floor, key=lambda n: sum((k[i] - t[i] * n[i]) ** 2 for i in range(3)))
+        px[x, y] = back[key] + (c[3],)
+
+    for y in range(*BAND_ROWS):
+        for x in range(x0, x1):
+            unlit(x, y, 0)
+    for y in range(*DOOR_ROWS):
+        for x in range(x0, x1):
+            unlit(x, y, 0 if x < x0 + 2 or x >= x1 - 2 else 1)
+    for y in range(*DOOR_STEP_ROWS):
+        for x in range(x0, x1):
+            px[x, y] = px[x, y - 4 * PERIOD]
+
+
 def put(im: Image.Image, x: int, y: int, c: tuple) -> None:
     for dy in range(2):
         for dx in range(2):
@@ -160,6 +209,11 @@ def main() -> None:
     for x, top in SHADOW_COLS:
         for y in range(top, FOOT, 2):
             put(im, x, y, SHADOW)
+    im.save(base, optimize=True)
+
+    base = ROOMS / "LoungeRoom_base.png"
+    im = Image.open(base).convert("RGBA")
+    unbright_door(im)
     im.save(base, optimize=True)
 
 

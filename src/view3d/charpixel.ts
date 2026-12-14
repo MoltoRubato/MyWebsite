@@ -79,8 +79,14 @@ const FLAT_TO: [number, number] = [0.95, 1.35];
 const FIT_MIN = 0.8, FIT_MAX = 1.4;
 /** The figure's depth is taken this many voxels toward the camera, so the floor at its feet never cuts a row of its soles. */
 const DEPTH_LIFT = 1.5;
-/** How deep (voxels) a figure's picture reaches either side of its middle: body, swinging arms and the lift above. */
-const DEEP = 6;
+/**
+ * How deep (voxels) a figure's picture reaches either side of its middle: body, swinging arms and the lift above,
+ * and the head's round sides, which lean back from it. (At 6 a figure beside another sliced into its head along a
+ * straight line where their depths crossed.)
+ */
+const DEEP = 12;
+/** How far (voxels) a figure may be set back behind another: under its lift, so the floor never reaches its soles. */
+const BACK_MAX = 1;
 /**
  * A walk seen end on (the figure shows its front or back) is drawn with this share of its fore-and-aft stride. Seen
  * from the side the stride opens the legs as wide as the sprite's walk frames; seen from the front the same stride
@@ -703,6 +709,12 @@ function hook(scene: THREE.Scene): void {
     prev.call(this, renderer, sc, camera, target);
     const set = figures.get(scene);
     if (!set) return;
+    // (a draw that cannot see the figures (the room's pass for its painted cards or its marker, roomgrid.ts) leaves
+    // them as the last draw that could: each figure's tile, place and setting apart are that draw's)
+    for (const f of set) {
+      if (!camera.layers.test(f.quad.layers)) return;
+      break;
+    }
     for (const f of set) {
       // the first time: start compiling the figures' programs (off the main thread where the browser can), so the
       // first figure to arrive does not stop the picture while they build
@@ -825,8 +837,10 @@ export class PixelFigure {
   /**
    * Two figures crossing on screen would cut through each other texel by texel where their depths interleave
    * (stripes across a face as one walks past the other). Each figure's depth is its own relief about its middle,
-   * so where two overlap they are set apart along the line of sight, half each, until the nearer one's deepest
-   * texel is in front of the other's nearest: the nearer is drawn whole over the other, as the 2D picture does.
+   * so where two overlap they are set apart along the line of sight until the nearer one's deepest texel is in
+   * front of the other's nearest: the nearer is drawn whole over the other, as the 2D picture does. The one behind
+   * goes back no further than its lift above the floor (any more and the floor hides its feet); the nearer one
+   * comes forward the rest.
    */
   static apart(set: Set<PixelFigure>): void {
     const live: PixelFigure[] = [];
@@ -841,8 +855,9 @@ export class PixelFigure {
         if (p[0] >= q[2] || q[0] >= p[2] || p[1] >= q[3] || q[1] >= p[3]) continue;
         const gap = b.dist + b.shift - DEEP * b.vox - (a.dist + a.shift + DEEP * a.vox);
         if (gap >= 0) continue;
-        a.shift += gap / 2;
-        b.shift -= gap / 2;
+        const back = Math.min(-gap / 2, BACK_MAX * b.vox);
+        a.shift += gap + back;
+        b.shift += back;
       }
     for (const f of set) (f.quad.material as THREE.ShaderMaterial).uniforms.uShift.value = f.shift;
   }

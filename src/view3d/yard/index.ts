@@ -12,7 +12,7 @@ import type { YardFrame } from "../../yard/types";
 import { CharActor, lightAt, makeMarker } from "../actors";
 import { ATLAS_URL } from "./art";
 import { addHook, CEL, cel, celLambert, figureLight, loadAtlas } from "./cel";
-import { figureMarkPass, HULL, markFigure, OVERLAY, WATERLINE, type PixelFrame } from "./pixel";
+import { figureMarkPass, HULL, markFigure, OVERLAY, TEXEL, WATERLINE, type PixelFrame } from "./pixel";
 import { Puffs } from "./puffs";
 import { COLLAR, Marks, RIPPLE, WAKE } from "./marks";
 import { buildBuoy, buildDressing, buildGrass, buildLake, buildLandmarks, buildNature, buildSky, buildTerrain, buildWater, FADE_ORDER, kitModel, makeNoiseTexture, modelGroup, shared, TWIN_CAP, type FadeOne, type Landmarks } from "./world";
@@ -272,8 +272,8 @@ export function createYard(grassCount: number, shadowSize: number, parts?: YardP
   // it and short, so it lights the one carrying it and not a pool of grass round them
   const lantern = new THREE.PointLight(0xffe8cc, 0, 1.5, 1);
   scene.add(lantern);
-  const marker = makeMarker();
-  marker.scale.set(0.8, 0.8, 1);
+  // (the rooms' gold triangle, drawn on the island's own grain: 11 x 7 texels, one pixel of art each)
+  const marker = makeMarker(11, 7, TEXEL);
   scene.add(marker);
 
   // ---- campfire ----

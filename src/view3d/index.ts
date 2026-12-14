@@ -15,7 +15,7 @@ import * as A from "../assets";
 import { buildRoom, type RoomBuild } from "./room3d";
 import { ROOM_DEFS } from "./roomdefs";
 import { PITCH, SY, SZ, U } from "./materials";
-import { CARD_LAYER, CharActor, PetActor, RedButton, SpeakerActor, TvScreen, makeMarker } from "./actors";
+import { CARD_LAYER, MARKER_LAYER, CharActor, PetActor, RedButton, SpeakerActor, TvScreen, makeMarker } from "./actors";
 import { pixelSnap } from "./charpixel";
 import { RoomGrid, stageBackdrop, type FlatCanvas } from "./roomgrid";
 import * as YL from "../yard/layout";
@@ -418,8 +418,9 @@ export function create(canvas: HTMLCanvasElement, stage: HTMLElement): View3D {
     if (btn) button.update(btn.x, btn.y, s.btnDown, s.time);
     marker.visible = !!s.marker && blend > 0.5;
     if (s.marker) {
+      // (where the 2D view has it, game.ts: its top `off` over the feet, 9 px tall, bobbing 3 px down and up)
       const bob = Math.sin(s.time * 4.2) * 3;
-      marker.position.set(s.marker.x * U, (s.marker.off + 4 + bob) * U * SY, s.marker.y * U * SZ + 0.05);
+      marker.position.set(s.marker.x * U, (s.marker.off - 4.5 - bob) * U * SY, s.marker.y * U * SZ + 0.05);
     }
   }
 
@@ -741,9 +742,11 @@ export function create(canvas: HTMLCanvasElement, stage: HTMLElement): View3D {
         // (the lounge's dog and cat are paintings, a blur on the art's grid: drawn over it at full resolution)
         const cards: THREE.Object3D[] = [];
         for (const a of petActors) if (a.group.visible && a.card?.visible) cards.push(a.card);
-        grid.draw(scene, cards);
+        // (and the "use me" marker, a smear of texels on the grid: drawn over the finished picture, sharp)
+        grid.draw(scene, [...cards, marker]);
         if (cards.length) grid.drawOver(scene, camera, CARD_LAYER);
         grid.present(m, onFlat ? flatCanvas : null);
+        if (marker.visible) grid.drawTop(scene, camera, MARKER_LAYER);
       }
       watchdog(m < 1);
     },
