@@ -975,7 +975,9 @@ export const ROOM_DEFS: Record<RoomKey, RoomDef3D> = {
         frontH: 30,
         model: [
           // (its back edge both drawn rows deep, 309 and 310: from 331 it lost the first, a hairline edge)
-          { x: [486, 602], z: [330, 346], h: [18, 21] },
+          // (and its front edge both drawn rows of its bottom outline deep, 327 and 328: from 18 high it stopped a row
+          // short, and on the room px grid the floor showed through under it)
+          { x: [486, 602], z: [330, 346], h: [17, 21] },
           // (the left end's side, seen past the router as the camera turns, its outline's dark, not a light column)
           { x: [486, 492], z: [331, 346], h: [0, 18], top: false, left: { col: 486.5 } },
           { x: [596, 602], z: [331, 346], h: [0, 18], top: false },

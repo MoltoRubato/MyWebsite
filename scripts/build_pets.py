@@ -356,24 +356,65 @@ def paste(cell: np.ndarray, art: np.ndarray, x: int, y: int) -> None:
 # store each art pixel 2x2, as the character sheets do (the 2D game draws them a canvas pixel to a sheet pixel).
 SHEETS = {
     # rows of frames: idle, then petted; per frame the view and where the hand is (None: no hand)
+    # (idle: the order src/sprites.ts PET's sequences count on, and actors.ts PET_IDLE reads for the 3D figure)
     "dog": dict(
         cell=21,
-        idle=[("R", None), ("R_wag", None)],
+        # still, tail up, breathing out (her head a pixel lower), both, a blink
+        idle=[("R", None), ("R_wag", None), ("R+low", None), ("R_wag+low", None), ("R+blink", None)],
         petted=[("R_happy_wag", (4, 0)), ("R_happy", (5, 1))],
     ),
     "cat": dict(
         cell=15,
-        idle=[("L_sleep", None), ("L_twitch", None)],
+        # asleep, an ear twitching, breathing in (his back a pixel higher), awake, awake breathing in
+        idle=[("L_sleep", None), ("L_twitch", None), ("L_sleep+in", None), ("L", None), ("L+in", None)],
         petted=[("L_up", (0, 0)), ("L_up2", (1, 1))],
     ),
 }
 
 
 def art_of(pet: dict, name: str) -> np.ndarray:
+    if "+" in name:  # a drawn view and a small change to it: "R+low"
+        base, change = name.split("+", 1)
+        return CHANGES[change](art_of(pet, base), pet)
     if name == "R_happy_wag":  # the happy face on the wagging body
         happy, wag = pixels(pet["R_happy"], pet["palette"]), pixels(pet["R_wag"], pet["palette"])
         return np.concatenate([happy[:11], wag[11:]])
     return pixels(pet[name], pet["palette"])
+
+
+def head_low(a: np.ndarray, pet: dict) -> np.ndarray:
+    """The dog's head a pixel lower (breathing out): its rows over the neck, 0-9, moved down one onto it."""
+    out = a.copy()
+    out[:10] = 0
+    src = a[:10]
+    keep = src[..., 3] > 0
+    out[1:11][keep] = src[keep]
+    return out
+
+
+def blink(a: np.ndarray, pet: dict) -> np.ndarray:
+    """The dog's eye shut: the two pixels the happy face draws its shut eye with (row 5, columns 10 and 11)."""
+    out = a.copy()
+    out[5, 10:12, :3] = pet["palette"]["D"]
+    out[5, 10:12, 3] = 255
+    return out
+
+
+def back_in(a: np.ndarray, pet: dict) -> np.ndarray:
+    """The cat's back a pixel higher (breathing in): each column of it, 9-14, grown up a pixel (its outline lifted,
+    the colour under it run up after it)."""
+    out = a.copy()
+    for c in range(9, 15):
+        rows = np.nonzero(a[:, c, 3])[0]
+        if len(rows) < 2 or rows[0] == 0:
+            continue
+        t = rows[0]
+        out[t - 1, c] = a[t, c]
+        out[t, c] = a[t + 1, c]
+    return out
+
+
+CHANGES = {"low": head_low, "blink": blink, "in": back_in}
 
 
 def build_sheet(kind: str) -> Image.Image:
@@ -413,7 +454,9 @@ FIGURES = {
         views=dict(F="F", R="R", B="B", L="~R"),
         shut=dict(F="F_happy", R="R_happy", B="B", L="~R_happy"),
         head=lambda P: P[:, 1] >= 9.0,
-        budget=dict(torso=520, head=620),
+        # her tail, curled on the floor behind her (the R view's first columns): its own part, so it can wag
+        tail=lambda P: (P[:, 2] <= -5.25) & (P[:, 1] >= 1.5) & (P[:, 1] <= 7.5),
+        budget=dict(torso=520, head=620, tail=120),
     ),
     "cat": dict(
         views=dict(F="F", R="~L", B="B", L="L"),
@@ -604,17 +647,24 @@ def bake(kind: str, notes: list[str]) -> dict:
     near = blur(head_in.astype(np.float32), 1.0 / CELL)
     head = occ & (near > 0.25)
     body = occ & (near < 0.75)
+    split = [("torso", body), ("head", head)]
+    seams = {"head": occ & (np.abs(near - 0.5) < 0.2)}
+    if "tail" in fig:  # (the same way off the body: overlapping it a voxel across their seam)
+        tail_in = fig["tail"](Pall).reshape(shape)
+        near_t = blur(tail_in.astype(np.float32), 1.0 / CELL)
+        split = [("torso", body & (near_t < 0.75)), ("head", head), ("tail", occ & (near_t > 0.25) & ~head)]
+        seams["tail"] = occ & (np.abs(near_t - 0.5) < 0.2)
     parts = []
     tris = 0
     origin = np.array([VW / 2, 0.0, VW / 2])
-    for name, part in (("torso", body), ("head", head)):
+    for name, part in split:
         pos, nrm, tri = mesh_part(part, lo, fig["budget"][name])
         tris += len(tri)
         pts = lo + np.argwhere(part) * CELL
         if name == "torso":
             pivot = np.array([0.0, 2.0, float(pts[:, 2].mean())])
-        else:  # where the head meets the body
-            seam = lo + np.argwhere(occ & (np.abs(near - 0.5) < 0.2)) * CELL
+        else:  # where the head (or the tail) meets the body
+            seam = lo + np.argwhere(seams[name]) * CELL
             pivot = seam.mean(0)
         q = np.round((pos + origin) * UNIT).astype("<i2")
         n = np.clip(np.round(nrm * 127), -127, 127).astype(np.int8)

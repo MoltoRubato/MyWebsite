@@ -64,8 +64,8 @@ export function getRigModel(key: string): RigModel | null {
   return null;
 }
 
-/** The people with models (public/assets/chars3d). */
-const BAKED = ["Player", "Alex", "Bob", "DJ", "Dino", "Drod", "Girl", "Gojo"];
+/** The people and the pets with models (public/assets/chars3d), by sprite key. */
+const BAKED = ["Player", "Alex", "Bob", "DJ", "Dino", "Drod", "Girl", "Gojo"].map((n) => "char_" + n).concat(["pet_dog", "pet_cat"]);
 let restAsked = false;
 /**
  * Once the first figure has its model, the others are fetched while the page is idle (a few small files), so a
@@ -74,14 +74,14 @@ let restAsked = false;
 function fetchTheRest(): void {
   if (restAsked) return;
   restAsked = true;
-  const go = (): void => BAKED.forEach((n) => getRigModel("char_" + n));
+  const go = (): void => BAKED.forEach((k) => getRigModel(k));
   const idle = (globalThis as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
   if (idle) idle(go, { timeout: 4000 });
   else setTimeout(go, 1500);
 }
 // ...and not only then: as soon as this code is here (preload.ts brings the 3D code in while the page is idle), so
 // the people are fetched before 3D is first switched on and each is a figure from its first frame, not a flat
-// stand-in that dissolves into one a moment later.
+// stand-in that dissolves into one a moment later. The pets come with them.
 if (typeof document !== "undefined") fetchTheRest();
 
 // ---------- materials ----------
@@ -154,6 +154,13 @@ export class CharRig {
   goal = Number.NaN;
   /** The node that turns the whole figure to `yaw` (the pixel pass may draw it turned a little otherwise). */
   readonly turn = new THREE.Group();
+  /** A pet's tail joint (a pet with one: the dog), on the body; null for the rest. */
+  readonly tail: THREE.Group | null = null;
+  /** How far the tail is raised (radians, about the figure's left-right axis): posed in `apply`. */
+  tailLift = 0;
+  /** How far the head sits lower than built (voxels; a pet breathing out): posed in `apply`. */
+  headDrop = 0;
+  private headBase = new THREE.Vector3();
   private hips = new THREE.Group();
   private torso = new THREE.Group();
   private arms: THREE.Group[] = [];
@@ -185,9 +192,17 @@ export class CharRig {
     this.hips.add(this.torso);
     mesh("torso", this.torso);
     this.head.position.copy(part("head").pivot).sub(tp);
+    this.headBase.copy(this.head.position);
     this.torso.add(this.head);
     mesh("head", this.head);
-    // (a pet has no arms or legs of its own: a body and a head)
+    // (a pet has no arms or legs of its own: a body and a head, and the dog a tail)
+    if (model.parts.has("tail")) {
+      const tail = new THREE.Group();
+      tail.position.copy(part("tail").pivot).sub(tp);
+      this.torso.add(tail);
+      mesh("tail", tail);
+      this.tail = tail;
+    }
     for (let i = 0; i < 2 && model.parts.has("arm0"); i++) {
       const arm = new THREE.Group();
       arm.position.copy(part("arm" + i).pivot).sub(tp);
@@ -217,6 +232,11 @@ export class CharRig {
     this.torso.rotation.set(p.torsoPitch, p.torsoYaw, p.torsoRoll);
     this.torso.scale.y = p.breath;
     this.head.rotation.set(p.headPitch, p.headYaw, p.headRoll);
+    this.head.position.set(this.headBase.x, this.headBase.y - this.headDrop, this.headBase.z);
+    // (a pet's breath is a big one, its back rising a whole pixel: its head rides up on it, not swells with it)
+    if (!this.arms.length) this.head.scale.y = 1 / p.breath;
+    // (it lies behind the body, toward -z: turned this way about x its tip rises)
+    if (this.tail) this.tail.rotation.set(this.tailLift, 0, 0);
     for (let i = 0; i < this.arms.length; i++) {
       this.arms[i].rotation.set(-p.armSwing[i], 0, LEG_SIDE[i] * p.armOut[i]);
       const leg = this.legs[i], base = this.legBase[i];

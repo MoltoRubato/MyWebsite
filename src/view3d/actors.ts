@@ -155,6 +155,14 @@ export interface PoseOpts {
   shadowW?: number;
   /** Hold the eyes open (0) or shut (1), instead of blinking now and then. */
   eyes?: number;
+  /** (a pet) Its body's height, as breathing scales it (1 as built), instead of the people's slow breath. */
+  breath?: number;
+  /** (a pet) Head and body held still, not glancing about (the cat asleep). */
+  still?: boolean;
+  /** (a pet with a tail) How far its tail is raised, radians. */
+  tail?: number;
+  /** (a pet) How far its head sits lower, voxels (breathing out). */
+  headDrop?: number;
 }
 
 const lightN = new THREE.Vector3(), camAt = new THREE.Vector3(), feetAt = new THREE.Vector3();
@@ -193,6 +201,8 @@ export class CharActor {
   private anim: AnimState = newAnimState();
   // where it went last frame: the way it faces and how fast its feet go
   private lastPos = new THREE.Vector3(Number.NaN, 0, 0);
+  /** In a room: its spot on the floor as the 2D game has it (update), what its steps and facing are read from. */
+  private walked = new THREE.Vector3();
   private lastDir: Dir | "" = "";
   private facing = 0;
   private speed = 0;
@@ -230,6 +240,9 @@ export class CharActor {
   update(key: string, x: number, y: number, dir: Dir, moving: boolean, frame: number, yaw: number, dt: number, opts?: PoseOpts): void {
     // the 2D game draws the sprite 2px below the feet point; the figure stands centred on it
     this.group.position.set(x * U, 0, (y + (opts?.drop ?? 2) - (opts?.back ?? 3) * this.depth()) * U * SZ);
+    // (where it walks is where it stands in the 2D game: the step back as the room gains depth is no walk, and
+    // read as one it turned a figure caught mid-stride round to walk away as the view switched)
+    this.walked.set(x * U, 0, y * U * SZ);
     this.pose(key, dir, moving, frame, yaw, dt, opts);
   }
 
@@ -254,7 +267,7 @@ export class CharActor {
     const depth = this.depth();
     // ground speed (voxels a second) and the way it is going, from where it got to since last frame
     const scale = VOXEL * (this.room ? 1 : FREE_SCALE);
-    const p0 = this.lastPos, p1 = this.group.position;
+    const p0 = this.lastPos, p1 = this.room ? this.walked : this.group.position;
     const dx = p1.x - p0.x, dz = p1.z - p0.z;
     const step = Math.hypot(dx, dz) / scale; // voxels
     // first frame, a jump (a new room, a teleport), or back after a while unseen: in again through the door it left
@@ -294,6 +307,10 @@ export class CharActor {
       const p = stepAnim(this.anim, { dt, moving, gait: opts.gait ?? (moving ? "walk" : "idle"), heading, sit: !!opts.sit, swim: !!opts.swim, paddle: opts.paddle, throwing: opts.throwing, speed: moving ? this.speed : 0 }, idleNoise);
       p.yaw -= yaw; // the tilt node already turned to the camera
       if (opts.eyes != null) p.blink = opts.eyes;
+      if (opts.breath != null) p.breath = opts.breath;
+      if (opts.still) p.headPitch = p.headYaw = p.headRoll = p.torsoPitch = p.torsoYaw = p.torsoRoll = 0;
+      this.rig.tailLift = opts.tail ?? 0;
+      this.rig.headDrop = opts.headDrop ?? 0;
       this.rig.apply(p);
       this.rig.goal = heading - yaw; // (where it is turning to: the pixel pass turns a sprite about in one go)
       // (out on the island it casts none: its soft shadow, drawn off the pixel grid, was a blurred smudge beside the
@@ -378,6 +395,27 @@ export const CARD_LAYER = 9;
 const HAND_AT: Record<string, [number, number][]> = { dog: [[4, 0], [5, 1]], cat: [[0, 0], [1, 1]] };
 const HAND_W = 10, HAND_H = 7;
 /**
+ * What each frame of a pet's sheet shows, for its figure to do the same (scripts/build_pets.py SHEETS, src/sprites.ts
+ * PET): `shut` its eyes shut (the figure's shut-eyed picture: the dog's happy face, the cat asleep), `tail` the
+ * dog's tail up, `low` breathing out (the dog's head a pixel lower) or in (-1, the cat's back a pixel higher).
+ * (The dog's blink stays 2D only: the figure's shut eyes are her happy face, tongue out.)
+ */
+interface PetLook {
+  shut?: boolean;
+  tail?: boolean;
+  low?: number;
+}
+const PET_LOOK: Record<string, { idle: PetLook[]; petted: PetLook[] }> = {
+  dog: { idle: [{}, { tail: true }, { low: 1 }, { tail: true, low: 1 }, {}], petted: [{ shut: true, tail: true }, { shut: true }] },
+  cat: { idle: [{ shut: true }, { shut: true }, { shut: true, low: -1 }, {}, { low: -1 }], petted: [{}, {}] },
+};
+/**
+ * A breath: the dog's head a voxel lower breathing out, the cat's body a seventh taller breathing in (his back,
+ * about 7 voxels up, a voxel higher); and how high the dog's tail lifts (radians). (A joint lands on whole pixels
+ * in the picture: a move under half a voxel shows as none.)
+ */
+const HEAD_DROP = 1, BACK_RISE = 1 / 7, TAIL_UP = 0.75;
+/**
  * How far (room px) each pet steps back as the room gains depth (PoseOpts.back). Its base reaches 6.2 voxels toward
  * the camera of the view the 2D room shows (build_pets.py prints it), and the figure, tipped back toward the lens,
  * draws that edge 2 sin(VIEW_ELEVATION) px lower per voxel (the camera looks down at 45 degrees, the tip takes 0.36
@@ -410,7 +448,7 @@ function cardMaterial(tex: THREE.Texture): THREE.Material {
 
 /**
  * A pet: a figure as the people are, baked from its four views (scripts/build_pets.py), facing the way its 2D
- * sprite does. Its sheet's frame stands in for it until the model has come. Petted, the dog shuts her eyes and the
+ * sprite does. Its sheet's frame stands in for it until the model has come, and while the room is pressed flat. Petted, the dog shuts her eyes and the
  * cat opens his (the figure's shut-eyed picture is the happy dog and the sleeping cat), and a hand pats its head.
  */
 export class PetActor {
@@ -419,6 +457,10 @@ export class PetActor {
   private card: THREE.Mesh | null = null;
   private cardGeo: THREE.BufferGeometry | null = null;
   private hand: THREE.Mesh | null = null;
+  /** The breath and the tail, eased toward what the sheet's frame shows (the figure moves, not jumps, between). */
+  private breath = 1;
+  private drop = 0;
+  private tail = 0;
 
   constructor() {
     this.group.add(this.fig.group);
@@ -436,16 +478,29 @@ export class PetActor {
     const cfg = PET[kind];
     if (!cfg) return;
     const petted = state === "petted";
+    const anim = petted ? cfg.petted : cfg.idle, n = anim.seq.length;
+    const look = PET_LOOK[kind]?.[petted ? "petted" : "idle"][anim.seq[((frame % n) + n) % n]] ?? {};
+    const ease = 1 - Math.exp(-dt * 16);
+    const low = look.low ?? 0;
+    this.drop += (Math.max(0, low) * HEAD_DROP - this.drop) * ease;
+    this.breath += (1 + Math.max(0, -low) * BACK_RISE - this.breath) * ease;
+    this.tail += ((look.tail ? TAIL_UP : 0) - this.tail) * ease;
     this.fig.update("pet_" + kind, x, y, kind === "cat" ? "left" : "right", false, 0, yaw, dt, {
       pet: true,
       drop: 0,
       back: PET_BACK[kind] ?? 3,
       shadowW: w * 0.92,
-      eyes: kind === "cat" ? (petted ? 0 : 1) : petted ? 1 : 0,
+      eyes: look.shut ? 1 : 0,
+      breath: this.breath,
+      headDrop: this.drop,
+      still: !!look.shut && kind === "cat",
+      tail: this.tail,
     });
-    const shown = CharActor.blend >= 0.02;
+    // (the figure stands in once the room has any depth, as the people's do; pressed flat (the first moments of a
+    // switch either way) the 2D sprite's frame is drawn, as theirs is, so the pet never drops out of the picture)
+    const flat = CharActor.blend < 0.02 || !this.fig.hasModel;
 
-    // ---- the stand-in: the sheet's frame on a card, until the model has come ----
+    // ---- the stand-in: the sheet's frame on a card, while the room is flat or until the model has come ----
     const tex = sheetTexture(cfg.img);
     if (!this.card && tex) {
       this.cardGeo = quadGeo(w * U, h * U * SY);
@@ -455,7 +510,7 @@ export class PetActor {
       this.group.add(this.card);
     }
     if (this.card && tex) {
-      this.card.visible = shown && !this.fig.hasModel;
+      this.card.visible = flat;
       const img = tex.image as { width: number; height: number };
       const [sx, sy] = petCell(cfg, petted ? "petted" : "idle", frame);
       setUV(this.cardGeo!, sx / img.width, sy / img.height, (sx + cfg.fw) / img.width, (sy + cfg.fh) / img.height);
@@ -473,7 +528,7 @@ export class PetActor {
     }
     if (this.hand) {
       const at = HAND_AT[kind];
-      this.hand.visible = petted && shown && !!at && !!this.fig.hasModel;
+      this.hand.visible = petted && !!at;
       if (this.hand.visible) {
         const n = cfg.petted.seq.length;
         const [hx, hy] = at[cfg.petted.seq[((frame % n) + n) % n] % at.length];

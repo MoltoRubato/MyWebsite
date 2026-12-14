@@ -7,12 +7,13 @@
    of colours where the art has a few dozen. At rest (the home view,
    view3d/index.ts) the room is drawn the way the island is
    (yard/pixel.ts): into a small target, one target pixel (a texel)
-   to one art pixel, through the room camera with its eye on whole
-   texels, so every texel lands on one pixel of the art and takes
-   that pixel's colour; then scaled up with hard edges, the eye's
-   left-over fraction put back in whole device pixels. The figures
-   see the target's `pixelArt` mark (charpixel.ts) and draw one texel
-   to a sprite pixel on the same grid.
+   to one room px (half an art pixel), through the room camera with
+   its eye on whole art pixels, so every art pixel lands on 2 x 2
+   texels and they take that pixel's colour; then scaled up with hard
+   edges, the eye's left-over fraction put back in whole device
+   pixels. The figures see the target's `pixelArt` mark (charpixel.ts)
+   and draw a sprite pixel as 2 x 2 texels, on whole texels: they step
+   a room px at a time, as the 2D view moves them, not an art pixel.
 
    A few things in a room are painted, not pixel art (the lounge's
    dog and cat): on the grid they would be a blur of a few texels.
@@ -29,7 +30,9 @@ import * as THREE from "three";
 import { PIXEL_NEAREST } from "./materials";
 
 /** One art pixel (2 room px) in world units, across and up the home view (U = 1/32 a room px). */
-const TEXEL = 2 / 32;
+const ART = 2 / 32;
+/** Texels to an art pixel: a texel is a room px. */
+const SUB = 2;
 
 /*
   The stage's backdrop: radial-gradient(120% 90% at 50% 30%, #1b2233 0%, #0c0f17 70%, #070910 100%)
@@ -102,7 +105,7 @@ uniform float uOver;
 uniform vec2 uSize, uCenter, uOffset, uBuf;
 uniform float uScale, uMix, uFlat;
 // the 2D canvas: its top left corner (buffer px from the top left) and buffer px to a canvas px; the room's
-// framing on it (canvas px offset, canvas px to a room px) and the room px at its corner; the art pixel at the
+// framing on it (canvas px offset, canvas px to a room px) and the room px at its corner; the room px at the
 // small picture's bottom left texel (across; and up, counted up the screen: a row r is -r - 1)
 uniform vec3 uCanvas, uFit;
 uniform vec2 uView, uOrigin;
@@ -113,8 +116,8 @@ void main() {
     // (a device pixel's middle exactly on a canvas pixel's edge takes the pixel before it, as the browser's
     // scaling mostly does: measured, 2 rows of 640 and no column off on a desktop, 8 and 3 on a phone)
     vec2 cpx = floor( ( dev - uCanvas.xy ) / uCanvas.z - 1e-4 );
-    vec2 art = floor( ( ( cpx + 0.5 - uFit.xy ) / uFit.z + uView ) * 0.5 );
-    t = vec2( art.x, -art.y - 1.0 ) - uOrigin;
+    vec2 room = floor( ( cpx + 0.5 - uFit.xy ) / uFit.z + uView );
+    t = vec2( room.x, -room.y - 1.0 ) - uOrigin;
   }
   ivec2 at = ivec2( clamp( t, vec2( 0.0 ), uSize - 1.0 ) );
   float d = texelFetch( tDepth, at, 0 ).r;
@@ -159,7 +162,7 @@ export class RoomGrid {
   /** Device px to a texel, and the eye's left-over fraction (texels, +x right, +y up). */
   private scale = 1;
   private offset = new THREE.Vector2();
-  /** The art pixel at the small picture's bottom left texel (across; up the screen, a row r being -r - 1). */
+  /** The room px at the small picture's bottom left texel (across; up the screen, a row r being -r - 1). */
   private origin = new THREE.Vector2();
   private right = new THREE.Vector3();
   private up = new THREE.Vector3();
@@ -210,7 +213,7 @@ export class RoomGrid {
   frame(view: THREE.OrthographicCamera): void {
     this.renderer.getDrawingBufferSize(this.buf);
     const cam = this.camera;
-    this.scale = (this.buf.y * TEXEL) / (view.top - view.bottom);
+    this.scale = (this.buf.y * ART) / (view.top - view.bottom) / SUB;
     // (in blocks of 8: the target keeps its size while the stage is resized a few px at a time)
     const w = Math.ceil((this.buf.x / this.scale + 2) / 8) * 8, h = Math.ceil((this.buf.y / this.scale + 2) / 8) * 8;
     this.size.set(w, h);
@@ -220,20 +223,23 @@ export class RoomGrid {
     cam.updateMatrixWorld();
     this.right.setFromMatrixColumn(cam.matrixWorld, 0).normalize();
     this.up.setFromMatrixColumn(cam.matrixWorld, 1).normalize();
-    const ax = cam.position.dot(this.right) / TEXEL, ay = cam.position.dot(this.up) / TEXEL;
+    // (the eye on a whole art pixel, and the picture's edges too (w and h are blocks of 8 texels): every art
+    // pixel's edge on a texel's edge)
+    const ax = cam.position.dot(this.right) / ART, ay = cam.position.dot(this.up) / ART;
     const fx = ax - Math.round(ax), fy = ay - Math.round(ay);
-    cam.position.addScaledVector(this.right, -fx * TEXEL).addScaledVector(this.up, -fy * TEXEL);
+    cam.position.addScaledVector(this.right, -fx * ART).addScaledVector(this.up, -fy * ART);
     cam.updateMatrixWorld();
-    cam.left = (-w / 2) * TEXEL;
-    cam.right = (w / 2) * TEXEL;
-    cam.top = (h / 2) * TEXEL;
-    cam.bottom = (-h / 2) * TEXEL;
+    const texel = ART / SUB;
+    cam.left = (-w / 2) * texel;
+    cam.right = (w / 2) * texel;
+    cam.top = (h / 2) * texel;
+    cam.bottom = (-h / 2) * texel;
     cam.near = view.near;
     cam.far = view.far;
     cam.layers.mask = view.layers.mask;
     cam.updateProjectionMatrix();
-    this.offset.set(fx, fy);
-    this.origin.set(Math.round(ax) - w / 2, Math.round(ay) - h / 2);
+    this.offset.set(fx * SUB, fy * SUB);
+    this.origin.set(Math.round(ax) * SUB - w / 2, Math.round(ay) * SUB - h / 2);
   }
 
   /** Draw `scene` through the grid camera into the small picture (`frame` first), without `leave` (drawOver's). */
@@ -253,13 +259,15 @@ export class RoomGrid {
       // and no see-through ghost, which is the island's: a room has its own way of showing a hidden figure)
       this.low.texture.userData.pixelArt = true;
       this.low.texture.userData.ghost = false;
+      // (texels to a sprite pixel: 2, a sprite pixel being an art pixel)
+      this.low.texture.userData.texel = SUB;
     }
     const keep = r.getRenderTarget(), back = scene.background, alpha = r.getClearAlpha();
     r.getClearColor(this.clear);
     // (the backdrop is put in per device pixel as the picture is scaled up; here the void is left empty)
     scene.background = null;
     r.setClearColor(0x000000, 0);
-    // (one texel is a whole art pixel: the art is looked up at the one pixel under it, not blended across an edge
+    // (a texel is in one art pixel: the art is looked up at the one pixel under it, not blended across an edge
     // as the full picture does, which here would mix two art pixels wherever a card hangs off the grid; materials.ts)
     PIXEL_NEAREST.value = 1;
     const shown = leave.filter((o) => o.visible);

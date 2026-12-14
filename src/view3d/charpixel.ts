@@ -770,6 +770,12 @@ export function pixelSnap(of: THREE.Object3D): THREE.Vector2 | null {
   return null;
 }
 
+/** A pixel-art target's texels to one of its art pixels (marked { texel: n }; 1 unmarked). */
+function texelsOf(into: THREE.WebGLRenderTarget | null | undefined): number {
+  const n = into?.texture?.userData?.texel;
+  return typeof n === "number" && n >= 1 ? n : 1;
+}
+
 /** Pixel position of a world point in the current viewport (render-buffer pixels). */
 function toPixels(p: THREE.Vector3, viewProj: THREE.Matrix4, vp: THREE.Vector4, out: THREE.Vector3): THREE.Vector3 {
   out.copy(p).applyMatrix4(viewProj);
@@ -1120,7 +1126,8 @@ export class PixelFigure {
       this.quad.visible = false;
       return;
     }
-    if (pixelArt) k = 1; // one texel is one pixel of the pixel-art picture
+    // one sprite pixel is one pixel of the pixel-art picture: a texel of it, or the texels it marks (a room's, roomgrid.ts)
+    if (pixelArt) k = texelsOf(into);
 
     // where the camera is, seen from the figure: how high it looks down from, and which way round
     tmpInv.copy(frame.matrixWorld).invert();
@@ -1546,7 +1553,7 @@ export class PixelFigure {
       this.quad.visible = false;
       return;
     }
-    if (pixelArt) k = 1;
+    if (pixelArt) k = texelsOf(into);
     // the sprite's middle column over the feet, the soles on the tile's row MID_Y under its middle (as a figure's)
     let ox = feet.x - (TW / 2) * k, oy = feet.y - (STAND_TOP - 30) * k;
     if (pixelArt) {

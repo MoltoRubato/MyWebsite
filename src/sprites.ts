@@ -116,11 +116,31 @@ export interface PetCfg {
   idle: PetAnim;
   petted: PetAnim;
 }
+/** A sequence written as a string of frame numbers (spaces only for reading). */
+const frames = (s: string): number[] => [...s.replace(/\s/g, "")].map(Number);
 export const PET: Record<string, PetCfg> = {
-  // Mimi wags now and then; petted, she shuts her eyes and wags on
-  dog: { img: "pet_dog", fw: 32, fh: 42, idle: { seq: [0, 0, 0, 0, 1, 0, 1, 0], y: 0 }, petted: { seq: [0, 1], y: 42 } },
-  // Batman sleeps, an ear twitching; petted, he looks up, tail raised
-  cat: { img: "pet_cat", fw: 32, fh: 30, idle: { seq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1], y: 0 }, petted: { seq: [0, 1], y: 30 } },
+  // Mimi breathes (her head dips a pixel and back), wags in bursts and blinks now and then; petted, she shuts her
+  // eyes and wags on. Idle frames: 0 still, 1 tail up, 2 breathing out, 3 both, 4 a blink (a tick: 0.2 s).
+  dog: {
+    img: "pet_dog",
+    fw: 32,
+    fh: 42,
+    idle: { seq: frames("00002222 10103232 00402222 10103232 00002222 00002242"), y: 0 },
+    petted: { seq: [0, 1], y: 42 },
+  },
+  // Batman sleeps, breathing slowly (his back rises a pixel), an ear twitching; now and then he wakes, looks about
+  // and blinks, then dozes off again; petted, he looks up, tail raised. Idle frames: 0 asleep, 1 an ear twitch,
+  // 2 asleep breathing in, 3 awake, 4 awake breathing in.
+  cat: {
+    img: "pet_cat",
+    fw: 32,
+    fh: 30,
+    idle: {
+      seq: frames("0000022222 0000022222 0101022222 0000022222 0000022222 3333344444 3033344444 3330022222"),
+      y: 0,
+    },
+    petted: { seq: [0, 1], y: 30 },
+  },
 };
 /** Where a pet's frame is in its sheet (px). */
 export function petCell(cfg: PetCfg, state: PetState, frame: number): [number, number] {
