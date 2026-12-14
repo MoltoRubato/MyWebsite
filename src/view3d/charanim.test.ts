@@ -364,7 +364,7 @@ describe("charanim: stride follows the ground speed", () => {
     }
   });
 
-  it("plants its feet: one stride covers about the ground moved in it", () => {
+  it("steps at the sprite's pace: one stride covers a good part of the ground moved in it", () => {
     for (const v of [24, 40]) {
       const st = newAnimState(6);
       const reach: number[] = [];
@@ -373,30 +373,18 @@ describe("charanim: stride follows the ground speed", () => {
       const open = Math.max(...reach.slice(-120));
       // two steps a cycle, each sweeping a foot from +open to -open
       const perCycle = 4 * open;
-      expect(perCycle * st.pace, `at ${v} voxels/s`).toBeGreaterThan(v * 0.6);
-      expect(perCycle * st.pace, `at ${v} voxels/s`).toBeLessThan(v * 1.5);
+      expect(perCycle * st.pace, `at ${v} voxels/s`).toBeGreaterThan(v * 0.4);
+      expect(perCycle * st.pace, `at ${v} voxels/s`).toBeLessThan(v * 1.2);
     }
   });
 
-  it("holds the planted foot still on the ground while the body walks over it", () => {
-    // the ground under a figure walking at v voxels/s: the planted foot's place on it (hip + LEG sin(leg) + its slide) must not
-    // creep while it is down (a sinusoid skated it by several voxels a step)
-    for (const v of [25, 51]) {
-      const st = newAnimState(7);
-      run(st, 2, { moving: true, gait: "walk", speed: v });
-      let x = 0, worst = 0, held: number | null = null, which = -1;
-      run(st, 1.5, { moving: true, gait: "walk", speed: v }, (p) => {
-        x += v / 60;
-        if (p.legUp[0] !== 0 && p.legUp[1] !== 0) return;
-        const down = p.legUp[0] === 0 ? 0 : 1;
-        const at = x + LEG * Math.sin(p.legSwing[down]) + p.legFwd[down];
-        if (down !== which || held === null) {
-          which = down;
-          held = at;
-        }
-        worst = Math.max(worst, Math.abs(at - held));
-      });
-      expect(worst, `at ${v} voxels/s`).toBeLessThan(v > 40 ? 0.9 : 0.35);
-    }
+  it("steps at the 2D sprite's pace, not twice it", () => {
+    // (the player's walk, 65 voxels a second, plays its six frames at 9 a second, the people's at 8: 1.5 and 1.33
+    // cycles; a run in the yard, 112, quickens it to about 2.4)
+    expect(cadence(65)).toBeCloseTo(1.5, 1);
+    expect(cadence(34)).toBeGreaterThan(1.1);
+    expect(cadence(34)).toBeLessThan(1.4);
+    expect(cadence(112, "run")).toBeGreaterThan(cadence(65));
+    expect(cadence(112, "run")).toBeLessThan(2.7);
   });
 });

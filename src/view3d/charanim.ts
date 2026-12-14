@@ -37,8 +37,8 @@ export interface AnimInput {
   throwing?: number | null;
   /**
    * How fast the figure really goes over the ground, in voxels a second. Given,
-   * the stride opens up and quickens to match it, so the feet travel with the
-   * ground instead of skating over it; left out, the stride keeps its own pace.
+   * the stride opens up and quickens with it, at the 2D sprite's pace; left out,
+   * the stride keeps its own pace.
    */
   speed?: number;
 }
@@ -127,7 +127,13 @@ export const WATERLINE = 7.5;
 
 const TAU = Math.PI * 2;
 /** The fewest and most stride cycles a second a figure walks at when its ground speed sets the pace. */
-export const CADENCE_MIN = 1.7, CADENCE_MAX = 4.8;
+export const CADENCE_MIN = 1, CADENCE_MAX = 3.2;
+/**
+ * The 2D sprite's pace: the player's walk (WALK_SPEED voxels a second) plays its six frames at 9 a second, 1.5
+ * cycles; the people's slower walk, at 8, about 1.3. A figure stepping fast enough to keep its feet planted took
+ * twice that, and scurried. So it steps at the sprite's pace, and its feet slide a little, as the sprite's do.
+ */
+const WALK_PACE = 1.5, WALK_SPEED = 65;
 /** Share of a stride cycle each foot spends planted (the other foot swings through meanwhile). */
 export const DUTY = 0.5;
 /**
@@ -245,17 +251,17 @@ export function stepAnim(st: AnimState, inp: AnimInput, noise: (x: number, y: nu
   }
 
   // ---- stride ----
-  let cadence = lerp(2.05, 2.9, r); // cycles a second
+  let cadence = lerp(WALK_PACE, WALK_PACE * 1.5, r); // cycles a second
   let open = lerp(OPEN_SWING[0], OPEN_SWING[2], r); // how far the legs swing either way, radians
   let slide = lerp(OPEN_SLIDE[0], OPEN_SLIDE[2], r); // and how far each is slid fore or aft as well, voxels
   if (inp.speed !== undefined && moving) {
-    // a quicker pace takes longer strides, then quicker steps; the planted foot moves 2 (LEG sin(open) + slide) a
-    // step, two steps a cycle (and a run flies part of it)
+    // a quicker pace takes longer strides, and quicker steps: about as the sprite's do (its people at half the
+    // player's speed step only a little slower, 1.3 cycles to 1.5; running it quickens with the speed)
     const v = Math.max(0, inp.speed), g = ease((v - 12) / 40);
     open = lerp(lerp(OPEN_SWING[0], OPEN_SWING[1], g), OPEN_SWING[2], r);
     slide = lerp(lerp(OPEN_SLIDE[0], OPEN_SLIDE[1], g), OPEN_SLIDE[2], r);
-    const perCycle = ((2 * (LEG * Math.sin(open) + slide)) / DUTY) * (1 + 0.35 * r);
-    st.pace += (clamp(v / perCycle, CADENCE_MIN, CADENCE_MAX) - st.pace) * approach(8, dt);
+    const pace = WALK_PACE * Math.pow(v / WALK_SPEED, 0.3) * (1 + 0.35 * r);
+    st.pace += (clamp(pace, CADENCE_MIN, CADENCE_MAX) - st.pace) * approach(8, dt);
     cadence = st.pace;
   } else st.pace += (cadence - st.pace) * approach(8, dt);
   st.phase = (st.phase + cadence * dt * (0.25 + 0.75 * m)) % 1;
