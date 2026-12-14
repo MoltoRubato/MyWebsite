@@ -38,7 +38,7 @@ function sizeLoader(): void {
 sizeLoader();
 window.addEventListener("resize", sizeLoader);
 
-let ready = false, entered = false;
+let ready = false, entered = false, opened = false;
 const t0 = performance.now();
 const STALL_MS = 8000; // no picture arrived for this long: open the door anyway
 
@@ -112,7 +112,7 @@ function loop(now: number): void {
   fill.style.width = Math.floor(p * 100) + "%";
   // a picture that never comes must not hold the door shut: after a long stall, let them in
   if (!ready && ((p >= 1 && now - t0 > 900) || A.stalledFor() > STALL_MS)) showReady();
-  if (!entered) requestAnimationFrame(loop);
+  if (!opened) requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 function showReady(): void {
@@ -120,6 +120,8 @@ function showReady(): void {
   fill.style.width = "100%";
   statusEl.textContent = "READY";
   enterBtn.classList.remove("hidden");
+  // 3D is the saved choice: start building it while the title waits, so the world opens in 3D (game.ts warmView3d)
+  if (GAME.wants3d()) void GAME.warm3d();
 }
 
 // status flavor text
@@ -138,6 +140,17 @@ function enterWorld(): void {
   if (entered) return;
   entered = true;
   clearInterval(flavorTimer);
+  // 3D not built yet: the title stays up until it is (or a few seconds pass), and the world opens in 3D
+  if (GAME.wants3d() && !GAME.ready3d()) {
+    statusEl.textContent = "BUILDING 3D…";
+    enterBtn.setAttribute("disabled", "");
+    void Promise.race([GAME.warm3d(), new Promise((r) => setTimeout(r, 6000))]).then(openWorld);
+    return;
+  }
+  openWorld();
+}
+function openWorld(): void {
+  opened = true;
   loader.classList.add("out");
   HEADER.init(GAME);
   HEADER.reveal();

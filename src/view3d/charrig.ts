@@ -187,7 +187,8 @@ export class CharRig {
     this.head.position.copy(part("head").pivot).sub(tp);
     this.torso.add(this.head);
     mesh("head", this.head);
-    for (let i = 0; i < 2; i++) {
+    // (a pet has no arms or legs of its own: a body and a head)
+    for (let i = 0; i < 2 && model.parts.has("arm0"); i++) {
       const arm = new THREE.Group();
       arm.position.copy(part("arm" + i).pivot).sub(tp);
       this.torso.add(arm);
@@ -216,7 +217,7 @@ export class CharRig {
     this.torso.rotation.set(p.torsoPitch, p.torsoYaw, p.torsoRoll);
     this.torso.scale.y = p.breath;
     this.head.rotation.set(p.headPitch, p.headYaw, p.headRoll);
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.arms.length; i++) {
       this.arms[i].rotation.set(-p.armSwing[i], 0, LEG_SIDE[i] * p.armOut[i]);
       const leg = this.legs[i], base = this.legBase[i];
       leg.rotation.x = -p.legSwing[i];
@@ -236,7 +237,7 @@ export class CharRig {
   stride(k: number): void {
     const p = this.last;
     if (!p) return;
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.legs.length; i++) {
       const leg = this.legs[i], base = this.legBase[i];
       leg.rotation.x = -(p.legSwing[i] - (1 - k) * p.strideSwing[i]);
       leg.position.set(base.x, base.y + p.legUp[i], base.z + p.legFwd[i] - (1 - k) * p.strideFwd[i]);

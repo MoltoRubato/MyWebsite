@@ -120,7 +120,7 @@ MyWebsite/
 │   │   ├── roomdefs.ts     # per-room walls, lights and mood
 │   │   ├── pixels.ts       # bitmap helpers: cut-outs, inpainting, atlas packing
 │   │   ├── materials.ts    # pixel-art textures and materials
-│   │   ├── actors.ts       # player and NPCs as 3D figures (pets, TV and speaker stay sprites)
+│   │   ├── actors.ts       # player, NPCs and pets as 3D figures (TV and speaker stay sprites)
 │   │   ├── charmodel.ts    # character meshes and colour tones from the baked data (+ tests)
 │   │   ├── charpixel.ts    # draws the 3D people as pixel art, outlined in their sprites' ink
 │   │   ├── charanim.ts     # walk, run, sit and swim poses (+ tests)
@@ -205,6 +205,7 @@ Local end-to-end test: `npm run build && npx wrangler pages dev dist --kv GUESTB
 - Drum one-shots: [**Versilian Community Sample Library**](https://github.com/sgossner/VCSL) by Versilian Studios / Sam Gossner, CC0 1.0 public domain.
 - The room art and furniture come from [**Modern Interiors**](https://limezu.itch.io/moderninteriors) and [**Modern User Interface**](https://limezu.itch.io/modernuserinterface) by **LimeZu**. Both are paid packs, and LimeZu does not allow redistribution. The repo holds only what the site draws, which is the pre-rendered rooms plus small crops for the chess, gym and music games. The island's cream brick, wall boards, floor planks and leaf greens are small crops too. The interface kit in `public/assets/ui/kit` is cut from the UI pack the same way. I drew a few of its glyphs and button colours to match, and the chess board on the game-room table.
 - The characters come from LimeZu's **Character Generator**. `scripts/bake_chars3d.py` builds the 3D figures from the generator's layers.
+- `scripts/build_pets.py` holds the dog, the cat and the petting hand as pixel art, one letter per pixel, in the room art's outline colours. It writes their 2D sheets and bakes their 3D figures from four views each.
 - The island models, the canoe, fish, particles, playing cards and poker chips come from [**Kenney**](https://kenney.nl/) packs, all CC0 1.0. The packs are Nature Kit, Pirate Kit, Watercraft Kit, Fish Pack, Particle Pack, Playing Cards Pack and Boardgame Pack. The island's grass tufts, flowers, pebbles and stone blocks start from Tiny Town, recoloured to the room art's palette. I took it from [Kenney's uploads on OpenGameArt](https://opengameart.org/users/kenney). Kenney's RPG Audio and Casino Audio supply the doors, cards and chips. The Moon Eel is a recolour of a Fish Pack sprite.
 - The other sound effects are recordings from [**OpenGameArt**](https://opengameart.org/), all CC0 1.0. Each file in `public/assets/sfx` is a short cut from one of these packs.
   - [Punch](https://opengameart.org/content/punch), [Swish](https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes) and [Flare ignition](https://opengameart.org/content/flare-ignition) by Iwan "qubodup" Gabovitch

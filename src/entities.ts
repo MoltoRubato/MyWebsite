@@ -174,8 +174,8 @@ interface PetSpec {
 // hand-traced lounge hitboxes) so they dodge the furniture. (x,y) = feet/base.
 const PETS: Partial<Record<RoomKey, PetSpec[]>> = {
   lounge: [
-    { kind: "dog", name: "Mimi", x: 405, y: 270, w: 30, h: 44, hint: "Pet Mimi" },
-    { kind: "cat", name: "Batman", x: 625, y: 260, w: 44, h: 34, hint: "Pet Batman" },
+    { kind: "dog", name: "Mimi", x: 405, y: 270, w: 32, h: 42, hint: "Pet Mimi" },
+    { kind: "cat", name: "Batman", x: 625, y: 260, w: 32, h: 30, hint: "Pet Batman" },
   ],
 };
 

@@ -53,11 +53,14 @@ load("room_lounge_props", "assets/rooms/LoungeRoom_props.png", true);
 load("room_lounge_top", "assets/rooms/LoungeRoom_top.png", true);
 // characters (32x64 frames): the player, the title screen's two, and Bob, who is in the lounge too
 for (const n of ["Player", "Dino", "Alex", "Bob"]) load("char_" + n, "assets/chars/" + n + ".png", true);
-// pets (own spritesheets: idle + being-petted rows); both live in the lounge
-load("pet_dog", "assets/pets/dog.webp", true);
-load("pet_cat", "assets/pets/cat.webp", true);
+// pets (own sheets, scripts/build_pets.py: idle + being-petted rows); both live in the lounge
+load("pet_dog", "assets/pets/dog.png", true);
+load("pet_cat", "assets/pets/cat.png", true);
 
 // ---- second wave, in the order they are likely to be wanted ----
+// the hand that pets them, which the 3D view draws on its own (its 2D frames have it drawn in; until it comes
+// the 3D pet is petted without it)
+load("pet_hand", "assets/pets/hand.png", false);
 // rooms (base = below player, top = above player), through the lounge's side doors first
 for (const [key, file] of [["game", "Game"], ["music", "Music"], ["gym", "gym"]]) {
   load("room_" + key, "assets/rooms/" + file + "_base.png");

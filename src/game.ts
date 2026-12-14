@@ -137,6 +137,7 @@ function resize(): void {
   canvas.style.width = canvas.width * scale + "px";
   canvas.style.height = canvas.height * scale + "px";
   view3d?.resize();
+  worldStale = true;
 }
 window.addEventListener("resize", resize);
 
@@ -768,13 +769,7 @@ function drawIntro(): void {
     }
     ctx.globalAlpha = 1;
   }
-  const bm = H2 * 0.08;
-  const bar = p < 0.12 ? bm * (p / 0.12) : p > 0.84 ? bm * Math.max(0, (1 - p) / 0.16) : bm;
-  if (bar > 0.5) {
-    ctx.fillStyle = "#06080e";
-    ctx.fillRect(0, 0, W2, bar);
-    ctx.fillRect(0, H2 - bar, W2, bar);
-  }
+  // (no black bars top and bottom: the bottom one came up over the doorway as he walked in, his legs gone under it)
   ctx.restore();
 }
 
@@ -1079,6 +1074,49 @@ function canRun3d(): boolean {
 }
 /** The first room has been built and compiled for the 3D view: the switch can start to move. */
 let view3dReady = false;
+let view3dWarm: Promise<boolean> | null = null;
+/**
+ * Start the 3D view and build and compile the current room's scene for it, once: on the first switch to 3D, or
+ * behind the title screen when 3D is the saved choice, so the world opens in 3D from its first frame.
+ */
+function warmView3d(): Promise<boolean> {
+  view3dWarm ??= loadView3d()
+    .then(async (v) => {
+      if (!v) return false;
+      v.resize();
+      // The room is built and its programs compiled before the view starts to move, each a task of its own, and
+      // then (in the world) drawn once unseen: done in the first frame of the switch, all of that held the picture
+      // still for most of a second, halfway into the fade. (The other rooms are built the first time they are
+      // entered, behind the veil of the room change. Building them ahead, "while idle", froze the picture for a
+      // quarter of a second per room on a fast laptop and a second on a slow one, just after 3D came on.)
+      await (outside ? v.prepareYard() : v.prepare(curRoom));
+      await new Promise((r) => setTimeout(r, 0));
+      if (running && !outside) render3d(0);
+      await new Promise((r) => setTimeout(r, 0));
+      view3dReady = true;
+      return true;
+    })
+    .catch((err) => {
+      console.error("3D view failed to start", err);
+      return false;
+    })
+    .then((ok) => {
+      if (!ok) view3dWarm = null; // (tried again at the next switch)
+      return ok;
+    });
+  return view3dWarm;
+}
+function savedMode(): string | null {
+  try {
+    return localStorage.getItem(MODE_KEY);
+  } catch {
+    return null; // no storage
+  }
+}
+/** 3D is the saved choice (or the address asks for it) and this browser can draw it. */
+function wants3d(): boolean {
+  return (savedMode() === "3d" || /[?&]view=3d\b/.test(location.search)) && canRun3d();
+}
 function loadView3d(): Promise<View3D | null> {
   if (!view3dLoad)
     view3dLoad = import("./view3d")
@@ -1120,27 +1158,11 @@ function setMode(m: ViewMode): void {
     if (showHitboxes) setHitboxes(false);
     mode = "3d";
     syncModeButtons(!view3dReady);
-    loadView3d()
-      .then(async (v) => {
-        if (!v) {
-          mode = "2d"; // could not start: stay in 2D
-          return;
-        }
-        v.resize();
-        if (view3dReady) return;
-        // The first time, the room is built and its programs compiled before the view starts to
-        // move, each a task of its own, and then drawn once unseen: done in the first frame of the
-        // switch, all of that held the picture still for most of a second, halfway into the fade.
-        // (The other rooms are built the first time they are entered, behind the veil of the room
-        // change. Building them ahead, "while idle", froze the picture for a quarter of a second per
-        // room on a fast laptop and a second on a slow one, just after 3D came on.)
-        await (outside ? v.prepareYard() : v.prepare(curRoom));
-        await new Promise((r) => setTimeout(r, 0));
-        if (!outside) render3d(0);
-        await new Promise((r) => setTimeout(r, 0));
-        view3dReady = true;
-      })
-      .then(() => syncModeButtons());
+    void warmView3d().then((ok) => {
+      if (!ok) mode = "2d"; // could not start: stay in 2D
+      else view3d?.resize();
+      syncModeButtons();
+    });
   } else {
     mode = "2d";
     // out on the island the camera unwinds to north-up: make that the short way round
@@ -1269,13 +1291,13 @@ function bindView3d(): void {
   canvas3d.addEventListener("pointerup", end);
   canvas3d.addEventListener("pointercancel", end);
   syncModeButtons();
-  let saved: string | null = null;
-  try {
-    saved = localStorage.getItem(MODE_KEY);
-  } catch {
-    /* no storage */
+  if (wants3d()) {
+    setMode("3d");
+    // (opened in 3D: straight in, with no cross-fade from the 2D picture. The title screen built it, main.ts;
+    // switched over a second into the walk-in, the doorway and the player's legs went and came back as the
+    // two pictures crossed, and the camera jumped into its opening swoop halfway through)
+    if (view3dReady) modeT = 1;
   }
-  if (saved === "3d" || /[?&]view=3d\b/.test(location.search)) setMode("3d");
 }
 
 // ---------- loop ----------
@@ -1283,7 +1305,16 @@ let lastFrameAt = 0;
 let playerWasMoving = false;
 let rafId = 0; // the one animation frame on order (0: none)
 let veiledTick = 0; // frames since a window or game opened over the world (0: none open)
+let veiledT = 0; // seconds since then
 let veiledDt = 0; // time not yet drawn
+/** Set when the world must be drawn again though a window is up in front of it (the page changed size). */
+let worldStale = false;
+let drawnModeT = -1; // the 2D/3D blend the world was last drawn at
+/**
+ * For this long after a window opens the world is still drawn (every other frame): the "use this" marker and the
+ * hint go from the picture first. Then it is left as it stands, and the window's own opening has the time.
+ */
+const VEIL_IN = 0.1;
 /**
  * Order the next animation frame, at most one at a time. The watchdog and the
  * tab coming back both call into the loop; each used to order a frame of its
@@ -1335,15 +1366,22 @@ function frame(ts: number): void {
     if (btnPressT > 0) btnPressT = Math.max(0, btnPressT - dt);
     nearTarget = !outside && !intro && !paused && !transitioning && !DIALOGUE.isOpen() && !anyOverlayOpen() ? findNear() : null;
     stepMode(dt);
-    // behind an open window, game or the map the world is dimmed (and mostly blurred): every other
-    // frame is plenty, and leaves the game in front the time of the frames between
-    // (those add their time to the next frame drawn, up to the loop's own 50 ms cap)
+    // behind an open window, game or the map the world is dimmed (and mostly blurred), and paused: after a few
+    // frames (every other one drawn, their time added to the next, up to the loop's own 50 ms cap) it is left as
+    // it stands (VEIL_IN), so the window in front has the machine to itself, and the page's blur is not worked out
+    // afresh over a picture that keeps changing (a page stuttered on a slower laptop). It is drawn again if the
+    // page changes size or the view is switching, and as soon as the window starts to close.
     veiledDt += dt;
-    veiledTick = anyOverlayOpen() ? veiledTick + 1 : 0;
-    if (veiledTick % 2 === 0 || veiledTick === 1) {
+    const veiled = anyOverlayOpen();
+    veiledTick = veiled ? veiledTick + 1 : 0;
+    veiledT = veiled ? veiledT + dt : 0;
+    const still = veiled && paused && veiledT > VEIL_IN && !worldStale && modeT === drawnModeT;
+    if (!still && (veiledTick % 2 === 0 || veiledTick === 1)) {
       if (view3d && (outside || modeT > 0)) render3d(Math.min(veiledDt, 0.05)); // the island is drawn by the 3D view in both modes
       if (!outside && modeT < 1) render(); // the 2D canvas stays live underneath until the cross-fade is over
       veiledDt = 0;
+      worldStale = false;
+      drawnModeT = modeT;
     }
     updateHint();
     DIALOGUE.tick(ts);
@@ -1383,7 +1421,7 @@ function start(): void {
   }, 90);
 }
 
-export const GAME: GameApi & { _dbg(): unknown; _tp(x: number, y: number): void; _freezeMode(t: number): void; _yard: typeof YARD; _yardCam: typeof yardCam; _live(): { player: typeof player; npcs: NPC[]; pets: Pet[] } } = {
+export const GAME: GameApi & { wants3d(): boolean; warm3d(): Promise<boolean>; ready3d(): boolean; _dbg(): unknown; _tp(x: number, y: number): void; _freezeMode(t: number): void; _yard: typeof YARD; _yardCam: typeof yardCam; _live(): { player: typeof player; npcs: NPC[]; pets: Pet[] } } = {
   start,
   isOutside: () => outside,
   // dev: the live player, NPC and pet objects of the current room (for recording motion in tests)
@@ -1396,6 +1434,9 @@ export const GAME: GameApi & { _dbg(): unknown; _tp(x: number, y: number): void;
     modeFreeze = t;
   },
   viewMode: () => mode,
+  wants3d,
+  warm3d: warmView3d,
+  ready3d: () => view3dReady,
   setViewMode: setMode,
   toggleViewMode: () => setMode(mode === "3d" ? "2d" : "3d"),
   resize,

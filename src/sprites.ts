@@ -23,7 +23,7 @@ import {
 } from "./assets";
 
 type Ctx = CanvasRenderingContext2D;
-type PetState = "idle" | "petted";
+export type PetState = "idle" | "petted";
 
 // --- frames with a transparent gutter ----------------------------------------
 // The room is drawn at the camera's fractional scale, and the GPU then samples
@@ -101,34 +101,33 @@ export function drawShadow(ctx: Ctx, cx: number, cy: number, w: number, scale = 
 }
 
 // --- pets (cat/dog) -------------------------------------------------------
-// Each pet has its own spritesheet (NOT the 32x64 char layout): row 0 = idle,
-// row 1 = being petted. The cat's petting frames span two sheet rows, so its
-// frame->source mapping is listed explicitly (cross-row).
+// Each pet has its own sheet (scripts/build_pets.py draws them): pixel art on the
+// rooms' grid, an art pixel to 2x2 sheet pixels, drawn a sheet pixel to a canvas
+// pixel. Row 0 is idle, row 1 being petted; `seq` lists the row's frame for each
+// tick of the pet's animation clock.
 interface PetAnim {
-  frames: number;
-  y?: number;
-  cross?: [number, number][];
+  seq: number[];
+  y: number;
 }
-interface PetCfg {
+export interface PetCfg {
   img: string;
   fw: number;
   fh: number;
   idle: PetAnim;
   petted: PetAnim;
 }
-const PET: Record<string, PetCfg> = {
-  dog: {
-    img: "pet_dog", fw: 230, fh: 340,
-    idle: { frames: 4, y: 0 },
-    petted: { frames: 4, y: 340 },
-  },
-  cat: {
-    img: "pet_cat", fw: 425, fh: 325,
-    idle: { frames: 2, y: 0 },
-    // frames 0-1 on the row at y=325, frames 2-3 on the row at y=650
-    petted: { frames: 4, cross: [[0, 325], [1, 325], [0, 650], [1, 650]] },
-  },
+export const PET: Record<string, PetCfg> = {
+  // Mimi wags now and then; petted, she shuts her eyes and wags on
+  dog: { img: "pet_dog", fw: 32, fh: 42, idle: { seq: [0, 0, 0, 0, 1, 0, 1, 0], y: 0 }, petted: { seq: [0, 1], y: 42 } },
+  // Batman sleeps, an ear twitching; petted, he looks up, tail raised
+  cat: { img: "pet_cat", fw: 32, fh: 30, idle: { seq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1], y: 0 }, petted: { seq: [0, 1], y: 30 } },
 };
+/** Where a pet's frame is in its sheet (px). */
+export function petCell(cfg: PetCfg, state: PetState, frame: number): [number, number] {
+  const a = state === "petted" ? cfg.petted : cfg.idle;
+  const n = a.seq.length;
+  return [a.seq[((frame % n) + n) % n] * cfg.fw, a.y];
+}
 
 /** Draw a pet centered on (cx) with feet at (cy), filling w x h canvas px. */
 export function drawPet(
@@ -145,17 +144,7 @@ export function drawPet(
   if (!cfg) return;
   const img = getImage(cfg.img);
   if (!img || !img.complete || !img.naturalWidth) return;
-  const a = cfg[state] || cfg.idle;
-  const f = ((frame % a.frames) + a.frames) % a.frames;
-  let sx: number, sy: number;
-  if (a.cross) {
-    const c = a.cross[f];
-    sx = c[0] * cfg.fw;
-    sy = c[1];
-  } else {
-    sx = f * cfg.fw;
-    sy = a.y ?? 0;
-  }
+  const [sx, sy] = petCell(cfg, state, frame);
   const dx = Math.round(cx - w / 2), dy = Math.round(cy - h);
   drawCell(ctx, img, cfg.fw, cfg.fh, sx, sy, dx, dy, w, h);
 }

@@ -159,7 +159,7 @@ export function create(canvas: HTMLCanvasElement, stage: HTMLElement): View3D {
   sc.near = 1;
   sc.far = 60;
   scene.add(ambient, hemi, key, key.target);
-  // (the painted pet cards are drawn on their own at rest, roomgrid.ts: lit as they are in the full picture)
+  // (the pet cards are drawn on their own at rest, roomgrid.ts: lit as they are in the full picture)
   for (const L of [ambient, hemi, key]) L.layers.enable(CARD_LAYER);
 
   // ---- post ----
@@ -408,7 +408,7 @@ export function create(canvas: HTMLCanvasElement, stage: HTMLElement): View3D {
     petActors.forEach((a, i) => {
       const p = s.pets[i];
       a.group.visible = !!p;
-      if (p) a.update(p.kind, p.x, p.y, p.state, p.frame, p.w, p.h, faceYaw);
+      if (p) a.update(p.kind, p.x, p.y, p.state, p.frame, p.w, p.h, faceYaw, s.dt);
     });
     const spk = s.objs.find((o) => o.sprite === "speaker");
     speaker.group.visible = !!spk;
@@ -743,9 +743,9 @@ export function create(canvas: HTMLCanvasElement, stage: HTMLElement): View3D {
       if (m > 0) {
         grid ??= new RoomGrid(renderer);
         grid.frame(camera);
-        // (the lounge's dog and cat are paintings, a blur on the art's grid: drawn over it at full resolution)
+        // (a pet's stand-in card, until its figure has come, and the hand that pets it: drawn over at full resolution)
         const cards: THREE.Object3D[] = [];
-        for (const a of petActors) if (a.group.visible && a.card?.visible) cards.push(a.card);
+        for (const a of petActors) if (a.group.visible) cards.push(...a.cards);
         // (and the "use me" marker, a smear of texels on the grid: drawn over the finished picture, sharp)
         grid.draw(scene, [...cards, marker]);
         if (cards.length) grid.drawOver(scene, camera, CARD_LAYER);
