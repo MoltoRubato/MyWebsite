@@ -194,6 +194,13 @@ vec4 art( int n, int layer ) { return texelFetch( tArt, ivec2( n % 16, n / 16 + 
 `;
 const MASK_FRAG = /* glsl */ `
 ${RAW_GLSL}
+uniform float uPet;
+// the sprite draws something (its outline at least) at pixel n moved dc across, dr down
+bool drawnAt( int n, int dc, int dr ) {
+  int c = n % 16 + dc, r = ( n % 512 ) / 16 + dr;
+  if ( c < 0 || c > 15 || r < 0 || r > 31 ) return false;
+  return art( ( n / 512 ) * 512 + r * 16 + c, 1 ).a > 0.25;
+}
 // two covered texels either side of a gap; unless they show the sprite's pixels either side of an empty one
 bool bridged( ivec2 a, ivec2 b ) {
   if ( info( a ) < 0.5 || info( b ) < 0.5 ) return false;
@@ -201,6 +208,11 @@ bool bridged( ivec2 a, ivec2 b ) {
   if ( p / 512 == q / 512 ) {
     ivec2 d = ivec2( q % 16 - p % 16, ( q % 512 ) / 16 - ( p % 512 ) / 16 );
     if ( abs( d.x ) + abs( d.y ) == 2 && ( d.x == 0 || d.y == 0 ) && art( ( p + q ) / 2, 1 ).a < 0.25 ) return false;
+    // (a pet's part moved a pixel: its head lowered, its jaw and its chest a row further apart; its back lifted, its
+    // ear and the back's edge a column. The sprite empty past one of them: the room between stays empty, as the 2D
+    // frame leaves it)
+    ivec2 s = ( b - a ) / 2;
+    if ( uPet > 0.5 && ( !drawnAt( p, s.x, -s.y ) || !drawnAt( q, -s.x, s.y ) ) ) return false;
   }
   return true;
 }
@@ -233,6 +245,9 @@ void main() {
     int m = ( p / 512 ) * 512 + r * 16 + c;
     float f = art( m, 1 ).a; // half: the sprite's outline; 1: inside
     if ( f < 0.25 || ( !head && f > 0.75 ) ) continue;
+    // (a pet's part, moved, takes its pixels with it: its body grows no outline into one its tail drew at rest)
+    int owner = int( art( m, 3 ).a + 0.5 ) / 8;
+    if ( uPet > 0.5 && owner > 0 && owner != int( floor( b / 256.0 ) ) ) continue;
     // (not where a texel beside it already shows it)
     bool shown = false;
     for ( int j = 0; j < 4; j++ ) {
@@ -298,6 +313,7 @@ uniform vec3 uLine;
 uniform vec3 uTint;
 uniform float uBlink;
 uniform float uMoved[ 8 ];
+uniform float uPet;
 int partOf( float a ) { return int( floor( a / 256.0 ) ); }
 float relOf( float a ) { return mod( a, 256.0 ); }
 // (closed: covered or a gap closed in ink; grown: the outline pixel drawn there + 1, or 0; kept; kept plain)
@@ -366,8 +382,21 @@ void main() {
     float nearer = rel - relOf( b ); // quarter voxels the neighbour stands in front
     // a line where the picture tears: the neighbour, in front, shows a pixel that is not beside this one in the
     // sprite (an arm swung across the body, a fold of the same part); unless the art already draws one there
-    if ( nearer > 0.5 && !besides( pixelAt( o ), n ) && art( pixelAt( o ), 0 ).a < 0.5 && ( partOf( b ) != part || nearer > 10.0 ) ) line = true;
+    // (not where a pet's head meets its body: breathing out, its head sits a whole pixel lower and a row of the
+    // neck slips under it, as the 2D frame draws it, with no line between)
+    bool neck = uPet > 0.5 && part <= ${PART_ID.head} && partOf( b ) <= ${PART_ID.head} && partOf( b ) != part;
+    if ( nearer > 0.5 && !neck && !besides( pixelAt( o ), n ) && art( pixelAt( o ), 0 ).a < 0.5 && ( partOf( b ) != part || nearer > 10.0 ) ) line = true;
   }
+  // (a pet's outline pixel on an inside corner of its outline, where the figure ends only diagonally: under the
+  // jaw, the foot of the ear's line, round the tail; the four sides alone would paint it over. And one beside
+  // another part of it: its head lowered over its body keeps its chin and the foot of its ear inked, its body
+  // the line behind its lifted tail)
+  if ( uPet > 0.5 && !edge && art( n, 1 ).a < 0.75 )
+    for ( int i = 0; i < 8; i++ ) {
+      ivec2 d = i < 4 ? ivec2( i < 2 ? -1 : 1, i % 2 == 0 ? -1 : 1 ) : side[ i - 4 ];
+      float b = info( t + d );
+      if ( !kept( t + d ) || ( b > 0.5 && partOf( b ) != part ) ) edge = true;
+    }
   vec4 paint = art( n, uBlink > 0.5 ? 2 : 0 );
   // a pixel the sprite drew for a limb lying over this part, the limb swung away: this part's own paint there
   int owner = int( art( n, 3 ).a + 0.5 ), front = owner / 8, behind = owner - front * 8;
@@ -913,7 +942,7 @@ export class PixelFigure {
     });
     const quadMat = (frag: string, uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial =>
       new THREE.ShaderMaterial({ vertexShader: QUAD_VERT, fragmentShader: frag, uniforms, blending: THREE.NoBlending, depthTest: false, depthWrite: false });
-    this.maskMat = quadMat(MASK_FRAG, { tRaw: { value: this.raw.texture }, tArt: { value: null } });
+    this.maskMat = quadMat(MASK_FRAG, { tRaw: { value: this.raw.texture }, tArt: { value: null }, uPet: { value: 0 } });
     this.thinMat = quadMat(THIN_FRAG, { tRaw: { value: this.raw.texture }, tArt: { value: null }, tMask: { value: this.mask.texture } });
     this.resolveMat = quadMat(RESOLVE_FRAG, {
       tRaw: { value: this.raw.texture },
@@ -924,6 +953,7 @@ export class PixelFigure {
       uBlink: { value: 0 },
       // per part: an arm or leg swung far enough off its place to leave the part behind it bare
       uMoved: { value: new Array<number>(8).fill(0) },
+      uPet: { value: 0 },
     });
     this.maskQuad = new THREE.Mesh(quadGeo, this.maskMat);
     this.maskQuad.frustumCulled = false;
@@ -1451,6 +1481,7 @@ export class PixelFigure {
     renderer.setRenderTarget(this.thin);
     renderer.render(this.thinQuad, unitCam);
     this.resolveMat.uniforms.uBlink.value = rig.blink;
+    this.resolveMat.uniforms.uPet.value = this.maskMat.uniforms.uPet.value = rig.isPet ? 1 : 0;
     renderer.setRenderTarget(this.tile);
     renderer.render(this.resolve, unitCam);
     renderer.setRenderTarget(keepTarget ?? target, keepFace, keepMip);

@@ -155,12 +155,10 @@ export interface PoseOpts {
   shadowW?: number;
   /** Hold the eyes open (0) or shut (1), instead of blinking now and then. */
   eyes?: number;
-  /** (a pet) Its body's height, as breathing scales it (1 as built), instead of the people's slow breath. */
-  breath?: number;
-  /** (a pet) Head and body held still, not glancing about (the cat asleep). */
+  /** (a pet) Head and body held still, not glancing about. */
   still?: boolean;
-  /** (a pet with a tail) How far its tail is raised, radians. */
-  tail?: number;
+  /** (a pet) How far its tail (the dog's) or its back (the cat's) is lifted, voxels. */
+  lift?: number;
   /** (a pet) How far its head sits lower, voxels (breathing out). */
   headDrop?: number;
 }
@@ -307,10 +305,12 @@ export class CharActor {
       const p = stepAnim(this.anim, { dt, moving, gait: opts.gait ?? (moving ? "walk" : "idle"), heading, sit: !!opts.sit, swim: !!opts.swim, paddle: opts.paddle, throwing: opts.throwing, speed: moving ? this.speed : 0 }, idleNoise);
       p.yaw -= yaw; // the tilt node already turned to the camera
       if (opts.eyes != null) p.blink = opts.eyes;
-      if (opts.breath != null) p.breath = opts.breath;
+      if (opts.pet) p.breath = 1; // (a pet breathes as its sheet does: its head or its back moved a pixel, below)
       if (opts.still) p.headPitch = p.headYaw = p.headRoll = p.torsoPitch = p.torsoYaw = p.torsoRoll = 0;
-      this.rig.tailLift = opts.tail ?? 0;
+      this.rig.lift = opts.lift ?? 0;
       this.rig.headDrop = opts.headDrop ?? 0;
+      // (two voxels toward the camera of the view the room shows, the right-hand one, per voxel lowered)
+      if (opts.headDrop != null) this.rig.headToward.set(-2 * Math.cos(VIEW_ELEVATION), 2 * Math.sin(VIEW_ELEVATION), 0);
       this.rig.apply(p);
       this.rig.goal = heading - yaw; // (where it is turning to: the pixel pass turns a sprite about in one go)
       // (out on the island it casts none: its soft shadow, drawn off the pixel grid, was a blurred smudge beside the
@@ -398,7 +398,8 @@ const HAND_W = 10, HAND_H = 7;
  * What each frame of a pet's sheet shows, for its figure to do the same (scripts/build_pets.py SHEETS, src/sprites.ts
  * PET): `shut` its eyes shut (the figure's shut-eyed picture: the dog's happy face, the cat asleep), `tail` the
  * dog's tail up, `low` breathing out (the dog's head a pixel lower) or in (-1, the cat's back a pixel higher).
- * (The dog's blink stays 2D only: the figure's shut eyes are her happy face, tongue out.)
+ * (The dog's blink and the cat's ear twitch stay 2D only: the figure's shut eyes are her happy face, tongue out,
+ * and his ears are on his still head.)
  */
 interface PetLook {
   shut?: boolean;
@@ -410,11 +411,11 @@ const PET_LOOK: Record<string, { idle: PetLook[]; petted: PetLook[] }> = {
   cat: { idle: [{ shut: true }, { shut: true }, { shut: true, low: -1 }, {}, { low: -1 }], petted: [{}, {}] },
 };
 /**
- * A breath: the dog's head a voxel lower breathing out, the cat's body a seventh taller breathing in (his back,
- * about 7 voxels up, a voxel higher); and how high the dog's tail lifts (radians). (A joint lands on whole pixels
- * in the picture: a move under half a voxel shows as none.)
+ * A breath and a wag: the dog's head a voxel lower breathing out; the dog's tail up, or the cat's back breathing in,
+ * lifted a voxel (a row, as the 2D frame moves them). (A part lands on whole pixels in the picture: a move under half
+ * a voxel shows as none.)
  */
-const HEAD_DROP = 1, BACK_RISE = 1 / 7, TAIL_UP = 0.75;
+const HEAD_DROP = 1, LIFT = 1;
 /**
  * How far (room px) each pet steps back as the room gains depth (PoseOpts.back). Its base reaches 6.2 voxels toward
  * the camera of the view the 2D room shows (build_pets.py prints it), and the figure, tipped back toward the lens,
@@ -422,8 +423,9 @@ const HEAD_DROP = 1, BACK_RISE = 1 / 7, TAIL_UP = 0.75;
  * rad off it). Stepped back that much, the sprite's outline rows land on the 2D picture's.
  */
 const PET_BACK: Record<string, number> = { dog: 6.2 * 2 * Math.sin(VIEW_ELEVATION), cat: 6.2 * 2 * Math.sin(VIEW_ELEVATION) };
-/** How far (voxels) the hand is drawn toward the camera along its line of sight: in front of the head it pats. */
-const HAND_NEAR = 9;
+/** How far (voxels) the hand is drawn toward the camera along its line of sight: in front of the head it pats
+ * (the dog's big head, its top tipped toward the camera, comes 12 voxels nearer than her middle). */
+const HAND_NEAR = 13;
 const sheetTex = new Map<string, THREE.Texture>();
 /** A pet's sheet, or the hand, as a texture drawn a texel to a sheet pixel. */
 function sheetTexture(key: string): THREE.Texture | null {
@@ -457,10 +459,9 @@ export class PetActor {
   private card: THREE.Mesh | null = null;
   private cardGeo: THREE.BufferGeometry | null = null;
   private hand: THREE.Mesh | null = null;
-  /** The breath and the tail, eased toward what the sheet's frame shows (the figure moves, not jumps, between). */
-  private breath = 1;
+  /** The head's drop and the lift, eased toward what the sheet's frame shows (the figure moves, not jumps, between). */
   private drop = 0;
-  private tail = 0;
+  private lift = 0;
 
   constructor() {
     this.group.add(this.fig.group);
@@ -483,18 +484,17 @@ export class PetActor {
     const ease = 1 - Math.exp(-dt * 16);
     const low = look.low ?? 0;
     this.drop += (Math.max(0, low) * HEAD_DROP - this.drop) * ease;
-    this.breath += (1 + Math.max(0, -low) * BACK_RISE - this.breath) * ease;
-    this.tail += ((look.tail ? TAIL_UP : 0) - this.tail) * ease;
+    this.lift += ((look.tail || low < 0 ? LIFT : 0) - this.lift) * ease;
     this.fig.update("pet_" + kind, x, y, kind === "cat" ? "left" : "right", false, 0, yaw, dt, {
       pet: true,
       drop: 0,
       back: PET_BACK[kind] ?? 3,
       shadowW: w * 0.92,
       eyes: look.shut ? 1 : 0,
-      breath: this.breath,
       headDrop: this.drop,
-      still: !!look.shut && kind === "cat",
-      tail: this.tail,
+      // (a pet's head is cut from its body along a row or column of its picture: turned, a seam would open)
+      still: true,
+      lift: this.lift,
     });
     // (the figure stands in once the room has any depth, as the people's do; pressed flat (the first moments of a
     // switch either way) the 2D sprite's frame is drawn, as theirs is, so the pet never drops out of the picture)
@@ -521,7 +521,9 @@ export class PetActor {
     // ---- the hand that pets it, where the 2D frame draws it ----
     const handTex = sheetTexture("pet_hand");
     if (!this.hand && handTex) {
-      this.hand = new THREE.Mesh(quadGeo(HAND_W * 2 * U, HAND_H * 2 * U * SY), cardMaterial(handTex));
+      const geo = quadGeo(HAND_W * 2 * U, HAND_H * 2 * U * SY);
+      setUV(geo, 0, 0, 1, 1); // (its texture's rows run down, as the card's do: fingers down over the face)
+      this.hand = new THREE.Mesh(geo, cardMaterial(handTex));
       this.hand.layers.enable(CARD_LAYER);
       this.hand.onBeforeRender = (_r, _s, camera) => towardEye(this.hand!, camera, HAND_NEAR * VOXEL);
       this.group.add(this.hand);

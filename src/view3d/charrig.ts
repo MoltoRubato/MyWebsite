@@ -154,16 +154,25 @@ export class CharRig {
   goal = Number.NaN;
   /** The node that turns the whole figure to `yaw` (the pixel pass may draw it turned a little otherwise). */
   readonly turn = new THREE.Group();
-  /** A pet's tail joint (a pet with one: the dog), on the body; null for the rest. */
-  readonly tail: THREE.Group | null = null;
-  /** How far the tail is raised (radians, about the figure's left-right axis): posed in `apply`. */
-  tailLift = 0;
+  /** A pet's part that lifts a row whole (the dog's tail, wagging; the cat's back, breathing in), on its body; null
+   * for the rest. */
+  readonly lifted: THREE.Group | null = null;
+  /** How far it is lifted (voxels): posed in `apply`. */
+  lift = 0;
+  private liftBase = new THREE.Vector3();
   /** How far the head sits lower than built (voxels; a pet breathing out): posed in `apply`. */
   headDrop = 0;
+  /** Per voxel of `headDrop`, how far the head also comes toward the camera (along its line of sight, so it stays
+   * put in the picture): lowered over the body, the head is drawn in front of the neck it covers. */
+  readonly headToward = new THREE.Vector3();
   private headBase = new THREE.Vector3();
   private hips = new THREE.Group();
   private torso = new THREE.Group();
   private arms: THREE.Group[] = [];
+  /** A pet: a body and a head (and a tail or a back that lifts), no arms or legs. */
+  get isPet(): boolean {
+    return !this.arms.length;
+  }
   private legs: THREE.Group[] = [];
   private hipBase = new THREE.Vector3();
   private legBase: THREE.Vector3[] = [];
@@ -195,13 +204,15 @@ export class CharRig {
     this.headBase.copy(this.head.position);
     this.torso.add(this.head);
     mesh("head", this.head);
-    // (a pet has no arms or legs of its own: a body and a head, and the dog a tail)
-    if (model.parts.has("tail")) {
-      const tail = new THREE.Group();
-      tail.position.copy(part("tail").pivot).sub(tp);
-      this.torso.add(tail);
-      mesh("tail", tail);
-      this.tail = tail;
+    // (a pet has no arms or legs of its own: a body and a head, and the dog a tail, the cat a back that lifts)
+    const lifts = model.parts.has("tail") ? "tail" : model.parts.has("back") ? "back" : null;
+    if (lifts) {
+      const lifted = new THREE.Group();
+      lifted.position.copy(part(lifts).pivot).sub(tp);
+      this.liftBase.copy(lifted.position);
+      this.torso.add(lifted);
+      mesh(lifts, lifted);
+      this.lifted = lifted;
     }
     for (let i = 0; i < 2 && model.parts.has("arm0"); i++) {
       const arm = new THREE.Group();
@@ -232,11 +243,10 @@ export class CharRig {
     this.torso.rotation.set(p.torsoPitch, p.torsoYaw, p.torsoRoll);
     this.torso.scale.y = p.breath;
     this.head.rotation.set(p.headPitch, p.headYaw, p.headRoll);
-    this.head.position.set(this.headBase.x, this.headBase.y - this.headDrop, this.headBase.z);
-    // (a pet's breath is a big one, its back rising a whole pixel: its head rides up on it, not swells with it)
-    if (!this.arms.length) this.head.scale.y = 1 / p.breath;
-    // (it lies behind the body, toward -z: turned this way about x its tip rises)
-    if (this.tail) this.tail.rotation.set(this.tailLift, 0, 0);
+    this.head.position.set(this.headBase.x, this.headBase.y - this.headDrop, this.headBase.z).addScaledVector(this.headToward, this.headDrop);
+    // (lifted whole, a row up the picture, as the 2D frame draws it: a tail turned about its joint rose at its far
+    // end and sank at its near one, and the picture hardly changed; a body swelled to breathe drew an eye two rows tall)
+    if (this.lifted) this.lifted.position.set(this.liftBase.x, this.liftBase.y + this.lift, this.liftBase.z);
     for (let i = 0; i < this.arms.length; i++) {
       this.arms[i].rotation.set(-p.armSwing[i], 0, LEG_SIDE[i] * p.armOut[i]);
       const leg = this.legs[i], base = this.legBase[i];

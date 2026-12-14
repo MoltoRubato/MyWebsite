@@ -84,7 +84,7 @@ OOOSCCCOCCOCCWO.
 .OOSSSSOSSOSSSO.
 ..OOOOOOOOOOOOO.
 """
-# the same with her tail up (the idle wag)
+# the same with her tail up (the idle wag: the tail lifted a row whole, the corner it makes with her back too)
 DOG["R_wag"] = """
 .....OOOOOOO....
 ....OWWWWWWWOO..
@@ -101,7 +101,7 @@ OOOCCCCCCCCCWO..
 OWOCCCCCCCCCWO..
 OCOCCCCCCCOCWO..
 OOOCCCCOCCOCWO..
-..OSCCCOCCOCCWO.
+.OOSCCCOCCOCCWO.
 ..OSSSSOSSOSSSO.
 ..OOOOOOOOOOOOO.
 """
@@ -411,10 +411,10 @@ def blink(a: np.ndarray, pet: dict) -> np.ndarray:
 
 
 def back_in(a: np.ndarray, pet: dict) -> np.ndarray:
-    """The cat's back a pixel higher (breathing in): each column of it, 9-14, grown up a pixel (its outline lifted,
+    """The cat's back a pixel higher (breathing in): each column of it, 9-15, grown up a pixel (its outline lifted,
     the colour under it run up after it)."""
     out = a.copy()
-    for c in range(9, 15):
+    for c in range(9, 16):
         rows = np.nonzero(a[:, c, 3])[0]
         if len(rows) < 2 or rows[0] == 0:
             continue
@@ -457,24 +457,32 @@ CELL = 0.25  # voxels per sample of the carving grid
 GROW = 0.3  # each picture's pixels count this much (art pixels) bigger, so the figure is never smaller than its sprite
 SIGMA = 0.45  # voxels: how round the carved block's edges become
 
-HEAD_Y, TAIL_Y = 8.5, 6.0  # the dog's neck and the top of her tail, model voxels up
 FIGURES = {
     # views (open eyes) and their shut-eyed looks; the head: a test on model points (x, up, z), and how far the
     # two parts overlap across it
     "dog": dict(
         views=dict(F="F", R="R", B="B", L="~R"),
         shut=dict(F="F_happy", R="R_happy", B="B", L="~R_happy"),
-        head=lambda P: P[:, 1] >= HEAD_Y,
+        # her head: the R view's rows over her neck, as the room camera sees them (a slanted cut through the model,
+        # level in the picture), so breathing out lowers the same pixels in 3D as the 2D frame does
+        head_rows=DOG["head_rows"],
         # her tail, resting on the floor behind her (the R view's first columns, low down; the B view's middle):
         # its own part, so it can wag
-        tail=lambda P: (P[:, 2] <= -5.5) & (P[:, 1] <= TAIL_Y) & (np.abs(P[:, 0]) <= 2.5),
+        # her tail: the R view's two columns behind her body, as the room camera sees them, so lifted a voxel it
+        # moves whole, the same pixels as the 2D frame's wag
+        tail_cols=2,
         budget=dict(torso=520, head=620, tail=120),
     ),
     "cat": dict(
         views=dict(F="F", R="~L", B="B", L="L"),
         shut=dict(F="F_sleep", R="~L_sleep", B="B", L="L_sleep"),
-        head=lambda P: P[:, 2] >= 2.5,
-        budget=dict(torso=520, head=520),
+        # his face and ears: the L view's columns in front of his back, as the room camera sees them (a cut through
+        # the model, upright in the picture), so his back breathes and the face, both eyes whole, stays put
+        head_cols=9,
+        # his back: the L view's columns 9-15, rows 0-4, lifted a voxel breathing in: its top row and the one under
+        # it a row up, the row under those still drawn by his body (it holds row 4 too), as the 2D frame grows it
+        back=dict(cols=(9, 16), rows=5),
+        budget=dict(torso=440, head=520, back=120),
     ),
 }
 
@@ -655,17 +663,39 @@ def bake(kind: str, notes: list[str]) -> dict:
     # the head and the body, overlapping a voxel across the line between them
     idx = np.indices(shape).reshape(3, -1).T
     Pall = lo + idx * CELL
-    head_in = fig["head"](Pall).reshape(shape)
-    near = blur(head_in.astype(np.float32), 1.0 / CELL)
-    head = occ & (near > 0.25)
-    body = occ & (near < 0.75)
+    if "head_rows" in fig or "head_cols" in fig:  # cut along a row or column of the picture the 2D room shows: no
+        # overlap, the head moves whole pixels
+        if "head_rows" in fig:
+            _, h = project(Pall, "R")
+            top = VH - pixels(pet["R"], pet["palette"]).shape[0]  # the R view's first row in its cell
+            head_in = (base["R"] - h < top + fig["head_rows"]).reshape(shape)
+        else:
+            col, _ = project(Pall, "L")
+            head_in = (col < fig["head_cols"]).reshape(shape)
+        near = head_in.astype(np.float32)
+        head = occ & head_in
+        body = occ & ~head_in
+    else:
+        head_in = fig["head"](Pall).reshape(shape)
+        near = blur(head_in.astype(np.float32), 1.0 / CELL)
+        head = occ & (near > 0.25)
+        body = occ & (near < 0.75)
     split = [("torso", body), ("head", head)]
-    seams = {"head": occ & (np.abs(near - 0.5) < 0.2)}
-    if "tail" in fig:  # (the same way off the body: overlapping it a voxel across their seam)
-        tail_in = fig["tail"](Pall).reshape(shape)
-        near_t = blur(tail_in.astype(np.float32), 1.0 / CELL)
-        split = [("torso", body & (near_t < 0.75)), ("head", head), ("tail", occ & (near_t > 0.25) & ~head)]
-        seams["tail"] = occ & (np.abs(near_t - 0.5) < 0.2)
+    seams = {"head": occ & (np.abs(blur(near, 1.0 / CELL) - 0.5) < 0.2)}
+    if "back" in fig:
+        col, h = project(Pall, "L")
+        row = base["L"] - h - (VH - pixels(pet["L"], pet["palette"]).shape[0])  # the drawing's row
+        c0, c1 = fig["back"]["cols"]
+        cols = (col >= c0) & (col < c1)
+        back_in = (cols & (row < fig["back"]["rows"])).reshape(shape)
+        under = (cols & (row < fig["back"]["rows"] - 1)).reshape(shape)  # what leaves his body: all but the last row
+        split = [("torso", body & ~under), ("head", head), ("back", occ & back_in & ~head)]
+        seams["back"] = occ & back_in
+    if "tail_cols" in fig:  # cut along a column of the picture: no overlap, as the head
+        col, _ = project(Pall, "R")
+        tail_in = (col < fig["tail_cols"]).reshape(shape)
+        split = [("torso", body & ~tail_in), ("head", head), ("tail", occ & tail_in & ~head)]
+        seams["tail"] = occ & (np.abs(blur(tail_in.astype(np.float32), 1.0 / CELL) - 0.5) < 0.2)
     parts = []
     tris = 0
     origin = np.array([VW / 2, 0.0, VW / 2])
