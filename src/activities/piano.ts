@@ -1,8 +1,10 @@
 /* ============================================================
    PIANO — the music studio's grand piano, actually playable.
-   Visuals: the keyboard is composed on a tiny native-resolution
-   canvas from RagnaPixel's "Pixel Piano" sprites (Old theme,
-   public/assets/piano/*) and upscaled with pixelated rendering.
+   Visuals: the keyboard is composed from RagnaPixel's "Pixel Piano"
+   sprites (Old theme, public/assets/piano/*), drawn at a whole
+   number of device pixels per sprite pixel so it is always crisp.
+   Keys travel down into the key bed when struck, and every note
+   leaves a glowing bar that rises out of its key on the roll above.
    Audio: FreePats "Upright Piano KW" samples (CC0) lazy-loaded
    into the site's shared AudioContext, pitch-shifted to the
    nearest sampled note — with a synth voice that covers the
@@ -14,6 +16,7 @@ import { pick } from "../core/util";
 import * as MUSIC from "./music";
 import * as P from "../progress";
 import { openOverlay, closeOverlay, isOverlayOpen, startLoop, type LoopHandle } from "./base";
+import { animate, prefersReducedMotion, EASE_OUT, SPRING } from "../fx";
 
 interface OpenOpts {
   onClose?: () => void;
@@ -30,7 +33,10 @@ const SW = 3, SH = 16; // sharp key sprite
 const STRIDE = 5; // white key + 1px gap
 const FELT_H = 2;
 const PAD = 1; // frame margin around the strip
-const KBD_H = PAD + FELT_H + KH + PAD;
+const DEPTH = 1; // how far a struck key sinks into the bed
+const KBD_H = PAD + FELT_H + KH + DEPTH + PAD;
+const ROLL_H = 12; // note roll above the keys (same px grid)
+const ROLL_SPEED = 7; // sprite px per second
 
 /* ---------------- samples ---------------- */
 interface SampleDef {
@@ -65,7 +71,33 @@ let baseOct = 4; // lowest visible C = C(baseOct)
 let whites = 15; // 2 octaves + top C (8 on touch/narrow)
 let kbd: HTMLCanvasElement | null = null;
 let kctx: CanvasRenderingContext2D | null = null;
+let roll: HTMLCanvasElement | null = null;
+let rctx: CanvasRenderingContext2D | null = null;
+let kscale = 1; // device px per sprite px (always a whole number)
+let resizeHandler: (() => void) | null = null;
 const down = new Set<number>(); // midis currently held (for drawing)
+const press = new Map<number, number>(); // midi -> key travel 0..1 (eases toward down/up)
+/* note roll: a bar grows out of a key while it is held, then floats up and fades */
+interface RollNote {
+  midi: number;
+  x: number;
+  w: number;
+  sharp: boolean;
+  len: number;
+  off: number;
+  held: boolean;
+}
+interface Spark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  hot: boolean;
+}
+const rollNotes: RollNote[] = [];
+const sparks: Spark[] = [];
+let rollDirty = true;
 const pointers = new Map<number, number>(); // pointerId -> midi
 let keyHandler: ((e: KeyboardEvent) => void) | null = null;
 let keyUpHandler: ((e: KeyboardEvent) => void) | null = null;
@@ -209,6 +241,16 @@ function noteOn(midi: number): void {
   active.set(midi, v);
   down.add(midi);
   P.inc("pianoNotes");
+  if (!press.has(midi)) press.set(midi, 0);
+  const k = keyRect(midi);
+  if (k) {
+    rollNotes.push({ midi, x: k.x, w: k.w, sharp: k.sharp, len: 0, off: 0, held: true });
+    if (!prefersReducedMotion()) {
+      for (let i = 0; i < 3; i++) {
+        sparks.push({ x: k.x + k.w / 2, y: ROLL_H - 0.5, vx: (Math.random() - 0.5) * 9, vy: -(9 + Math.random() * 9), life: 0.45 + Math.random() * 0.2, hot: k.sharp });
+      }
+    }
+  }
   drawKbd();
 }
 function noteOff(midi: number): void {
@@ -218,6 +260,7 @@ function noteOff(midi: number): void {
     active.delete(midi);
   }
   down.delete(midi);
+  for (const n of rollNotes) if (n.midi === midi) n.held = false;
   drawKbd();
 }
 function releaseAll(): void {
@@ -225,6 +268,7 @@ function releaseAll(): void {
   active.clear();
   down.clear();
   pointers.clear();
+  for (const n of rollNotes) n.held = false;
   drawKbd();
 }
 
@@ -241,44 +285,171 @@ function kbdNativeW(): number {
   return whites * STRIDE - 1 + PAD * 2;
 }
 
+/** Where a note sits on the strip (sprite px), or null if it is off the visible keys. */
+function keyRect(midi: number): { x: number; w: number; sharp: boolean } | null {
+  for (let i = 0; i < whites; i++) {
+    if (midiOfWhite(i) === midi) return { x: PAD + i * STRIDE, w: KW, sharp: false };
+    if (sharpAfter(i) === midi) return { x: PAD + (i + 1) * STRIDE - 2, w: SW, sharp: true };
+  }
+  return null;
+}
+
+/** Size both canvases to a whole number of device pixels per sprite pixel. */
+function fitKbd(): void {
+  if (!kbd) return;
+  const wrap = kbd.closest<HTMLElement>(".pn-kbdwrap");
+  if (!wrap) return;
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const nat = kbdNativeW();
+  const availW = wrap.clientWidth - 18; // the stage's bezel: 8px on the left, 10px on the right
+  const availH = Math.max(150, window.innerHeight * 0.4);
+  kscale = Math.max(1, Math.min(Math.floor((availW * dpr) / nat), Math.floor((availH * dpr) / KBD_H)));
+  const size = (c: HTMLCanvasElement, h: number): void => {
+    c.width = nat * kscale;
+    c.height = h * kscale;
+    c.style.width = (nat * kscale) / dpr + "px";
+    c.style.height = (h * kscale) / dpr + "px";
+  };
+  size(kbd, KBD_H);
+  if (roll) size(roll, ROLL_H);
+  rollDirty = true;
+  drawKbd();
+}
+
 function drawKbd(): void {
   if (!kctx || !kbd) return;
-  const g = kctx;
+  const g = kctx, K = kscale;
+  const W = kbdNativeW();
+  g.setTransform(K, 0, 0, K, 0, 0); // draw in sprite px; K is whole, so every edge lands on a device pixel
   g.imageSmoothingEnabled = false;
   g.fillStyle = "#2f2b39"; // frame/gap ink
-  g.fillRect(0, 0, kbd.width, kbd.height);
+  g.fillRect(0, 0, W, KBD_H);
+  const keyY = PAD + FELT_H;
+  g.fillStyle = "#1a1722"; // key bed — shows as the shadow line under a raised key
+  g.fillRect(PAD, keyY, W - PAD * 2, KH + DEPTH);
   const felt = imgs.felt;
   if (felt && felt.complete && felt.naturalWidth) {
-    for (let x = PAD; x < kbd.width - PAD; x += felt.naturalWidth) {
-      g.drawImage(felt, 0, 0, Math.min(felt.naturalWidth, kbd.width - PAD - x), FELT_H, x, PAD, Math.min(felt.naturalWidth, kbd.width - PAD - x), FELT_H);
+    for (let x = PAD; x < W - PAD; x += felt.naturalWidth) {
+      g.drawImage(felt, 0, 0, Math.min(felt.naturalWidth, W - PAD - x), FELT_H, x, PAD, Math.min(felt.naturalWidth, W - PAD - x), FELT_H);
     }
   }
-  const keyY = PAD + FELT_H;
+  const sink = (midi: number): number => Math.round((press.get(midi) ?? 0) * DEPTH * K) / K;
   // white keys: shadow variant from which neighbors actually carry a sharp
   for (let i = 0; i < whites; i++) {
     const midi = midiOfWhite(i);
     const left = i > 0 && sharpAfter(i - 1) !== null;
     const right = sharpAfter(i) !== null;
     const variant = left && right ? "key3" : right ? "key2" : left ? "key4" : "key1";
-    const img = imgs[(variant + (down.has(midi) ? "p" : "")) as SpriteKey];
-    const x = PAD + i * STRIDE;
-    if (img && img.complete && img.naturalWidth) g.drawImage(img, x, keyY);
+    const held = down.has(midi);
+    const img = imgs[(variant + (held ? "p" : "")) as SpriteKey];
+    const x = PAD + i * STRIDE, y = keyY + sink(midi);
+    if (img && img.complete && img.naturalWidth) g.drawImage(img, x, y);
     else {
-      g.fillStyle = down.has(midi) ? "#948a75" : "#e1d2b1";
-      g.fillRect(x, keyY, KW, KH);
+      g.fillStyle = held ? "#948a75" : "#e1d2b1";
+      g.fillRect(x, y, KW, KH);
+    }
+    if (held) {
+      g.fillStyle = "rgba(231,163,62,.3)"; // a held key glows the colour of its note bar
+      g.fillRect(x, y, KW, KH);
     }
   }
   // sharps over the boundaries
   for (let i = 0; i < whites - 1; i++) {
     const midi = sharpAfter(i);
     if (midi === null) continue;
-    const img = imgs[down.has(midi) ? "sharpp" : "sharp"];
-    const x = PAD + (i + 1) * STRIDE - 1 - SW / 2 + 0.5; // centered on the 1px gap
-    if (img && img.complete && img.naturalWidth) g.drawImage(img, Math.round(x), keyY);
+    const held = down.has(midi);
+    const img = imgs[held ? "sharpp" : "sharp"];
+    const x = PAD + (i + 1) * STRIDE - 2, y = keyY + sink(midi); // centered on the 1px gap
+    if (img && img.complete && img.naturalWidth) g.drawImage(img, x, y);
     else {
-      g.fillStyle = down.has(midi) ? "#3b372f" : "#221e1a";
-      g.fillRect(Math.round(x), keyY, SW, SH);
+      g.fillStyle = held ? "#3b372f" : "#221e1a";
+      g.fillRect(x, y, SW, SH);
     }
+    if (held) {
+      g.fillStyle = "rgba(232,121,79,.2)";
+      g.fillRect(x, y, SW, SH);
+    }
+  }
+}
+
+/** The note roll: bars rise at a steady pace; device-pixel steps keep the motion smooth and the edges hard. */
+function drawRoll(dt: number, still: boolean): void {
+  if (!roll || !rctx) return;
+  if (!rollNotes.length && !sparks.length && !rollDirty) return;
+  const g = rctx, K = kscale;
+  const W = roll.width, H = roll.height;
+  const u = Math.max(1, Math.round(K / 3)); // the roll's own "pixel"
+  g.clearRect(0, 0, W, H);
+  for (let i = rollNotes.length - 1; i >= 0; i--) {
+    const n = rollNotes[i];
+    if (still) {
+      // reduced motion: a held note is a steady block, nothing travels
+      if (!n.held) {
+        rollNotes.splice(i, 1);
+        continue;
+      }
+      n.len = 3;
+    } else if (n.held) n.len += ROLL_SPEED * dt;
+    else n.off += ROLL_SPEED * dt;
+    const bottom = H - Math.round(n.off * K);
+    if (bottom <= 0) {
+      rollNotes.splice(i, 1);
+      continue;
+    }
+    const top = Math.max(0, bottom - Math.max(u * 2, Math.round(n.len * K)));
+    const x = n.x * K + u, w = n.w * K - 2 * u;
+    g.fillStyle = n.sharp ? "#e8794f" : "#e7a33e";
+    g.fillRect(x, top, w, bottom - top);
+    g.fillStyle = n.sharp ? "#f6a988" : "#f7d583"; // lit edge
+    g.fillRect(x, top, u, bottom - top);
+    g.fillStyle = "#fff2cf"; // bright leading cap
+    g.fillRect(x, top, w, u);
+  }
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const p = sparks[i];
+    p.life -= dt;
+    if (p.life <= 0 || still) {
+      sparks.splice(i, 1);
+      continue;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 18 * dt;
+    g.globalAlpha = p.life > 0.25 ? 1 : 0.55;
+    g.fillStyle = p.hot ? "#f6a988" : "#fff2cf";
+    g.fillRect(Math.round(p.x * K), Math.round(p.y * K), u, u);
+  }
+  g.globalAlpha = 1;
+  if (!still) {
+    // stepped fade toward the top of the display
+    g.globalCompositeOperation = "destination-out";
+    const bands = 6, bh = Math.ceil((H * 0.55) / bands);
+    for (let b = 0; b < bands; b++) {
+      g.fillStyle = `rgba(0,0,0,${((1 - b / bands) * 0.92).toFixed(3)})`;
+      g.fillRect(0, b * bh, W, bh);
+    }
+    g.globalCompositeOperation = "source-over";
+  }
+  rollDirty = false;
+}
+
+/** Per-frame: ease the key travel (quick down, softer up) and advance the roll. */
+function frame(dt: number): void {
+  try {
+    const still = prefersReducedMotion();
+    let moved = false;
+    for (const [midi, p] of press) {
+      const target = down.has(midi) ? 1 : 0;
+      let n = still ? target : p + (target - p) * (1 - Math.exp(-dt / (target ? 0.02 : 0.05)));
+      if (Math.abs(target - n) < 0.03) n = target;
+      if (n !== p) moved = true;
+      if (n === 0 && target === 0) press.delete(midi);
+      else press.set(midi, n);
+    }
+    if (moved) drawKbd();
+    drawRoll(dt, still);
+  } catch {
+    /* canvas gone between frames */
   }
 }
 
@@ -286,10 +457,10 @@ function drawKbd(): void {
 function hitTest(e: PointerEvent): number | null {
   if (!kbd) return null;
   const r = kbd.getBoundingClientRect();
-  const x = ((e.clientX - r.left) / r.width) * kbd.width;
-  const y = ((e.clientY - r.top) / r.height) * kbd.height;
+  const x = ((e.clientX - r.left) / r.width) * kbdNativeW();
+  const y = ((e.clientY - r.top) / r.height) * KBD_H;
   const keyY = PAD + FELT_H;
-  if (y < keyY || y > keyY + KH) return null;
+  if (y < keyY || y > keyY + KH + DEPTH) return null;
   if (y <= keyY + SH + 1) {
     for (let i = 0; i < whites - 1; i++) {
       const midi = sharpAfter(i);
@@ -316,21 +487,44 @@ function octRange(): [number, number] {
 function shiftOctave(d: -1 | 1): void {
   const [lo, hi] = octRange();
   const next = Math.max(lo, Math.min(hi, baseOct + d));
-  if (next === baseOct) return;
+  const stage = document.getElementById("pnStage");
+  const still = prefersReducedMotion();
+  if (next === baseOct) {
+    // already at the end of the range: the keyboard leans into the stop and settles back
+    if (!still) animate(stage, [{ transform: `translateX(${d * 5}px)` }, { transform: "translateX(0)" }], { duration: 320, easing: SPRING });
+    return;
+  }
   releaseAll();
   codeDown.clear();
+  press.clear();
   baseOct = next;
-  const lbl = document.getElementById("pnOctLbl");
-  if (lbl) lbl.textContent = octLabel();
+  syncOct();
   drawKbd();
+  if (still) return;
+  // going up, the view travels right — so the keys slide in from the right, the label follows
+  animate(stage, [{ transform: `translateX(${d * 14}px)` }, { transform: "translateX(0)" }], { duration: 420, easing: SPRING });
+  animate(document.getElementById("pnOctLbl"), [{ transform: `translateX(${d * 8}px)`, opacity: 0 }, { transform: "translateX(0)", opacity: 1 }], { duration: 200, easing: EASE_OUT });
 }
 function octLabel(): string {
   return `C${baseOct}–C${baseOct + Math.floor(whites / 7)}`;
 }
+/** Label, range pips and the end-stop state of the two octave buttons. */
+function syncOct(): void {
+  const [lo, hi] = octRange();
+  const lbl = document.getElementById("pnOctLbl");
+  if (lbl) lbl.textContent = octLabel();
+  document.querySelectorAll<HTMLElement>("#pnPips i").forEach((pip, i) => pip.classList.toggle("on", lo + i === baseOct));
+  const dn = document.getElementById("pnOctDn") as HTMLButtonElement | null;
+  const up = document.getElementById("pnOctUp") as HTMLButtonElement | null;
+  if (dn) dn.disabled = baseOct <= lo;
+  if (up) up.disabled = baseOct >= hi;
+}
 
 function setSay(t: string): void {
   const el = document.getElementById("pnSay");
-  if (el) el.textContent = t;
+  if (!el || el.textContent === t) return;
+  el.textContent = t;
+  if (!prefersReducedMotion()) animate(el, [{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: 220, easing: EASE_OUT });
 }
 
 /* ---------------- open / close ---------------- */
@@ -346,19 +540,19 @@ export function open(opts?: OpenOpts): void {
   MUSIC.setLive(true);
   openOverlay(shell(touch));
   kbd = document.getElementById("pnKbd") as HTMLCanvasElement;
-  kbd.width = kbdNativeW();
-  kbd.height = KBD_H;
   kctx = kbd.getContext("2d");
-  drawKbd();
+  roll = document.getElementById("pnRoll") as HTMLCanvasElement;
+  rctx = roll.getContext("2d");
+  rollNotes.length = 0;
+  sparks.length = 0;
+  press.clear();
+  fitKbd();
+  resizeHandler = fitKbd;
+  window.addEventListener("resize", resizeHandler);
+  syncOct();
   wire();
   setSay(loadState === "loading" ? "Tuning up…" : pick(FLAVOR));
-  loop = startLoop(() => {
-    try {
-      MUSIC.drawVizTo(document.getElementById("pnViz") as HTMLCanvasElement | null);
-    } catch {
-      /* canvas gone between frames */
-    }
-  });
+  loop = startLoop(frame);
 }
 
 export function close(): void {
@@ -372,10 +566,14 @@ export function close(): void {
     window.removeEventListener("blur", blurHandler);
     document.removeEventListener("visibilitychange", blurHandler);
   }
-  keyHandler = keyUpHandler = blurHandler = null;
+  if (resizeHandler) window.removeEventListener("resize", resizeHandler);
+  keyHandler = keyUpHandler = blurHandler = resizeHandler = null;
   codeDown.clear();
-  kbd = null;
-  kctx = null;
+  kbd = roll = null;
+  kctx = rctx = null;
+  rollNotes.length = 0;
+  sparks.length = 0;
+  press.clear();
   MUSIC.setLive(false);
   MUSIC.unduckBg();
   const fn = onClose;
@@ -390,21 +588,22 @@ function shell(touch: boolean): string {
   const foot = touch
     ? "tap the keys · two thumbs welcome · ‹ › shift octaves"
     : "A S D F G H J K L ; ' white · W E T Y U O P black · Z/X octave · hold to sustain";
+  const [lo, hi] = octRange();
+  const pips = Array.from({ length: hi - lo + 1 }, () => "<i></i>").join("");
   return `<div class="mz-wrap pn-wrap">
-      <button class="chess-x" id="pnClose">✕</button>
-      <div class="jk-head">
+      <button class="chess-x" id="pnClose" aria-label="Close">✕</button>
+      <div class="jk-head pn-head">
         <div class="jk-titles">
           <div class="mz-kick">GRAND PIANO</div>
-          <div class="jk-now" id="pnSay">Tuning up…</div>
+          <div class="pn-say" id="pnSay">Tuning up…</div>
         </div>
         <div class="pn-oct">
-          <button class="ctl-btn ghost" id="pnOctDn">‹${touch ? "" : " Z"}</button>
-          <span class="pn-octlbl" id="pnOctLbl">${octLabel()}</span>
-          <button class="ctl-btn ghost" id="pnOctUp">${touch ? "" : "X "}›</button>
+          <button class="ctl-btn ghost" id="pnOctDn" data-sfx="none" aria-label="Octave down"><i class="px-ic ic-left"></i>${touch ? "" : "<kbd>Z</kbd>"}</button>
+          <span class="pn-octbox"><span class="pn-octlbl" id="pnOctLbl">${octLabel()}</span><span class="pn-pips" id="pnPips" aria-hidden="true">${pips}</span></span>
+          <button class="ctl-btn ghost" id="pnOctUp" data-sfx="none" aria-label="Octave up">${touch ? "" : "<kbd>X</kbd>"}<i class="px-ic ic-right"></i></button>
         </div>
       </div>
-      <canvas id="pnViz" class="mz-viz" width="720" height="92"></canvas>
-      <div class="pn-kbdwrap"><canvas id="pnKbd"></canvas></div>
+      <div class="pn-kbdwrap"><div class="pn-stage" id="pnStage"><canvas id="pnRoll" aria-hidden="true"></canvas><canvas id="pnKbd"></canvas></div></div>
       <div class="jk-foot">${foot}</div>
     </div>`;
 }

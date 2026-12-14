@@ -31,21 +31,24 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 #stage{position:relative;flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;
   background:radial-gradient(120% 90% at 50% 30%, #1b2233 0%, #0c0f17 70%, #070910 100%)}
 #game{display:block;transform-origin:center center}
+/* 3D view: fills the stage and cross-fades over the 2D canvas (game.ts drives opacity) */
+#game3d{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;pointer-events:none;z-index:1;touch-action:none}
+#game3d.on{pointer-events:auto;cursor:grab}
+#game3d.on:active{cursor:grabbing}
+#tvTag{position:absolute;left:0;top:0;z-index:5;pointer-events:none;white-space:pre;font:14px 'Silkscreen',monospace;color:#f4ead6;
+  padding:5px 9px 4px;background:rgba(16,19,28,.88);border-top:2px solid var(--accent)}
+#tvTag.hidden{display:none}
 
-#roomLabel{position:absolute;top:18px;left:50%;transform:translateX(-50%) translateY(-8px);
+#roomLabel{position:absolute;top:18px;left:0;right:0;margin-inline:auto;width:fit-content;transform:translateY(-8px);
   opacity:0;transition:opacity .5s ease, transform .5s ease;pointer-events:none;z-index:6}
-#roomLabel.show{opacity:1;transform:translateX(-50%) translateY(0)}
-.rl-inner{display:inline-block;padding:6px 18px;font-size:20px;letter-spacing:2px;color:var(--cream);
-  background:linear-gradient(180deg,rgba(122,75,43,.92),rgba(93,55,32,.92));
-  border:2px solid var(--wood-d);border-radius:8px;box-shadow:inset 0 0 0 2px rgba(239,226,194,.25),0 6px 18px rgba(0,0,0,.5);text-transform:uppercase}
+#roomLabel.show{opacity:1;transform:translateY(0)}
+.rl-inner{display:inline-block;padding:0 4px 0 8px;font-size:18px;line-height:20px;font-weight:600;letter-spacing:2px;text-transform:uppercase}
 
-#hint{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:6;
-  display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;
-  background:linear-gradient(180deg,rgba(35,49,74,.95),rgba(22,31,48,.95));
-  border:2px solid rgba(231,163,62,.6);border-radius:10px;box-shadow:var(--shadow);
-  animation:hintBob 1.6s ease-in-out infinite}
-@keyframes hintBob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-5px)}}
-.hint-key{font-size:14px;background:var(--accent);color:#3a2410;padding:4px 10px;border-radius:6px;box-shadow:0 3px 0 #a86f1f;letter-spacing:1px}
+#hint{position:absolute;bottom:34px;left:0;right:0;margin-inline:auto;width:fit-content;z-index:6;
+  display:flex;align-items:center;gap:8px;padding:0 6px 0 0;
+  animation:hintBob 1.6s steps(5,jump-end) infinite}   /* bobs a whole pixel at a time, so the plate stays crisp */
+@keyframes hintBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.hint-key{padding:0 4px}
 .hint-text{font-size:17px;color:var(--cream)}
 
 #veil{position:absolute;inset:0;background:#0a0c12;opacity:0;pointer-events:none;z-index:30;transition:opacity .42s ease}
@@ -61,31 +64,48 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 /* ---------------- Header ---------------- */
 #siteHeader{height:var(--hd-h);flex:0 0 var(--hd-h);display:flex;align-items:center;gap:14px;
   padding:0 18px;z-index:20;position:relative;
-  background:linear-gradient(180deg,rgba(20,26,40,.96),rgba(14,18,28,.92));
-  border-bottom:2px solid rgba(231,163,62,.32);backdrop-filter:blur(6px);
+  background:#161a26 padding-box;
+  border:0 solid transparent;border-bottom-width:10px;border-image:var(--kit-divider) 0 2 10 2;image-rendering:pixelated;
   transform:translateY(-100%);transition:transform .6s cubic-bezier(.22,1,.36,1)}
 #siteHeader.in{transform:translateY(0)}
 .hd-left{display:flex;align-items:center}
-.hd-logo{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;transition:transform .2s ease, background .2s}
-.hd-logo:hover{background:rgba(231,163,62,.1);transform:translateY(-1px)}
-.hd-logo-mark{width:34px;height:34px;display:grid;place-items:center;font-size:16px;color:#3a2410;letter-spacing:1px;
-  background:linear-gradient(160deg,var(--accent),#caa23a);border-radius:8px;box-shadow:0 3px 0 #8a6520, inset 0 0 0 2px rgba(255,255,255,.18)}
+/* the logo mark is a gold kit button: it lights on hover and presses with the logo */
+/* 40px tall like the links, so their focus rings are one height (the 38px mark sits 1px in) */
+.hd-logo{display:flex;align-items:center;gap:10px;height:40px;padding:0 8px 0 0}
+.hd-logo:active{transform:none}
+.hd-logo-mark{box-sizing:border-box;width:38px;height:38px;display:grid;place-items:center;font-size:16px;line-height:16px;color:#33241f;letter-spacing:1px;
+  border:solid transparent;border-width:4px 4px 10px;border-image:var(--kit-btn-gold) 4 4 10 4 fill;image-rendering:pixelated}
+.hd-logo:hover .hd-logo-mark{border-image-source:var(--kit-btn-gold-hover)}
+.hd-logo:active .hd-logo-mark{border-width:8px 4px 6px;border-image:var(--kit-btn-gold-down) 8 4 6 4 fill}
 .hd-logo-text{font-size:20px;letter-spacing:1px;color:var(--cream)}
+/* text sets these widths, and text is never a whole number of pixels wide: round
+   them up to the 2px art grid, so everything after them in the bar (the underline,
+   the next link's focus ring) starts on a whole pixel */
+@supports (width:calc-size(max-content,size)){
+  .hd-logo-text,.hd-link{width:calc-size(max-content,round(up,size,2px))}
+}
 .hd-nav{display:flex;gap:4px;margin-left:8px}
-.hd-link{position:relative;padding:9px 14px;font-size:17px;color:#c9d2e2;border-radius:8px;transition:color .2s ease, background .2s ease, transform .15s ease}
+.hd-link{position:relative;min-height:40px;padding:9px 14px;font-size:17px;color:#c9d2e2;transition:color .2s ease}
 .hd-link span{position:relative;z-index:2}
-/* pixel-dash underline: draws in stepped chunks like a game menu cursor */
+/* pixel-dash underline: draws in stepped chunks like a game menu cursor.
+   Dashes are 6px with 2px between (3 + 1 art pixels). The line is cut to a whole
+   number of dashes and centred under the word on the 2px grid, so every link ends
+   on a full dash; it is wiped in, not scaled, so a dash is never squashed. */
 .hd-link::after{content:"";position:absolute;left:14px;right:14px;bottom:6px;height:2px;
-  background:repeating-linear-gradient(90deg,var(--accent) 0 5px,transparent 5px 8px);
-  transform:scaleX(0);transform-origin:left;transition:transform .28s steps(6,jump-end)}
-.hd-link:hover{color:#fff;background:rgba(255,255,255,.05)}
-.hd-link:hover::after{transform:scaleX(1)}
-.hd-link:active{transform:translateY(1px)}
+  background:repeating-linear-gradient(90deg,var(--accent) 0 6px,transparent 6px 8px);
+  clip-path:inset(0 100% 0 0);transition:clip-path .28s steps(6,jump-end)}
+@supports (width:round(down,10px,8px)){
+  .hd-link::after{--ul:calc(round(down,100% - 26px,8px) - 2px);
+    right:auto;width:var(--ul);left:calc(14px + round(down,(100% - 28px - var(--ul))/2,2px))}
+}
+.hd-link:hover{color:#fff}
+.hd-link:hover::after{clip-path:inset(0)}
+.hd-link:active{transform:translateY(2px)}
 /* letters do a quick staggered hop, stepped so it reads as pixels not physics */
 .hd-link{--fx-color:var(--accent)}
 .hd-link .ltr{display:inline-block}
 .hd-link:hover .ltr{animation:ltrHop .34s steps(2,jump-none) both;animation-delay:calc(var(--i)*26ms)}
-@keyframes ltrHop{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes ltrHop{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
 
 /* ---------------- FX particle layer (src/fx.ts) ---------------- */
 /* fixed overlay above everything incl. the loader; hard squares, no rounding —
@@ -93,29 +113,60 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 #fxLayer{position:fixed;inset:0;z-index:80;pointer-events:none;overflow:hidden}
 .fx-p{position:absolute;display:block;will-change:transform,opacity}
 .hd-right{margin-left:auto;display:flex;align-items:center;gap:8px}
-.hd-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:9px;background:rgba(255,255,255,.04);
-  transition:transform .18s ease, background .2s ease, box-shadow .2s}
-.hd-icon:hover{background:rgba(231,163,62,.16);transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.4)}
-.hd-icon:active{transform:translateY(0)}
-.hd-icon.muted{opacity:.5}
-.ico{width:20px;height:20px;display:block;background:var(--cream);-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
-.ico-map{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M15 4l-6 2-5-2v15l5 2 6-2 5 2V6l-5-2zm-6 2.2l4-1.3v12.9l-4 1.3V6.2zM5 5.8l2 .7v12.8l-2-.8V5.8zm14 12.4l-2-.7V4.7l2 .8v12.7z'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M15 4l-6 2-5-2v15l5 2 6-2 5 2V6l-5-2zm-6 2.2l4-1.3v12.9l-4 1.3V6.2zM5 5.8l2 .7v12.8l-2-.8V5.8zm14 12.4l-2-.7V4.7l2 .8v12.7z'/%3E%3C/svg%3E")}
-.ico-sound{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 00-2.5-4v8a4.5 4.5 0 002.5-4zM14 3.2v2.1a7 7 0 010 13.4v2.1a9 9 0 000-17.6z'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 00-2.5-4v8a4.5 4.5 0 002.5-4zM14 3.2v2.1a7 7 0 010 13.4v2.1a9 9 0 000-17.6z'/%3E%3C/svg%3E")}
-.ico-burger{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z'/%3E%3C/svg%3E")}
+/* toolbar buttons: the kit's dark button — tan rim, gold rim on hover, and a
+   pressed frame that drops the glyph two art pixels.
+   The rim is lit along the first 12px of its top and left sides. The slices are
+   that long (14 12 10 12, drawn at the same size over the padding), so the lit
+   part is drawn 1:1 in the corner instead of stretching with the button. The
+   border widths still place the glyph on the face. */
+.hd-icon{box-sizing:border-box;width:40px;height:40px;padding:0;display:grid;place-items:center;
+  border:solid transparent;border-width:6px 6px 10px;border-image:var(--kit-btn-dark) 14 12 10 12 fill / 14px 12px 10px 12px;image-rendering:pixelated;
+  transition:opacity .15s ease-out}
+.hd-icon:hover{border-image-source:var(--kit-btn-dark-hover)}
+.hd-icon:active,#siteHeader.nav-open .hd-burger{border-width:10px 6px 6px;border-image:var(--kit-btn-dark-down) 18 12 6 12 fill / 18px 12px 6px 12px;transform:none}
+/* 2D / 3D switch: a dark slot with a gold key that slides between the two sides */
+.hd-mode{position:relative;box-sizing:border-box;display:grid;grid-template-columns:1fr 1fr;align-items:center;height:40px;padding:0;
+  border:8px solid transparent;border-image:var(--kit-slot) 8 fill;image-rendering:pixelated;
+  font:13px 'Silkscreen',monospace;letter-spacing:1px;cursor:pointer}
+.hd-mode:active{transform:none}
+.hd-mode:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hd-mode[disabled]{opacity:.4;cursor:not-allowed}
+/* -4px: the labels sit on the key's face (the top 16px of the key sprite, under
+   its 2px outline), with three pixels of gold above and below the letters */
+.hm-opt{position:relative;top:-4px;z-index:1;min-width:34px;padding:0 6px;text-align:center;color:rgba(239,226,194,.82);transition:color .22s ease}
+.hm-thumb{position:absolute;top:0;bottom:0;left:0;width:50%;box-sizing:border-box;
+  border:solid transparent;border-width:4px 4px 10px;border-image:var(--kit-btn-gold) 4 4 10 4 fill;image-rendering:pixelated;
+  transition:transform .32s cubic-bezier(.3,1.35,.5,1)}
+.hd-mode:hover .hm-thumb{border-image-source:var(--kit-btn-gold-hover)}
+/* pressed: the key goes down with its label, like every other kit button */
+.hd-mode:not([disabled]):active .hm-thumb{border-width:8px 4px 6px;border-image:var(--kit-btn-gold-down) 8 4 6 4 fill}
+.hd-mode:not(.is-3d):not([disabled]):active .hm-opt:nth-of-type(2),.hd-mode.is-3d:not([disabled]):active .hm-opt:nth-of-type(3){top:0}
+.hd-mode .hm-opt:nth-of-type(2){color:#33241f}
+.hd-mode.is-3d .hm-opt:nth-of-type(2){color:rgba(239,226,194,.82)}
+.hd-mode.is-3d .hm-opt:nth-of-type(3){color:#33241f}
+.hd-mode.is-3d .hm-thumb{transform:translateX(100%)}
+.hd-mode.busy .hm-thumb{animation:hmBusy .7s ease-in-out infinite alternate}
+@keyframes hmBusy{from{filter:brightness(1)}to{filter:brightness(1.35)}}
+@media(prefers-reduced-motion:reduce){.hm-thumb{transition:none}.hd-mode.busy .hm-thumb{animation:none}}
+.ico{width:20px;height:20px;display:block;background:var(--kit-atlas) no-repeat;
+  background-position:calc(var(--ic,0)*-20px) -40px;image-rendering:pixelated}
+.ico-map{--ic:40}
+.ico-sound{--ic:12}
+.hd-icon.muted .ico-sound{--ic:18}   /* the crossed-out speaker */
+.ico-burger{--ic:16}
 /* hamburger toggle — desktop hides it (full nav is inline); mobile shows it */
 .hd-burger{display:none}
-#siteHeader.nav-open .hd-burger{background:rgba(231,163,62,.18)}
 
 @media(max-width:760px){
   .hd-burger{display:grid}
   /* collapse the inline nav into a dropdown sheet under the header */
   .hd-nav{position:absolute;top:100%;left:0;right:0;margin:0;flex-direction:column;gap:3px;
-    padding:8px;background:linear-gradient(180deg,rgba(18,23,36,.99),rgba(12,16,25,.99));
-    border-bottom:2px solid rgba(231,163,62,.32);box-shadow:0 18px 40px rgba(0,0,0,.55);
+    padding:8px;background:#161a26 padding-box;
+    border:0 solid transparent;border-bottom-width:10px;border-image:var(--kit-divider) 0 2 10 2;image-rendering:pixelated;
     opacity:0;transform:translateY(-10px);pointer-events:none;
     transition:opacity .24s ease,transform .24s cubic-bezier(.22,1,.36,1)}
   #siteHeader.nav-open .hd-nav{opacity:1;transform:none;pointer-events:auto}
-  .hd-link{width:100%;padding:14px 14px;font-size:18px;border-radius:10px}
+  .hd-link{width:100%;padding:14px 14px;font-size:18px}
   .hd-link::after{display:none}
   .hd-link:active{background:rgba(231,163,62,.16)}
 }
@@ -127,9 +178,9 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
    touch controls; float the interaction hint above them so they don't collide. */
 @media(max-width:760px){
   #stage{align-items:flex-start;padding-top:10px}
-  #hint{bottom:200px;animation:hintBobM 1.6s ease-in-out infinite}
+  #hint{bottom:200px;animation:hintBobM 1.6s steps(5,jump-end) infinite}
 }
-@keyframes hintBobM{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-5px)}}
+@keyframes hintBobM{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 
 @media(prefers-reduced-motion:reduce){
   .hd-link:hover .ltr{animation:none}

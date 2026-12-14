@@ -1,0 +1,68 @@
+/* ============================================================
+   POOL — the 3D table stage. Scoped to .pool-wrap.pl3d (pool's own
+   shell class): poker reuses .pool-wrap / .pl-frame from activity.css
+   and must not pick any of this up.
+   ============================================================ */
+.pool-wrap.pl3d .pl-frame{background-color:#06080c}
+
+/* The stage owns its size; the WebGL canvas just fills it. Width is the
+   smallest of: a comfortable max, what the row layout leaves beside the
+   300px panel, and what the viewport height allows at this aspect. */
+.pool-wrap.pl3d .pl-stage{position:relative;display:block;aspect-ratio:1.59;
+  width:min(900px,calc(96vw - 396px),calc((100vh - 170px)*1.59));
+  cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;
+  background:radial-gradient(ellipse at 50% 45%,#141a22 0%,#06080c 72%)}
+.pool-wrap.pl3d .pl-gl{position:absolute;inset:0;width:100%;height:100%;display:block;
+  opacity:0;transition:opacity .45s cubic-bezier(.23,1,.32,1)}
+.pool-wrap.pl3d .pl-gl.ready{opacity:1}
+/* soft vignette over the render: the room falls away at the edges */
+.pool-wrap.pl3d .pl-stage::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 48%,transparent 56%,rgba(3,5,9,.34) 86%,rgba(3,5,9,.6) 100%)}
+
+/* 2D fallback (no WebGL2): the old fixed-size canvas, sized by activity.css */
+.pool-wrap.pl3d .pl-stage.is-2d{width:auto;aspect-ratio:auto;background:none}
+.pool-wrap.pl3d .pl-stage.is-2d::after{display:none}
+
+/* phones: the menu shows the table as a landscape strip so the game buttons
+   stay on the first screen; once a game is on, an upright phone turns the
+   table to portrait and gives it the height it needs (balls stay finger-sized).
+   A phone held sideways keeps the landscape table, sized to the short height.
+   The orientation test must match `narrow` in pool.ts. */
+@media(max-width:760px){
+  .pool-wrap.pl3d{padding:4px;gap:10px}
+  .pool-wrap.pl3d .pool-left{gap:10px}
+  .pool-wrap.pl3d .pl-stage{width:min(calc(96vw - 58px),calc((100vh - 110px)*1.59));
+    width:min(calc(96vw - 58px),calc((100svh - 110px)*1.59))}
+  .pool-wrap.pl3d .pl-stage.is-2d{width:auto;aspect-ratio:auto}
+  .pool-wrap.pl3d .pl-status{font-size:15px;min-height:20px}
+}
+@media(max-width:760px) and (orientation:portrait){
+  .pool-wrap.pl3d.is-play .pl-stage{aspect-ratio:.555;
+    width:min(calc(96vw - 58px),calc((100vh - 140px)*.555));
+    width:min(calc(96vw - 58px),calc((100svh - 140px)*.555))}
+  .pool-wrap.pl3d.is-play .pl-stage.is-2d{width:auto;aspect-ratio:auto}
+  /* the upright table is tall enough to hold the result card again, so it goes
+     back over the table (activity.css lifts it to a full-window modal on phones
+     because the old table was a short strip) */
+  .pool-wrap.pl3d.is-play:not(:has(.is-2d)) .pl-over:has(.pl-over-card){position:absolute;z-index:auto}
+}
+@media (prefers-reduced-motion: reduce){
+  .pool-wrap.pl3d .pl-gl{transition-duration:.2s}
+}
+
+/* Whole pixels: the widths above come out of vw / vh sums and the height out of
+   a ratio, so the stage was 850.8 x 541.77 on a 1280px window and everything
+   beside it started on a fraction of a pixel. Both are rounded to the 2px art
+   grid here (the 3D camera reads the stage's real size, so the picture is the
+   same). Kept last so it wins over every variant above. */
+@supports (width:round(down,10px,2px)){
+  .pool-wrap.pl3d .pl-stage{--ar:1.59;--w:min(900px,calc(96vw - 396px),calc((100vh - 170px)*1.59))}
+  @media(max-width:760px){
+    .pool-wrap.pl3d .pl-stage{--w:min(calc(96vw - 58px),calc((100svh - 110px)*1.59))}
+  }
+  @media(max-width:760px) and (orientation:portrait){
+    .pool-wrap.pl3d.is-play .pl-stage{--ar:.555;--w:min(calc(96vw - 58px),calc((100svh - 140px)*.555))}
+  }
+  .pool-wrap.pl3d .pl-stage:not(.is-2d){width:round(down,var(--w),2px);height:round(down,calc(var(--w)/var(--ar)),2px);aspect-ratio:auto}
+}

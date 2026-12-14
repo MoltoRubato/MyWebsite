@@ -1,0 +1,124 @@
+/* ============================================================
+   WORKOUT — refinements scoped to the combo trainer (.wk2).
+   Shared window / button styles live in css/activity.css; this
+   file adds the sprite stage, the sprite arrows and touch pad,
+   the hit counter, the round summary and their motion.
+   Sprite sheets are set inline from the module (background-image),
+   so only sizes and positions live here. Arrow buttons are 16x19
+   cells drawn at 3x: column = direction * 3 + press frame.
+   ============================================================ */
+.wk-wrap.wk2{
+  --wk-ease-out:cubic-bezier(.23,1,.32,1);
+  --wk-spring:cubic-bezier(.3,1.55,.5,1);
+  width:min(900px,94vw);
+  width:min(900px,round(down,94vw,2px)); /* whole, even width: the kit frame and the canvases inside it stay on the pixel grid */
+}
+
+/* ---- stage ---- */
+.wk2 .wk-stage{padding:0;align-self:center;line-height:0}
+.wk2 #wkBag{display:block;image-rendering:pixelated}
+
+/* running hit counter */
+.wk-chain{position:absolute;left:12px;top:8px;z-index:4;display:flex;align-items:baseline;gap:6px;pointer-events:none;
+  line-height:1;opacity:0;transform:translateY(-6px);
+  transition:opacity .15s ease-out,transform .2s var(--wk-ease-out)}
+.wk-chain.on{opacity:1;transform:none}
+.wk-chain b{display:inline-block;transform-origin:50% 80%;font-family:'Pixelify Sans',sans-serif;font-weight:700;font-size:40px;
+  color:#ffe14d;-webkit-text-stroke:5px #2a1206;paint-order:stroke fill;text-shadow:0 4px 0 #2a1206}
+.wk-chain.hot b{color:#ff9a3d}
+.wk-chain span{font-family:'Silkscreen',monospace;font-size:13px;letter-spacing:1px;text-transform:uppercase;
+  color:#fff6d8;-webkit-text-stroke:4px #2a1206;paint-order:stroke fill}
+.wk-chain b.bump,.wk2 .wk-stat b.bump{animation:wkBump .3s var(--wk-spring)}
+.wk2 .wk-stat b{display:inline-block}
+@keyframes wkBump{from{transform:scale(1.5)}to{transform:scale(1)}}
+
+/* controls hint, until the round starts */
+.wk-hint{position:absolute;left:0;right:0;bottom:8px;z-index:4;margin-inline:auto;width:fit-content;padding:0 4px;white-space:nowrap;
+  font-family:'Silkscreen',monospace;font-size:11px;line-height:12px;letter-spacing:.5px;
+  pointer-events:none;transition:opacity .2s ease-out}
+.wk-hint.gone{opacity:0}
+body.touch .wk-hint-key,body:not(.touch) .wk-hint-touch{display:none}
+
+/* comic hit words: same idea as before, sized to the stage */
+.wk2 .wk-pop{line-height:1;font-size:36px}
+
+/* ---- combo prompts: sprite arrow buttons ---- */
+.wk2 .wk-arrows{min-height:58px;gap:6px;flex-wrap:nowrap}   /* the 57px arrows in an even row, so the well around them is a whole number of art pixels */
+.wk-ar{position:relative;flex:none;width:48px;height:57px;background-repeat:no-repeat;image-rendering:pixelated;
+  background-size:624px 324px;
+  background-position:calc((var(--d)*3 + var(--f,0))*-48px) calc(-126px - var(--o,0)*60px)}
+.wk-ar.in{animation:wkArIn .22s var(--wk-ease-out) both;animation-delay:calc(var(--i)*40ms)}
+.wk-ar.active{--o:1;animation:wkArBob .44s steps(1) infinite}
+.wk-ar.in.active{animation:wkArIn .22s var(--wk-ease-out) both,wkArBob .44s steps(1) .22s infinite}
+.wk-ar.done{--f:2;opacity:.6}
+.wk-ar.done.just{animation:wkArPress .14s var(--wk-ease-out) both}
+.wk-arrows.fail .wk-ar{opacity:.4;transition:opacity .15s ease-out}
+@keyframes wkArIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+/* a two-frame sprite bob: whole pixels, no easing */
+@keyframes wkArBob{0%{transform:translateY(-3px)}50%{transform:translateY(-6px)}}
+@keyframes wkArPress{from{transform:translateY(-6px);opacity:1}to{transform:none;opacity:.6}}
+
+/* countdown: the kit's meter, gold then red when time is short; the module
+   scales the fill (no layout work per frame) */
+.wk2 .wk-cdwrap{margin-top:8px}
+.wk2 .wk-cd{transition:none;transform-origin:0 50%}
+.wk2 .wk-cd.low{background-position-y:-20px}
+
+.wk2 #wkStart{min-height:44px}
+.wk2 #wkStart.off{visibility:hidden}
+
+/* ---- touch pad: the same sprite buttons, laid out like arrow keys ---- */
+.wk2 .wk-pad{gap:6px}
+.wk2 .wk-pad .wk-dmid{gap:6px}
+.wk2 .wk-pad button{width:48px;height:57px;padding:0;border:0;border-radius:0;box-shadow:none;
+  background-color:transparent;background-repeat:no-repeat;image-rendering:pixelated;
+  background-size:624px 324px;background-position:calc((var(--d)*3 + var(--f,0))*-48px) -126px;
+  transition:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.wk2 .wk-pad button:hover{background-color:transparent}
+.wk2 .wk-pad button:active,.wk2 .wk-pad button.down{--f:2;transform:none;box-shadow:none}
+.wk2 .wk-pad button:focus-visible{outline:2px solid var(--ui-ink);outline-offset:2px}
+
+/* ---- round summary over the stage ---- */
+.wk-result{position:absolute;inset:0;z-index:6;display:grid;place-items:center;line-height:normal;
+  background:rgba(16,19,28,.46);animation:wkFade .2s ease-out both}
+/* the kit's posted result card (frame in css/ui.css) */
+.wk-result-card{display:flex;flex-direction:column;align-items:center;gap:3px;padding:0 10px 4px;text-align:center;
+  animation:wkCardIn .3s var(--wk-ease-out) .05s both}
+.wk-result-title{font-size:13px;letter-spacing:1px;text-transform:uppercase;font-weight:600;color:var(--ui-ink-soft)}
+.wk-result-score{display:flex;align-items:baseline;gap:6px}
+.wk-result-score b{font-family:'Pixelify Sans',sans-serif;font-size:52px;line-height:1;color:var(--ui-gold);font-variant-numeric:tabular-nums}
+.wk-result-score span{font-size:16px;color:var(--ui-ink-soft)}
+.wk-result-row{display:flex;gap:16px;font-size:14px;color:var(--ui-ink-soft)}
+.wk-result-row b{color:var(--ui-ink)}
+.wk-result-new{display:flex;align-items:center;gap:6px;margin-top:4px;
+  font-family:'Pixelify Sans',sans-serif;font-weight:700;font-size:20px;color:var(--ui-ink);
+  animation:wkNewIn .42s var(--wk-spring) .5s both}
+.wk-star{display:block;width:32px;height:32px;background-repeat:no-repeat;image-rendering:pixelated;
+  background-size:416px 216px;background-position:-96px 0}
+@keyframes wkFade{from{opacity:0}to{opacity:1}}
+@keyframes wkCardIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes wkNewIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+@media(max-width:760px){
+  .wk-wrap.wk2{padding:2px;gap:10px}
+  .wk2 .wk-right{width:100%;gap:10px}
+  /* stacked, the close button sits on the stage corner, just inside the bezel */
+  .wk-wrap.wk2>.chess-x{top:10px;right:12px}
+  .wk2 .wk-arrows{justify-content:center}
+  .wk2 .drod-bubble{height:56px;font-size:14px;line-height:18px}
+  .wk2 #wkStart.off{display:none}
+  .wk2 .wk-pop{font-size:26px}
+  .wk-chain b{font-size:30px;-webkit-text-stroke-width:4px}
+  .wk-result-card{padding:0 6px 2px}
+  .wk-result-score b{font-size:40px}
+  .wk-star{width:16px;height:16px;background-size:208px 108px;background-position:-48px 0}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .wk-ar.in,.wk-ar.active,.wk-ar.in.active,.wk-ar.done.just,.wk-chain b.bump,.wk2 .wk-stat b.bump{animation:none}
+  .wk-ar.active{transform:translateY(-3px)}
+  .wk-result-card,.wk-result-new{animation:wkFade .15s ease-out both}
+  .wk2 .wk-pop{animation:wkPopCalm .62s ease-out forwards}
+  .wk-chain{transition:opacity .15s ease-out;transform:none}
+}
+@keyframes wkPopCalm{0%{opacity:0;transform:translate(-50%,-50%)}20%,70%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-50%)}}

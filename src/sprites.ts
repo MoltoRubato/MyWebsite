@@ -25,6 +25,39 @@ import {
 type Ctx = CanvasRenderingContext2D;
 type PetState = "idle" | "petted";
 
+// --- frames with a transparent gutter ----------------------------------------
+// The room is drawn at the camera's fractional scale, and the GPU then samples
+// one texel past the edge of a drawImage source rect. Where a frame's art touches
+// its cell edge, a thin line of the NEXT frame's art showed beside the sprite (the
+// up-facing player's head picked up the next frame's hair outline, a grey line to
+// its right). Each sheet row is copied once into a canvas with a transparent pixel
+// around every cell, so that stray texel is always empty.
+const GUTTERED = new WeakMap<CanvasImageSource, Map<string, HTMLCanvasElement | null>>();
+
+function gutteredRow(img: HTMLImageElement, fw: number, fh: number, row: number): HTMLCanvasElement | null {
+  if (typeof document === "undefined") return null;
+  let rows = GUTTERED.get(img);
+  if (!rows) GUTTERED.set(img, (rows = new Map()));
+  const key = `${fw}x${fh}@${row}`;
+  if (rows.has(key)) return rows.get(key) ?? null;
+  const cols = Math.ceil(img.naturalWidth / fw);
+  const c = document.createElement("canvas");
+  c.width = cols * (fw + 2);
+  c.height = fh + 2;
+  const g = c.getContext("2d");
+  if (g) for (let q = 0; q < cols; q++) g.drawImage(img, q * fw, row * fh, fw, fh, q * (fw + 2) + 1, 1, fw, fh);
+  rows.set(key, g ? c : null);
+  return g ? c : null;
+}
+
+/** drawImage of one fw x fh cell (sx, sy on the cell grid), read from the guttered copy. */
+function drawCell(ctx: Ctx, img: HTMLImageElement, fw: number, fh: number, sx: number, sy: number, dx: number, dy: number, dw: number, dh: number): void {
+  const q = Math.round(sx / fw), row = Math.round(sy / fh);
+  const g = q * fw === sx && row * fh === sy ? gutteredRow(img, fw, fh, row) : null;
+  if (g) ctx.drawImage(g, q * (fw + 2) + 1, 1, fw, fh, dx, dy, dw, dh);
+  else ctx.drawImage(img, sx, sy, fw, fh, dx, dy, dw, dh);
+}
+
 /**
  * Draw a character sprite.
  *  key   : ASSETS key, e.g. "char_Player"
@@ -54,7 +87,7 @@ export function drawChar(
   const dw = FW * scale, dh = FH * scale;
   const dx = Math.round(cx - dw / 2);
   const dy = Math.round(cy - dh);
-  ctx.drawImage(img, sx, sy, FW, FH, dx, dy, dw, dh);
+  drawCell(ctx, img, FW, FH, sx, sy, dx, dy, dw, dh);
 }
 
 /** Soft shadow ellipse under the feet. */
@@ -124,7 +157,7 @@ export function drawPet(
     sy = a.y ?? 0;
   }
   const dx = Math.round(cx - w / 2), dy = Math.round(cy - h);
-  ctx.drawImage(img, sx, sy, cfg.fw, cfg.fh, dx, dy, w, h);
+  drawCell(ctx, img, cfg.fw, cfg.fh, sx, sy, dx, dy, w, h);
 }
 
 /**
@@ -139,7 +172,7 @@ export function drawSpeaker(ctx: Ctx, cx: number, baseY: number, frame: number, 
   const dw = SPK_FW * scale, dh = SPK_FH * scale;
   const dx = Math.round(cx - dw / 2);
   const dy = Math.round(baseY - SPK_CONTENT_BOTTOM * scale);
-  ctx.drawImage(img, f * SPK_FW, 0, SPK_FW, SPK_FH, dx, dy, dw, dh);
+  drawCell(ctx, img, SPK_FW, SPK_FH, f * SPK_FW, 0, dx, dy, dw, dh);
 }
 
 /** Draw one talking-portrait frame into a 64x64 (or scaled) canvas ctx. */

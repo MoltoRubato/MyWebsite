@@ -1,62 +1,74 @@
 /* ============================================================
    ASSETS — image loader + spritesheet metadata.
-   Images load eagerly on import (matching the original behaviour);
-   `assetsProgress()` drives the loading screen.
+   Pictures load in two waves. The first is what the title screen
+   and the first room show (the lounge, the people and pets in it):
+   it starts on import, and the loading bar counts exactly it. The
+   second (the other rooms, everyone else, the TV channels, the
+   About photo) starts the moment the first is in, while the
+   visitor is still on the title screen, so the other rooms are
+   there long before anyone can walk to them.
    ============================================================ */
 
 const images: Record<string, HTMLImageElement> = {};
-let total = 0;
-let loaded = 0;
+let total = 0; // first-wave pictures
+let done = 0; // ... of them loaded (or failed: a missing picture must not hold the door shut)
+let lastProgressAt = performance.now();
+const later: [string, string][] = [];
+let laterStarted = false;
 
-function load(key: string, src: string): HTMLImageElement {
-  total++;
+function fetchImage(key: string, src: string, first: boolean): void {
   const img = new Image();
-  img.onload = () => {
-    loaded++;
+  // the first wave goes ahead of everything else the page asks for; the second waits its turn
+  img.fetchPriority = first ? "high" : "low";
+  const settle = (): void => {
+    if (!first) return;
+    done++;
+    lastProgressAt = performance.now();
+    if (done >= total) startSecondWave();
   };
+  img.onload = settle;
   img.onerror = () => {
-    loaded++;
     console.warn("missing asset", src);
+    settle();
   };
   img.src = src;
   images[key] = img;
-  return img;
+}
+/** Queue a picture. A key not in the first wave reads as missing (undefined) until its wave starts. */
+function load(key: string, src: string, first = false): void {
+  if (first) {
+    total++;
+    fetchImage(key, src, true);
+  } else later.push([key, src]);
+}
+function startSecondWave(): void {
+  if (laterStarted) return;
+  laterStarted = true;
+  for (const [key, src] of later) fetchImage(key, src, false);
 }
 
-// rooms (base = below player, top = above player)
-load("room_lounge", "assets/rooms/LoungeRoom_base.png");
-load("room_lounge_top", "assets/rooms/LoungeRoom_top.png");
-load("room_lounge_props", "assets/rooms/LoungeRoom_props.png");
-load("room_gym", "assets/rooms/gym_base.png");
-load("room_gym_top", "assets/rooms/gym_top.png");
-load("room_gym_props", "assets/rooms/gym_props.png");
-load("room_game", "assets/rooms/Game_base.png");
-load("room_game_top", "assets/rooms/Game_top.png");
-load("room_game_props", "assets/rooms/Game_props.png");
-load("room_music", "assets/rooms/Music_base.png");
-load("room_music_top", "assets/rooms/Music_top.png");
-load("room_music_props", "assets/rooms/Music_props.png");
+// ---- first wave: the title screen (the lounge and three of its regulars) and the rest of the lounge ----
+load("room_lounge", "assets/rooms/LoungeRoom_base.png", true);
+load("room_lounge_props", "assets/rooms/LoungeRoom_props.png", true);
+load("room_lounge_top", "assets/rooms/LoungeRoom_top.png", true);
+// characters (32x64 frames): the player, the title screen's two, and Bob, who is in the lounge too
+for (const n of ["Player", "Dino", "Alex", "Bob"]) load("char_" + n, "assets/chars/" + n + ".png", true);
+// pets (own spritesheets: idle + being-petted rows); both live in the lounge
+load("pet_dog", "assets/pets/dog.webp", true);
+load("pet_cat", "assets/pets/cat.webp", true);
 
-// characters (32x64 frames)
-for (const n of ["Player", "Alex", "DJ", "Dino", "Girl", "Gojo", "Drod", "Bob"]) {
-  load("char_" + n, "assets/chars/" + n + ".png");
+// ---- second wave, in the order they are likely to be wanted ----
+// rooms (base = below player, top = above player), through the lounge's side doors first
+for (const [key, file] of [["game", "Game"], ["music", "Music"], ["gym", "gym"]]) {
+  load("room_" + key, "assets/rooms/" + file + "_base.png");
+  load("room_" + key + "_props", "assets/rooms/" + file + "_props.png");
+  load("room_" + key + "_top", "assets/rooms/" + file + "_top.png");
 }
+for (const n of ["Drod", "DJ", "Girl", "Gojo"]) load("char_" + n, "assets/chars/" + n + ".png");
 // portraits (64x64 frames, talking)
-for (const n of ["Player", "Alex", "DJ", "Dino", "Girl", "Gojo", "Drod", "Bob"]) {
+for (const n of ["Player", "Bob", "Dino", "Alex", "Drod", "DJ", "Girl", "Gojo"]) {
   load("port_" + n, "assets/portraits/" + n + ".png");
 }
-
-// chess
-load("chess_white", "assets/chess/WhitePieces.png");
-load("chess_black", "assets/chess/BlackPieces.png");
-load("chess_board", "assets/chess/board.png");
-
-// pets (own spritesheets: idle + being-petted rows)
-load("pet_dog", "assets/pets/dog.png");
-load("pet_cat", "assets/pets/cat.png");
-
-// animated props — speaker/amp the jukebox plays through (3 frames, 32x64)
-load("prop_speaker", "assets/props/speaker.png");
 
 // animated TV channels — each sheet is 24 frames laid out horizontally, every
 // cell 96x64. The TV artwork (bezel + screen) sits at x2..93 / y2..43 inside its
@@ -65,25 +77,27 @@ load("prop_speaker", "assets/props/speaker.png");
 load("tv_ch0", "assets/props/tv_news.png");
 load("tv_ch1", "assets/props/tv_hospital.png");
 load("tv_ch2", "assets/props/tv_hospital2.png");
+// animated props — speaker/amp the jukebox plays through (3 frames, 32x64)
+load("prop_speaker", "assets/props/speaker.png");
 
-// room-map thumbnails — preloaded so the floor-plan / fast-travel modal opens
-// with no fetch delay (header.ts requests these same ?v=3 URLs, so the browser
-// serves them straight from cache).
-for (const n of ["lounge", "gym", "game", "music"]) {
-  load("map_" + n, "assets/maps/" + n + ".png?v=3");
-}
-
-// About-panel portrait — preloaded so the About panel shows the photo instantly.
+// About-panel portrait — fetched ahead so the About panel shows the photo instantly.
 load("photo_ryan", "assets/photo/ryan.jpg");
+// (The map's pictures are fetched by map.ts itself, at the URLs it uses.)
 
 export function getImage(key: string): HTMLImageElement | undefined {
   return images[key];
 }
+/** How much of the first wave is in, 0..1: what the loading bar shows. */
 export function assetsProgress(): number {
-  return total ? loaded / total : 1;
+  return total ? done / total : 1;
 }
+/** The title screen and the first room have everything they draw. */
 export function assetsReady(): boolean {
-  return loaded >= total;
+  return done >= total;
+}
+/** Milliseconds since the first wave last moved (to spot a stalled connection). */
+export function stalledFor(): number {
+  return assetsReady() ? 0 : performance.now() - lastProgressAt;
 }
 
 // ---- sprite layout constants ----

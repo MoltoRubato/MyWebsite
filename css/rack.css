@@ -1,0 +1,71 @@
+/* ============================================================
+   RACK 'EM RIGHT — refinements scoped to the plate puzzle (.rk2).
+   Shared window / button styles live in css/activity.css; this
+   file turns the floor into a framed sprite stage with three
+   transparent buttons over it, and styles the solved card.
+   The star sprites are set inline from the module
+   (background-image); only sizes and positions live here.
+   ============================================================ */
+.rk-wrap.rk2{
+  --rk-ease-out:cubic-bezier(.23,1,.32,1);
+  --rk-spring:cubic-bezier(.3,1.55,.5,1);
+}
+
+/* ---- stage: canvas scene + one real button per upright ---- */
+/* (the bezel around it is the kit's stage frame, css/ui.css) */
+.rk2 .rk-stage{display:block;position:relative;min-height:0;align-self:center;overflow:hidden;line-height:0}
+.rk2 #rkStage{display:block;image-rendering:pixelated}
+.rk2 .rk-hit{position:absolute;top:0;bottom:0;left:calc(var(--i)*33.3334%);width:33.3334%;min-height:0;
+  display:block;margin:0;padding:0;border:0;border-radius:0;background:transparent;cursor:pointer;
+  transition:none;animation:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.rk2 .rk-hit:hover,.rk2 .rk-hit.lift{background:transparent;border:0}
+.rk2 .rk-hit.no{animation:none}  /* the refusal shake is drawn in the scene */
+.rk2 .rk-hit:active{transform:none}
+.rk2 .rk-hit:focus-visible{outline:2px solid #f1ce8e;outline-offset:-6px}
+
+/* key legend under the uprights (keyboards only) */
+.rk-keys{position:relative;align-self:center;max-width:100%;height:24px;margin-top:-2px}
+.rk-keys kbd{position:absolute;top:0;transform:translateX(-50%);min-width:24px}   /* the kit's key cap */
+body.touch .rk-keys{display:none}
+
+.rk2 #rkMoves{display:inline-block}
+.rk2 #rkMoves.bump{animation:rkBump .26s var(--rk-spring)}
+@keyframes rkBump{from{transform:scale(1.45)}to{transform:scale(1)}}
+
+/* ---- solved card ---- */
+.rk2 .rk-done{position:absolute;inset:0;z-index:5;display:grid;place-items:center;gap:0;line-height:normal;
+  background:rgba(16,19,28,.46);border-radius:0;backdrop-filter:none;-webkit-backdrop-filter:none;
+  animation:rkFade .2s ease-out both}
+/* the kit's posted result card (frame in css/ui.css) */
+.rk-done-card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 6px 6px;text-align:center;
+  animation:rkCardIn .3s var(--rk-ease-out) .05s both}
+.rk2 .rk-done-stars{display:flex;gap:4px;font-size:0;letter-spacing:0}
+/* 16px star cells at 3x: the empty socket, and the gold star that pops into it */
+.rk-star{position:relative;display:block;width:48px;height:48px;background-repeat:no-repeat;image-rendering:pixelated;
+  background-size:624px 324px;background-position:-240px 0}
+.rk-star b{position:absolute;inset:0;opacity:0;background-repeat:no-repeat;image-rendering:pixelated;
+  background-size:624px 324px;background-position:-144px 0}
+.rk-star.on b{animation:rkStarIn .42s var(--rk-spring) both;animation-delay:calc(.35s + var(--i)*.28s)}
+@keyframes rkStarIn{0%{opacity:0;transform:scale(.3) rotate(-24deg)}55%{opacity:1}100%{opacity:1;transform:none}}
+.rk2 .rk-done-sub{font-size:14px;color:var(--ui-ink-soft)}
+.rk-done-btns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:4px}
+.rk2 .rk-done .ctl-btn{flex:none;min-width:136px;min-height:44px}
+.rk2 .rk-done .ctl-btn:focus-visible{outline:2px solid var(--ui-ink);outline-offset:2px}
+@keyframes rkFade{from{opacity:0}to{opacity:1}}
+@keyframes rkCardIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+
+@media(max-width:760px){
+  .rk-wrap.rk2{padding:2px;gap:10px}
+  .rk2 .rk-head{padding-right:34px}
+  .rk2 .drod-bubble{height:72px;font-size:14px;line-height:18px}
+  .rk-done-card{padding:0 2px 2px;gap:4px}
+  .rk-star{width:32px;height:32px;background-size:416px 216px;background-position:-160px 0}
+  .rk-star b{background-size:416px 216px;background-position:-96px 0}
+  .rk2 .rk-done .ctl-btn{min-width:118px;padding:3px 6px 1px;font-size:15px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .rk-done-card{animation:rkFade .15s ease-out both}
+  .rk-star.on b{animation:rkFade .15s ease-out both;animation-delay:calc(var(--i)*.05s)}
+  .rk2 #rkMoves.bump{animation:none}
+}

@@ -6,7 +6,9 @@
    created lazily so the module also loads in the vitest node env.
    ============================================================ */
 import type { RoomKey } from "./core/types";
+import { FISH } from "./yard/fishing";
 
+// The key keeps its old name; the blob inside carries its own version (v).
 const LS_KEY = "rw_progress_v1";
 
 export type NumKey =
@@ -24,7 +26,14 @@ export type NumKey =
   | "tracksPlayed"
   | "petsGiven"
   | "buttonPresses"
-  | "rackStars";
+  | "rackStars"
+  | "fishCaught"
+  | "fishBestGrams"
+  | "buoyBestMs"
+  | "skipBest"
+  | "mallowsRoasted"
+  | "mallowsGolden"
+  | "roastBest";
 
 export type FlagKey =
   | "guestbookSigned"
@@ -32,19 +41,51 @@ export type FlagKey =
   | "pokerBusted"
   | "pokerBigWin"
   | "rackPar"
+  | "yardVisited"
+  | "fishedAtNight"
+  | "boated"
+  | "swam"
+  | "mallowBurnt"
+  | `bottle_${number}`
+  | `islet_${number}`
+  | `fish_${string}`
+  | `wisp_${number}`
   | `room_${RoomKey}`
   | `pet_${string}`
   | `track_${string}`;
 
 // Keys where record() keeps the best value instead of overwriting.
-const MAX_KEYS: ReadonlySet<NumKey> = new Set<NumKey>(["gymBest", "pokerChips", "trickshotStars", "rackStars"]);
+const MAX_KEYS: ReadonlySet<NumKey> = new Set<NumKey>(["gymBest", "pokerChips", "trickshotStars", "rackStars", "fishBestGrams", "skipBest", "roastBest"]);
+
+/** One kind of fish in the journal: how many were landed and the heaviest (grams, 0 = not known). */
+export interface FishLog {
+  n: number;
+  best: number;
+}
+
+/**
+ * The journal: what has been found out on the island, kept so it can be read
+ * again (the Trophies window's Journal tab). Bottles and wisps are their index
+ * in yard/layout.ts, in the order they were found; fish are keyed by Fish.key.
+ * The flags (bottle_N, wisp_N, fish_<key>) stay as they were: achievements and
+ * the map's tally read those.
+ */
+export interface Finds {
+  bottles: number[];
+  wisps: number[];
+  fish: Record<string, FishLog>;
+}
 
 export interface ProgressData {
-  v: 1;
+  v: 2;
   nums: Partial<Record<NumKey, number>>;
   flags: Partial<Record<string, true>>;
   ach: Record<string, number>; // achievement id -> unlock timestamp
+  finds: Finds;
 }
+
+/** Marshmallow grades (yard/roast.ts) from worst to best; "roastBest" keeps 1 + the best one's index. */
+export const ROAST_ORDER = ["burnt", "raw", "light", "dark", "toasty", "golden", "perfect"] as const;
 
 export interface Achievement {
   id: string;
@@ -60,17 +101,69 @@ const hasStorage = typeof localStorage !== "undefined";
 const hasDOM = typeof document !== "undefined";
 
 function blank(): ProgressData {
-  return { v: 1, nums: {}, flags: {}, ach: {} };
+  return { v: 2, nums: {}, flags: {}, ach: {}, finds: { bottles: [], wisps: [], fish: {} } };
+}
+
+const isObj = (o: unknown): o is Record<string, unknown> => !!o && typeof o === "object" && !Array.isArray(o);
+const count = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
+
+/**
+ * Bring a saved blob up to the current shape. Version 1 had no journal: what
+ * it found is rebuilt from its flags. Every load also re-checks the flags, so a
+ * find that was flagged without its journal entry is never lost.
+ *
+ * Version 1 kept one count and one best weight for all fish together. Those
+ * belong to a kind only when it can be told: the only kind caught gets both,
+ * and the overall best goes to the one kind caught whose weight range takes it.
+ */
+export function migrate(raw: unknown): ProgressData {
+  if (!isObj(raw) || (raw.v !== 1 && raw.v !== 2) || !isObj(raw.nums) || !isObj(raw.flags) || !isObj(raw.ach)) return blank();
+  const d = raw as unknown as ProgressData;
+  const fresh = raw.v === 1 || !isObj(raw.finds);
+  const f = (isObj(raw.finds) ? raw.finds : {}) as Partial<Finds>;
+  const ids = (v: unknown): number[] => (Array.isArray(v) ? v.filter((i): i is number => Number.isInteger(i) && i >= 0) : []);
+  const finds: Finds = { bottles: [...new Set(ids(f.bottles))], wisps: [...new Set(ids(f.wisps))], fish: {} };
+  if (isObj(f.fish)) for (const [k, log] of Object.entries(f.fish)) if (isObj(log)) finds.fish[k] = { n: Math.max(1, count(log.n)), best: count(log.best) };
+
+  // flags the journal does not have yet (all of them, coming from version 1)
+  const flagged = (prefix: string): number[] =>
+    Object.keys(d.flags)
+      .filter((k) => k.startsWith(prefix) && /^\d+$/.test(k.slice(prefix.length)))
+      .map((k) => Number(k.slice(prefix.length)))
+      .sort((a, b) => a - b);
+  for (const i of flagged("bottle_")) if (!finds.bottles.includes(i)) finds.bottles.push(i);
+  for (const i of flagged("wisp_")) if (!finds.wisps.includes(i)) finds.wisps.push(i);
+  const added: string[] = [];
+  for (const k of Object.keys(d.flags)) {
+    if (!k.startsWith("fish_")) continue;
+    const key = k.slice(5); // the flag is "fish_" + the fish's own key ("fish_grey")
+    if (!finds.fish[key]) {
+      finds.fish[key] = { n: 1, best: 0 };
+      added.push(key);
+    }
+  }
+  if (fresh && added.length) {
+    const caught = count(d.nums.fishCaught), best = count(d.nums.fishBestGrams);
+    if (added.length === 1) finds.fish[added[0]] = { n: Math.max(1, caught), best };
+    else if (best) {
+      const fits = added.filter((key) => {
+        const kind = FISH.find((x) => x.key === key);
+        return !!kind && best >= kind.grams[0] && best <= kind.grams[1];
+      });
+      if (fits.length === 1) finds.fish[fits[0]].best = best;
+    }
+  }
+  const nums = d.nums as Partial<Record<NumKey, number>>;
+  // a golden marshmallow was the best there was to count before the best roast was kept
+  if (!nums.roastBest && count(nums.mallowsGolden)) nums.roastBest = ROAST_ORDER.indexOf("golden") + 1;
+  return { v: 2, nums, flags: d.flags, ach: d.ach, finds };
 }
 
 function load(): ProgressData {
   if (!hasStorage) return blank();
   try {
     const raw = localStorage.getItem(LS_KEY);
-    if (raw) {
-      const d = JSON.parse(raw) as ProgressData;
-      if (d && d.v === 1 && d.nums && d.flags && d.ach) return d;
-    }
+    if (raw) return migrate(JSON.parse(raw));
   } catch {
     /* corrupted / private mode — start fresh */
   }
@@ -163,6 +256,45 @@ export function flagCount(prefix: string): number {
   return n;
 }
 
+// ---------------------------------------------------------------- the journal
+/** A bottle scooped out of the lake (its index in yard/layout.ts BOTTLES). */
+export function findBottle(i: number): void {
+  if (!data.finds.bottles.includes(i)) {
+    data.finds.bottles.push(i);
+    save();
+  }
+  flag(`bottle_${i}`);
+}
+
+/** A wisp collected (its index in yard/layout.ts WISPS). */
+export function findWisp(i: number): void {
+  if (!data.finds.wisps.includes(i)) {
+    data.finds.wisps.push(i);
+    save();
+  }
+  flag(`wisp_${i}`);
+}
+
+/** A fish landed: its kind's tally and best, the overall count and best, and the kind's flag. */
+export function catchFish(key: string, grams: number): void {
+  const log = data.finds.fish[key] ?? (data.finds.fish[key] = { n: 0, best: 0 });
+  log.n += 1;
+  if (Number.isFinite(grams)) log.best = Math.max(log.best, Math.round(grams));
+  inc("fishCaught");
+  flag(`fish_${key}`);
+  record("fishBestGrams", grams);
+}
+
+/** A marshmallow judged at the campfire (a yard/roast.ts grade): keeps the best one. */
+export function recordRoast(grade: string): void {
+  const i = (ROAST_ORDER as readonly string[]).indexOf(grade);
+  if (i >= 0) record("roastBest", i + 1);
+}
+
+export function finds(): Readonly<Finds> {
+  return data.finds;
+}
+
 // ---------------------------------------------------------------- achievements
 const ROOM_KEYS: RoomKey[] = ["lounge", "gym", "game", "music"];
 
@@ -182,6 +314,19 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "left-a-mark", title: "Left a Mark", desc: "Signed the guestbook. Immortalized in localStorage and KV.", cond: (p) => !!p.flags.guestbookSigned },
   { id: "good-human", title: "Good Human", desc: "Petted both Mimi and Batman. They talk about you when you leave.", cond: (p) => !!p.flags.pet_Mimi && !!p.flags.pet_Batman },
   { id: "warned-you", title: "We Warned You", desc: "It said DO NOT PRESS.", hidden: true, cond: (p) => !!p.flags.pressedButton },
+  { id: "fresh-air", title: "Fresh Air", desc: "Stepped out the front door. There was a whole lake out there.", cond: (p) => !!p.flags.yardVisited },
+  { id: "first-catch", title: "Gone Fishing", desc: "Landed a fish off the dock. It was this big.", cond: (p) => (p.nums.fishCaught ?? 0) >= 1 },
+  { id: "lake-legend", title: "Lake Legend", desc: "Caught six different kinds of fish. The lake files a complaint.", cond: (p) => flagCountIn(p, "fish_") >= 6 },
+  { id: "wisp-keeper", title: "Wisp Keeper", desc: "Gathered all twelve wisps on the island.", cond: (p) => flagCountIn(p, "wisp_") >= 12 },
+  { id: "night-shift", title: "Night Shift", desc: "Caught something after dark. It was looking at you first.", hidden: true, cond: (p) => !!p.flags.fishedAtNight },
+  { id: "set-sail", title: "Set Sail", desc: "Took the canoe out on the lake. Technically it is paddling.", cond: (p) => !!p.flags.boated },
+  { id: "wet-socks", title: "Wet Socks", desc: "Went for a swim in the lake, fully dressed. The canoe took it personally.", cond: (p) => !!p.flags.swam },
+  { id: "message-received", title: "Message Received", desc: "Fished all eight bottles out of the lake. The residents have a lot to say.", cond: (p) => flagCountIn(p, "bottle_") >= 8 },
+  { id: "castaway", title: "Castaway", desc: "Set foot on both islets. Neither had a gift shop.", cond: (p) => !!p.flags.islet_0 && !!p.flags.islet_1 },
+  { id: "buoy-wonder", title: "Buoy Wonder", desc: "Finished the buoy run. The buoys are still ringing.", cond: (p) => (p.nums.buoyBestMs ?? 0) > 0 },
+  { id: "golden-brown", title: "Golden Brown", desc: "Roasted a marshmallow golden brown. Not a second too long.", cond: (p) => (p.nums.mallowsGolden ?? 0) >= 1 },
+  { id: "small-comet", title: "Small Comet", desc: "Set a marshmallow on fire. It had a good run.", hidden: true, cond: (p) => !!p.flags.mallowBurnt },
+  { id: "skipper", title: "Skipper", desc: "Skipped a stone eight times in one throw.", cond: (p) => (p.nums.skipBest ?? 0) >= 8 },
 ];
 
 function flagCountIn(p: ProgressData, prefix: string): number {
@@ -221,8 +366,7 @@ interface QueuedToast {
 const toastQueue: QueuedToast[] = [];
 let toastBusy = false;
 
-const TROPHY_SVG =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v2h3v4a4 4 0 0 1-4 4h-.35A6 6 0 0 1 13 15.92V18h3v2l1 2H7l1-2v-2h3v-2.08A6 6 0 0 1 7.35 12H7a4 4 0 0 1-4-4V4h3V2zm13 4h-1v3.5c0 .17 0 .34-.02.5H18a2 2 0 0 0 2-2V6zM5 6h1v4H6a2 2 0 0 1-2-2V6h1z"/></svg>';
+const TROPHY_SVG = '<i class="px-ic ic-trophy" aria-hidden="true"></i>'; // the UI kit's trophy glyph (css/ui.css)
 
 function toast(def: Achievement): void {
   if (!hasDOM) return;
@@ -248,7 +392,7 @@ function nextToast(): void {
   el.className = "toast";
   const ic = document.createElement("span");
   ic.className = "toast-ic";
-  ic.innerHTML = TROPHY_SVG; // static trusted SVG, never user data
+  ic.innerHTML = TROPHY_SVG; // static trusted markup, never user data
   const body = document.createElement("span");
   body.className = "toast-body";
   const kick = document.createElement("span");

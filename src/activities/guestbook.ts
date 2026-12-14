@@ -8,9 +8,16 @@
    mock takes over so the overlay stays fully playable.
    SECURITY RULE: entry text only ever reaches the DOM through
    textContent — never innerHTML.
+
+   Feel: it opens and shuts like a book (Kenney RPG Audio samples),
+   the Read and Sign pages slide past each other like paper, entries
+   settle onto the page in a short wave, and a successful signature
+   gets a wax-seal stamp.
    ============================================================ */
 import * as P from "../progress";
 import { openOverlay, closeOverlay, isOverlayOpen } from "./base";
+import { uiSound, windowSound, animate, prefersReducedMotion, burst, EASE_OUT } from "../fx";
+import * as SFX from "../sfx";
 
 interface OpenOpts {
   onClose?: () => void;
@@ -35,9 +42,15 @@ export function open(opts?: OpenOpts): void {
   onClose = opts?.onClose ?? null;
   mockMode = false;
   openOverlay(shell());
+  view = "read";
+  SFX.preload(["ui-page-1", "ui-page-2", "ui-page-3", "ui-pen", "ui-stamp", "ui-book-close"]);
   (document.getElementById("gbClose") as HTMLElement).onclick = close;
   (document.getElementById("gbTabRead") as HTMLElement).onclick = () => showView("read");
-  (document.getElementById("gbTabSign") as HTMLElement).onclick = () => showView("sign");
+  (document.getElementById("gbTabSign") as HTMLElement).onclick = () => {
+    showView("sign");
+    // straight to the pen — but not on touch, where it would throw the keyboard up
+    if (!document.body.classList.contains("touch")) (document.getElementById("gbName") as HTMLElement | null)?.focus({ preventScroll: true });
+  };
   (document.getElementById("gbSubmit") as HTMLElement).onclick = () => void submit();
   const msg = document.getElementById("gbMsg") as HTMLTextAreaElement;
   msg.oninput = () => {
@@ -66,40 +79,72 @@ export function isOpen(): boolean {
 }
 
 function shell(): string {
-  return `<div class="mz-wrap gb-wrap">
-      <button class="chess-x" id="gbClose">✕</button>
+  return `<div class="mz-wrap gb-wrap" data-open-sfx="ui-book-open" data-close-sfx="ui-book-close">
+      <button class="chess-x" id="gbClose" aria-label="Close">✕</button>
       <div class="gb-head">
         <div>
           <div class="mz-kick">GUESTBOOK</div>
           <div class="gb-sub">Visitors who wandered through Ryan's place</div>
         </div>
-        <div class="gb-tabs">
-          <button class="gb-tab on" id="gbTabRead">Read</button>
-          <button class="gb-tab" id="gbTabSign">Sign</button>
+        <div class="gb-tabs" role="tablist">
+          <button class="gb-tab on" id="gbTabRead" role="tab" aria-selected="true" aria-controls="gbRead" data-sfx="none"><i class="px-ic ic-list"></i>Read</button>
+          <button class="gb-tab" id="gbTabSign" role="tab" aria-selected="false" aria-controls="gbSign" data-sfx="none"><i class="px-ic ic-edit"></i>Sign</button>
         </div>
       </div>
-      <div class="gb-page" id="gbRead"><div class="gb-note">Fetching the book…</div></div>
-      <div class="gb-page gb-form hidden" id="gbSign">
-        <label class="gb-field">Name
-          <input id="gbName" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" placeholder="Visitor">
-        </label>
-        <label class="gb-field">Message
-          <textarea id="gbMsg" maxlength="${MSG_MAX}" rows="3" placeholder="Petted the cat. 10/10 would trespass again."></textarea>
-          <span class="gb-count" id="gbCount">0/${MSG_MAX}</span>
-        </label>
-        <input id="gbHp" name="website" class="gb-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <div class="gb-err" id="gbErr"></div>
-        <button class="ctl-btn" id="gbSubmit">✒ Sign the book</button>
-        <div class="gb-hint">Ryan reads every entry before it goes in the book — yours shows up once he approves it.</div>
+      <div class="gb-book">
+        <div class="gb-page on" id="gbRead" role="tabpanel"><div class="gb-note loading">Fetching the book</div></div>
+        <div class="gb-page gb-form" id="gbSign" role="tabpanel" inert>
+          <label class="gb-field">Name
+            <input id="gbName" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" placeholder="Visitor">
+          </label>
+          <label class="gb-field">Message
+            <textarea id="gbMsg" maxlength="${MSG_MAX}" rows="3" placeholder="Petted the cat. 10/10 would trespass again."></textarea>
+            <span class="gb-count" id="gbCount">0/${MSG_MAX}</span>
+          </label>
+          <input id="gbHp" name="website" class="gb-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <div class="gb-err" id="gbErr" role="alert"></div>
+          <button class="ctl-btn" id="gbSubmit" data-sfx="none"><i class="px-ic ic-edit"></i>Sign the book</button>
+          <div class="gb-hint">Ryan reads every entry before it goes in the book — yours shows up once he approves it.</div>
+        </div>
       </div>
     </div>`;
 }
 
+let view: "read" | "sign" = "read";
+/** Turn to a page: the old sheet slips away one side, the new one slides in from the other. */
 function showView(which: "read" | "sign"): void {
-  document.getElementById("gbRead")!.classList.toggle("hidden", which !== "read");
-  document.getElementById("gbSign")!.classList.toggle("hidden", which !== "sign");
+  const read = document.getElementById("gbRead"), sign = document.getElementById("gbSign");
+  if (!read || !sign) return;
+  const next = which === "read" ? read : sign, prev = which === "read" ? sign : read;
   document.getElementById("gbTabRead")!.classList.toggle("on", which === "read");
   document.getElementById("gbTabSign")!.classList.toggle("on", which === "sign");
+  document.getElementById("gbTabRead")!.setAttribute("aria-selected", String(which === "read"));
+  document.getElementById("gbTabSign")!.setAttribute("aria-selected", String(which === "sign"));
+  if (view === which) return;
+  view = which;
+  prev.classList.remove("on");
+  prev.toggleAttribute("inert", true);
+  next.classList.add("on");
+  next.toggleAttribute("inert", false);
+  windowSound(["ui-page-1", "ui-page-2", "ui-page-3"], { volume: 0.3, jitter: 0.08 });
+  if (prefersReducedMotion()) return;
+  const dir = which === "sign" ? 1 : -1; // Sign is the next page, Read the one before
+  animate(
+    prev,
+    [
+      { opacity: 1, visibility: "visible", transform: "translateX(0)" },
+      { opacity: 0, visibility: "visible", transform: `translateX(${-20 * dir}px)` },
+    ],
+    { duration: 150, easing: EASE_OUT },
+  );
+  animate(
+    next,
+    [
+      { opacity: 0, transform: `translateX(${30 * dir}px) rotate(${0.5 * dir}deg)` },
+      { opacity: 1, transform: "translateX(0) rotate(0deg)" },
+    ],
+    { duration: 300, easing: EASE_OUT },
+  );
 }
 
 function alreadySigned(): boolean {
@@ -112,7 +157,8 @@ function alreadySigned(): boolean {
 function markSigned(): void {
   const tab = document.getElementById("gbTabSign") as HTMLButtonElement | null;
   if (tab) {
-    tab.textContent = "Signed ✓";
+    tab.innerHTML = '<i class="px-ic ic-check"></i>Signed';
+    tab.dataset.signed = "1";
     tab.disabled = true;
   }
 }
@@ -159,7 +205,7 @@ async function refresh(): Promise<void> {
     } else {
       page.replaceChildren(note("The guestbook is at the binders. Try again later."));
       const tab = document.getElementById("gbTabSign") as HTMLButtonElement | null;
-      if (tab && tab.textContent !== "Signed ✓") tab.disabled = true;
+      if (tab && !tab.dataset.signed) tab.disabled = true;
     }
   }
 }
@@ -206,13 +252,38 @@ function renderEntries(entries: Entry[], mocked: boolean): void {
   page.replaceChildren();
   if (mocked) page.appendChild(note("local preview — guestbook API offline"));
   if (!entries.length) page.appendChild(note("Blank pages. Be the first."));
-  for (const e of entries.slice(0, 50)) page.appendChild(entryRow(e));
+  entries.slice(0, 50).forEach((e, i) => {
+    const row = entryRow(e);
+    // lines settle onto the page in a wave; past the sixth they arrive together
+    row.classList.add("in");
+    row.style.animationDelay = ROW_DELAYS_MS[Math.min(i, ROW_DELAYS_MS.length - 1)] + "ms";
+    page.appendChild(row);
+  });
 }
+const ROW_DELAYS_MS = [40, 88, 128, 160, 186, 206, 220];
 
 /* ---------------- signing ---------------- */
 function err(text: string): void {
   const el = document.getElementById("gbErr");
-  if (el) el.textContent = text;
+  if (!el) return;
+  el.textContent = text;
+  if (!text) return;
+  if (!prefersReducedMotion()) {
+    animate(el, [{ transform: "translateX(0)" }, { transform: "translateX(-5px)" }, { transform: "translateX(4px)" }, { transform: "translateX(-2px)" }, { transform: "translateX(0)" }], { duration: 300, easing: "ease-out" });
+  }
+}
+
+/** The success moment: a wax seal thumps onto the fresh line and the line glows once. */
+function stamp(row: HTMLElement): void {
+  const seal = document.createElement("span");
+  seal.className = "gb-seal";
+  seal.setAttribute("aria-hidden", "true");
+  seal.innerHTML = '<i class="px-ic ic-check"></i>';
+  row.classList.add("signed");
+  row.appendChild(seal);
+  uiSound("ui-stamp", { volume: 0.4, jitter: 0.03 });
+  const r = seal.getBoundingClientRect();
+  if (r.width) burst(r.left + r.width / 2, r.top + r.height / 2, ["#e7a33e", "#efe2c2", "#b5442f", "#d59a37"], 14, 58);
 }
 
 async function submit(): Promise<void> {
@@ -232,12 +303,15 @@ async function submit(): Promise<void> {
     return;
   }
   btn.disabled = true;
+  uiSound("ui-pen", { volume: 0.3 });
   // optimistic: show your line in the book immediately
   const entry: Entry = { name, msg, ts: Date.now() };
   showView("read");
   const page = document.getElementById("gbRead");
   const row = entryRow(entry, true);
+  row.classList.add("fresh");
   page?.prepend(row);
+  if (page) page.scrollTop = 0;
   try {
     if (mockMode) {
       let saved: Entry[] = [];
@@ -273,6 +347,7 @@ async function submit(): Promise<void> {
     }
     P.flag("guestbookSigned");
     markSigned();
+    stamp(row);
   } catch (e) {
     row.remove();
     showView("sign");
