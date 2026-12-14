@@ -53,126 +53,132 @@ DOG = dict(
     ink=((58, 58, 80), (70, 70, 94)),
     palette={
         "O": (58, 58, 80), "o": (70, 70, 94),
-        "W": (255, 249, 236), "C": (241, 228, 204), "S": (222, 201, 170), "D": (192, 165, 132),
-        "E": (222, 186, 140), "F": (196, 158, 116), "K": (44, 40, 54), "T": (236, 120, 120),
+        "W": (255, 249, 236), "C": (241, 228, 204), "S": (222, 201, 170), "K": (44, 40, 54), "T": (236, 120, 120),
     },
+    # (her eye in the R view, and the pixels the happy face shuts it with: the idle blink draws the same)
+    eye=(5, 9),
+    shut=((5, 9), (5, 10)),
+    # the R view's rows of her head (over the neck): breathing out lowers them a pixel
+    head_rows=9,
 )
-# Mimi sits facing right in the 2D room: her right-hand view
+# Mimi, a cream puppy, sits facing right in the 2D room: her right-hand view. Drawn after the site's first dog
+# sheet: a big square head, an ear marked by a line down its front, a dot eye, the nose and mouth at the snout,
+# and a stubby tail on the floor behind her.
 DOG["R"] = """
-.......OOOO.....
-.....OOWWWWOO...
-....OWWWCCCWWO..
-...OEEWCCCCCCWO.
-..OEEEECCCCCCCO.
-..OEFEECCCCKCCCO
-..OEFEECCCCCCCKO
-..OEFFECCCSCCSO.
-..OEFFEOSCCDDDO.
-..OFFFFOSCCCCO..
-...OFFOCCCCCCO..
-..OOOOCCCCCCWO..
-.OCCCCCCCSCCWO..
-OWOCCCCCSCCCWO..
-OCOCCCCSCCCSCO..
-.OSCCCCSCCOSCO..
-..OSSSSOWWOSWWO.
-...OOOOOOOOOOOO.
+.....OOOOOOO....
+....OWWWWWWWOO..
+...OWCCCCCCCCWO.
+..OWCCCCCCCCCCO.
+..OCCCOCCCCCCCO.
+..OCCSOCCKCCCKO.
+..OCCSOCCCCCKKOO
+..OCSSOCCCCCCKCO
+...OOOSCCCCCCKCO
+....OOSCCCCOOOO.
+...OCCCCCCCCWO..
+..OCCCCCCCCCWO..
+OOOCCCCCCCCCWO..
+OWOCCCCCCCOCWO..
+OCOCCCCOCCOCWO..
+OOOSCCCOCCOCCWO.
+.OOSSSSOSSOSSSO.
+..OOOOOOOOOOOOO.
 """
 # the same with her tail up (the idle wag)
 DOG["R_wag"] = """
-.......OOOO.....
-.....OOWWWWOO...
-....OWWWCCCWWO..
-...OEEWCCCCCCWO.
-..OEEEECCCCCCCO.
-..OEFEECCCCKCCCO
-..OEFEECCCCCCCKO
-..OEFFECCCSCCSO.
-..OEFFEOSCCDDDO.
-..OFFFFOSCCCCO..
-...OFFOCCCCCCO..
-.OOOOOCCCCCCWO..
-OWOCCCCCCSCCWO..
-OOCCCCCCSCCCWO..
-..OCCCCSCCCSCO..
-.OSCCCCSCCOSCO..
-..OSSSSOWWOSWWO.
-...OOOOOOOOOOOO.
+.....OOOOOOO....
+....OWWWWWWWOO..
+...OWCCCCCCCCWO.
+..OWCCCCCCCCCCO.
+..OCCCOCCCCCCCO.
+..OCCSOCCKCCCKO.
+..OCCSOCCCCCKKOO
+..OCSSOCCCCCCKCO
+...OOOSCCCCCCKCO
+....OOSCCCCOOOO.
+...OCCCCCCCCWO..
+OOOCCCCCCCCCWO..
+OWOCCCCCCCCCWO..
+OCOCCCCCCCOCWO..
+OOOCCCCOCCOCWO..
+..OSCCCOCCOCCWO.
+..OSSSSOSSOSSSO.
+..OOOOOOOOOOOOO.
 """
 # petted: eyes shut, tongue out (the face only: the 3D figure's shut-eyed picture)
 DOG["R_happy"] = """
-.......OOOO.....
-.....OOWWWWOO...
-....OWWWCCCWWO..
-...OEEWCCCCCCWO.
-..OEEEECCCCCCCO.
-..OEFEECCCDDCCCO
-..OEFEECCCCCCCKO
-..OEFFECCCSCDDO.
-..OEFFEOSCCDTTO.
-..OFFFFOSCCCOO..
-...OFFOCCCCCCO..
-..OOOOCCCCCCWO..
-.OCCCCCCCSCCWO..
-OWOCCCCCSCCCWO..
-OCOCCCCSCCCSCO..
-.OSCCCCSCCOSCO..
-..OSSSSOWWOSWWO.
-...OOOOOOOOOOOO.
+.....OOOOOOO....
+....OWWWWWWWOO..
+...OWCCCCCCCCWO.
+..OWCCCCCCCCCCO.
+..OCCCOCCCCCCCO.
+..OCCSOCCooCCKO.
+..OCCSOCCCCCKKOO
+..OCSSOCCCCCCKCO
+...OOOSCCCCCCKTO
+....OOSCCCCOOOO.
+...OCCCCCCCCWO..
+..OCCCCCCCCCWO..
+OOOCCCCCCCCCWO..
+OWOCCCCCCCOCWO..
+OCOCCCCOCCOCWO..
+OOOSCCCOCCOCCWO.
+.OOSSSSOSSOSSSO.
+..OOOOOOOOOOOOO.
 """
 DOG["F"] = """
-....OOOO
-...OWWWW
-..OEWCCC
-.OEEECCC
-.OEEEKCC
-.OEFECCW
-.OEFESWK
-.OFFOSWW
-.OFFOOSW
-..OOOSCC
+.....OOO
+...OOWWW
+..OWWCCC
+.OWCCCCC
+.OCOCCCC
+.OCOCKCC
+.OCOCCCK
+.OSOCCCO
+..OOOCCC
+...OOOOO
 ...OCCWC
-...OCCWC
-...OSCWS
-...OSCWS
+..OCCCWC
+..OCCCWC
+..OCCOWC
 ..OSCOWS
-..OWOWWO
+..OSCOWS
 ...OOOOO
 """
 DOG["F_happy"] = """
-....OOOO
-...OWWWW
-..OEWCCC
-.OEEECCC
-.OEEEDCC
-.OEFECCW
-.OEFESWK
-.OFFOSWT
-.OFFOOSW
-..OOOSCC
+.....OOO
+...OOWWW
+..OWWCCC
+.OWCCCCC
+.OCOCCCC
+.OCOCooC
+.OCOCCCK
+.OSOCCCO
+..OOOCCT
+...OOOOO
 ...OCCWC
-...OCCWC
-...OSCWS
-...OSCWS
+..OCCCWC
+..OCCCWC
+..OCCOWC
 ..OSCOWS
-..OWOWWO
+..OSCOWS
 ...OOOOO
 """
 DOG["B"] = """
-....OOOO
-...OWWWW
-..OEWCCC
-.OEEECCC
-.OEEECCC
-.OEFECCC
-.OEFESCC
-.OFFOSCC
-.OFFOOSC
+.....OOO
+...OOWWW
+..OWWCCC
+.OWCCCCC
+.OCOCCCC
+.OCOCCCC
+.OCOCCCC
+.OSOCCCC
 ..OOOCCC
-...OCCCC
-...OCCCC
 ...OSCCC
-..OSCCOW
+...OCCCC
+..OCCCCC
+..OCCCCC
+..OCCCOW
 ..OSCCOC
 ..OSSSSO
 ...OOOOO
@@ -383,20 +389,24 @@ def art_of(pet: dict, name: str) -> np.ndarray:
 
 
 def head_low(a: np.ndarray, pet: dict) -> np.ndarray:
-    """The dog's head a pixel lower (breathing out): its rows over the neck, 0-9, moved down one onto it."""
+    """The dog's head a pixel lower (breathing out): its rows over the neck moved down one onto it."""
+    n = pet["head_rows"]
     out = a.copy()
-    out[:10] = 0
-    src = a[:10]
+    out[:n] = 0
+    src = a[:n]
     keep = src[..., 3] > 0
-    out[1:11][keep] = src[keep]
+    out[1 : n + 1][keep] = src[keep]
     return out
 
 
 def blink(a: np.ndarray, pet: dict) -> np.ndarray:
-    """The dog's eye shut: the two pixels the happy face draws its shut eye with (row 5, columns 10 and 11)."""
+    """The dog's eye shut, as the happy face draws it (DOG["shut"]); her open eye painted over first."""
     out = a.copy()
-    out[5, 10:12, :3] = pet["palette"]["D"]
-    out[5, 10:12, 3] = 255
+    y, x = pet["eye"]
+    out[y, x] = out[y, x - 1]
+    for y, x in pet["shut"]:
+        out[y, x, :3] = pet["palette"]["o"]
+        out[y, x, 3] = 255
     return out
 
 
@@ -447,15 +457,17 @@ CELL = 0.25  # voxels per sample of the carving grid
 GROW = 0.3  # each picture's pixels count this much (art pixels) bigger, so the figure is never smaller than its sprite
 SIGMA = 0.45  # voxels: how round the carved block's edges become
 
+HEAD_Y, TAIL_Y = 8.5, 6.0  # the dog's neck and the top of her tail, model voxels up
 FIGURES = {
     # views (open eyes) and their shut-eyed looks; the head: a test on model points (x, up, z), and how far the
     # two parts overlap across it
     "dog": dict(
         views=dict(F="F", R="R", B="B", L="~R"),
         shut=dict(F="F_happy", R="R_happy", B="B", L="~R_happy"),
-        head=lambda P: P[:, 1] >= 9.0,
-        # her tail, curled on the floor behind her (the R view's first columns): its own part, so it can wag
-        tail=lambda P: (P[:, 2] <= -5.25) & (P[:, 1] >= 1.5) & (P[:, 1] <= 7.5),
+        head=lambda P: P[:, 1] >= HEAD_Y,
+        # her tail, resting on the floor behind her (the R view's first columns, low down; the B view's middle):
+        # its own part, so it can wag
+        tail=lambda P: (P[:, 2] <= -5.5) & (P[:, 1] <= TAIL_Y) & (np.abs(P[:, 0]) <= 2.5),
         budget=dict(torso=520, head=620, tail=120),
     ),
     "cat": dict(
