@@ -699,6 +699,18 @@ const figures = new Map<THREE.Scene, Set<PixelFigure>>();
 const hooked = new WeakSet<THREE.Scene>();
 const warmed = new WeakSet<THREE.WebGLRenderer>();
 const noSceneHook: THREE.Scene["onBeforeRender"] = () => {};
+/**
+ * Whether a card is out: in a scene, every parent shown. (Not the card's own flag: the room's pixel-grid pass hides
+ * the cards while it draws, roomgrid.ts, and the figures settle their depth in that pass.)
+ */
+function inView(o: THREE.Object3D): boolean {
+  let p: THREE.Object3D = o;
+  while (p.parent) {
+    p = p.parent;
+    if (!p.visible) return false;
+  }
+  return p !== o && (p as THREE.Scene).isScene === true;
+}
 function hook(scene: THREE.Scene): void {
   if (hooked.has(scene)) return;
   hooked.add(scene);
@@ -724,7 +736,7 @@ function hook(scene: THREE.Scene): void {
       }
       if (f.shown()) f.draw(renderer, camera, target);
     }
-    PixelFigure.apart(set);
+    PixelFigure.apart(set, camera);
   };
   scene.onBeforeRender = next as unknown as THREE.Scene["onBeforeRender"];
 }
@@ -833,6 +845,17 @@ export class PixelFigure {
   private vox = 1;
   private box = [0, 0, 0, 0];
   private shift = 0;
+  /**
+   * Flat cards (the pets) standing behind this figure in the 2D picture's order, put here by their owners each
+   * frame: the figure comes forward past them, as it does past another figure, so they stay where they stand.
+   * (Set back to clear the figure, a card went into the furniture behind it: a cat lost its ears in a flowerpot.)
+   */
+  readonly before = new Set<THREE.Mesh>();
+
+  /** How far in front of the camera this figure's nearest texel is drawn (valid once it has drawn this frame). */
+  get front(): number {
+    return this.ready ? this.dist + this.shift - (DEEP + DEPTH_LIFT) * this.vox : Number.NaN;
+  }
 
   /**
    * Two figures crossing on screen would cut through each other texel by texel where their depths interleave
@@ -842,7 +865,7 @@ export class PixelFigure {
    * goes back no further than its lift above the floor (any more and the floor hides its feet); the nearer one
    * comes forward the rest.
    */
-  static apart(set: Set<PixelFigure>): void {
+  static apart(set: Set<PixelFigure>, camera: THREE.Camera): void {
     const live: PixelFigure[] = [];
     for (const f of set) {
       f.shift = 0;
@@ -858,6 +881,21 @@ export class PixelFigure {
         const back = Math.min(-gap / 2, BACK_MAX * b.vox);
         a.shift += gap + back;
         b.shift += back;
+      }
+    // and in front of the cards behind them: of an upright card the camera, looking down, is nearest its top edge
+    for (const f of live)
+      for (const card of f.before) {
+        if (!inView(card)) continue;
+        const g = card.geometry;
+        if (!g.boundingBox) g.computeBoundingBox();
+        const bb = g.boundingBox!;
+        let near = Infinity;
+        for (const x of [bb.min.x, bb.max.x]) {
+          tmpV.set(x, bb.max.y, 0).applyMatrix4(card.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+          near = Math.min(near, -tmpV.z);
+        }
+        const over = f.dist + f.shift + (DEEP - DEPTH_LIFT) * f.vox - (near - f.vox);
+        if (over > 0) f.shift -= over;
       }
     for (const f of set) (f.quad.material as THREE.ShaderMaterial).uniforms.uShift.value = f.shift;
   }

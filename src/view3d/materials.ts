@@ -177,6 +177,27 @@ export function contactShadow(widthTiles: number, depthTiles: number, opacity = 
   return mesh;
 }
 
+/**
+ * How opaque the black oval under a figure is (sprites.ts drawShadow). The 2D canvas lays black at 0.28 over its
+ * sRGB colours, leaving the floor 0.72 as bright; the 3D pictures blend in linear light, where the same darkening
+ * is 0.72^2.2 (black at 0.28 there was half as dark, hardly there).
+ */
+export const FOOT_SHADE = 1 - Math.pow(0.72, 2.2);
+
+/**
+ * The 2D view's shadow under a character's or a pet's feet: a flat oval with a hard edge. Its scale is its two
+ * radii (x across, y deep, world units); it lies on the floor.
+ */
+export function footShadow(opacity = FOOT_SHADE): THREE.Mesh {
+  const mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity, depthWrite: false, toneMapped: false });
+  const mesh = new THREE.Mesh((ovalGeo ??= new THREE.CircleGeometry(1, 40)), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = 0.012;
+  mesh.renderOrder = 1;
+  return mesh;
+}
+let ovalGeo: THREE.CircleGeometry | undefined;
+
 /** Additive halo sprite for lamps and screens. */
 export function glowSprite(color: number, sizeTiles: number, opacity = 0.5): THREE.Sprite {
   const mat = new THREE.SpriteMaterial({

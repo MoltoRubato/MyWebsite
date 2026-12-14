@@ -1143,7 +1143,10 @@ export function createYard(grassCount: number, shadowSize: number, parts?: YardP
     actor.group.position.set(px, feetY, pz);
     // the model faces the way the rules say, runs on a sprint, sits on the log and in the canoe (hands on the paddle), winds up to skim a stone and swims
     const throwing = y.skip && !y.skip.stone && (y.skip.phase === "aim" || y.skip.phase === "throw") ? (y.skip.phase === "throw" ? Math.min(1, y.skip.t / 0.26) : 0) : null;
-    actor.pose(player.char, player.dir, player.moving, player.frame, yaw, dt, { heading: y.heading, gait: y.gait, sit: y.stance === "sit" || y.stance === "row", swim: y.stance === "swim", paddle: y.stance === "row" ? bv : null, throwing });
+    // its oval on the ground, as the sprite's (flatchar.ts): under the log when sat on it; none afloat, aboard or wading
+    const dry = !bv.aboard && y.stance !== "swim" && y.stance !== "row" && !(y.wet > 0.02);
+    const ground = dry ? (y.stance === "sit" ? L.groundAt(px, pz) : feetY) : null;
+    actor.pose(player.char, player.dir, player.moving, player.frame, yaw, dt, { heading: y.heading, gait: y.gait, sit: y.stance === "sit" || y.stance === "row", swim: y.stance === "swim", paddle: y.stance === "row" ? bv : null, throwing, ground });
     // foam round a swimmer's shoulders or a wader's legs, coming and going with how wet they are
     const inLake = !bv.aboard && y.stance !== "row" && y.stance !== "sit" && feetY < 0.05 && !L.onDock(px, pz);
     collarOn += ((inLake ? Math.min(1, y.wet * 1.5) : 0) - collarOn) * (1 - Math.exp(-6 * dt));

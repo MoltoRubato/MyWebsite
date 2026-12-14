@@ -12,6 +12,7 @@ import type { Dir } from "../../core/types";
 import * as L from "../../yard/layout";
 import type { YardFrame } from "../../yard/types";
 import { lightAt } from "../actors";
+import { FOOT_SHADE } from "../materials";
 import { ditherFade } from "../charrig";
 import { addHook, figureLight } from "./cel";
 import { INKLESS, markFigure } from "./pixel";
@@ -222,7 +223,7 @@ export class FlatChar {
   constructor() {
     this.oval = new THREE.Mesh(
       new THREE.PlaneGeometry(12 * PX, 6 * PX).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: ovalTexture(), color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
+      new THREE.MeshBasicMaterial({ map: ovalTexture(), color: 0x000000, transparent: true, opacity: FOOT_SHADE, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
     );
     this.oval.renderOrder = 1;
     this.oval.userData.flatKeep = true; // already hard-edged: no stepping of its opacity
@@ -372,7 +373,7 @@ export class FlatChar {
       let oz = s.z - PX;
       if (s.snap) oz = oy + Math.round((oz - oy) / PX) * PX;
       this.oval.position.set(cx, oy, oz);
-      (this.oval.material as THREE.MeshBasicMaterial).opacity = 0.28 * shade;
+      (this.oval.material as THREE.MeshBasicMaterial).opacity = FOOT_SHADE * shade;
     }
   }
 }

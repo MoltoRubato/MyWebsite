@@ -9,7 +9,7 @@ import * as THREE from "three";
 import type { Dir } from "../core/types";
 import * as A from "../assets";
 import * as PX from "./pixels";
-import { SY, SZ, U, contactShadow, pixelMaterial, pixelTexture, readBitmap } from "./materials";
+import { SY, SZ, U, footShadow, pixelMaterial, pixelTexture, readBitmap } from "./materials";
 import { createNoise2D } from "simplex-noise";
 import { dirYaw, newAnimState, stepAnim, type AnimState, type Gait } from "./charanim";
 import { CharRig, ditherFade, getRigModel } from "./charrig";
@@ -134,6 +134,8 @@ export interface PoseOpts {
   sit?: boolean;
   /** Afloat: the figure's origin is the water's surface and the body sinks under it (gait idle treads water, walk / run strokes). */
   swim?: boolean;
+  /** Out on the island: the ground (world y) the oval under the figure lies on, null for none. Unset: at the feet. */
+  ground?: number | null;
   /** Paddling from the seat: the stroke's clock (below 0 at rest) and the side the blade is on. */
   paddle?: { stroke: number; side: number } | null;
   /** Skimming a stone: 0 while it is weighed in the hand .. 1 at the end of the throw. */
@@ -151,7 +153,8 @@ export class CharActor {
   static blend = 1;
 
   readonly group = new THREE.Group();
-  private shadow = contactShadow(0.92, 0.6, 0.4);
+  /** The oval under its feet, as the 2D view draws it (a soft blob here was too faint and small to see). */
+  private shadow = footShadow();
   private stretch: number;
   /** Stands in a room diorama (fixed tilted camera) rather than the open island. */
   private room: boolean;
@@ -163,6 +166,10 @@ export class CharActor {
   private wasMoving = false;
   // model
   private pixel = new PixelFigure();
+  /** Its pixel figure (a pet's card standing behind it asks it to come forward: PixelFigure.before). */
+  get figure(): PixelFigure {
+    return this.pixel;
+  }
   private fade = this.pixel.fade;
   private holder = new THREE.Group();
   private tilt = new THREE.Group();
@@ -189,6 +196,13 @@ export class CharActor {
     this.tilt.rotation.order = "YXZ";
     this.holder.add(this.tilt);
     this.holder.visible = false;
+    if (!this.room) {
+      // (out on the island it lies on bumpy ground: drawn a little in front of it, as the sprite's is, yard/flatchar.ts)
+      const m = this.shadow.material as THREE.MeshBasicMaterial;
+      m.polygonOffset = true;
+      m.polygonOffsetFactor = -2;
+      m.polygonOffsetUnits = -8;
+    }
     this.group.add(this.shadow, this.holder, this.pixel.quad);
   }
 
@@ -294,7 +308,19 @@ export class CharActor {
       }
     }
     this.pixel.track(show > 0);
-    this.shadow.scale.setScalar(this.room ? 1 : FREE_SCALE);
+    if (this.room) {
+      // sprites.ts drawShadow for a character: radii 0.42 of 28 px and 5 px, its middle 2 px above the feet point
+      // (the group stands where the sprite is drawn: 2 px lower, coming 3 px back as the room gains depth)
+      this.shadow.scale.set(0.42 * 28 * U, 5 * U * SZ, 1);
+      this.shadow.position.z = (3 * depth - 4) * U * SZ;
+    } else {
+      // the island's 2D oval (yard/flatchar.ts): 12 x 6 of its texels, one texel behind the feet, on the ground
+      // (as the view goes flat the group is pressed thin front to back, yard/flat.ts; the oval on the ground is not)
+      const gs = this.group.scale, at = opts.ground;
+      this.shadow.visible = at !== null && show > 0;
+      this.shadow.scale.set(((6 / 16) * FREE_SCALE) / gs.x, ((3 / 16) * FREE_SCALE) / gs.z, 1);
+      this.shadow.position.set(0, (at == null ? 0 : at - this.group.position.y) / gs.y + 0.03, -FREE_SCALE / 16 / gs.z);
+    }
 
     // ---- the sprite ----
     if (show >= 1) {
@@ -398,7 +424,10 @@ export class PetActor {
       this.mesh.castShadow = true;
       this.mesh.layers.enable(CARD_LAYER);
       this.mesh.onBeforeRender = (_r, _s, camera) => this.keepClear(camera);
-      this.shadow = contactShadow(w * U * 1.15, 0.42, 0.4);
+      // the 2D view's oval (sprites.ts drawShadow): radii 0.42 of 0.92 of its width and 5 px, 2 px above its feet
+      this.shadow = footShadow();
+      this.shadow.scale.set(0.42 * 0.92 * w * U, 5 * U * SZ, 1);
+      this.shadow.position.z = -2 * U * SZ;
       this.group.add(this.shadow, this.mesh);
     }
     const frames = state === "petted" ? cfg.petted : cfg.idle;
@@ -407,6 +436,7 @@ export class PetActor {
     this.group.position.set(x * U, 0, y * U * SZ);
     this.mesh.rotation.y = yaw;
     // the nearest figure across the card's patch of floor
+    this.near?.figure.before.delete(this.mesh);
     this.near = null;
     let best = Infinity;
     for (const c of CharActor.placed) {
@@ -417,22 +447,25 @@ export class PetActor {
       this.near = c;
       this.ahead = dy >= 0;
     }
+    // behind it, the card stays where it stands and the figure comes forward past it
+    if (this.near && !this.ahead) this.near.figure.before.add(this.mesh);
   }
 
   /**
    * The card is flat and the figure beside it is not: where the figure's depth crosses the card's they would cut
-   * through each other in stripes. So the card is drawn, just for this render, pushed along the camera's line of
-   * sight (it looks the same) to clear the figure on the side the 2D picture has it.
+   * through each other in stripes. A card in front of the figure (the 2D picture's order) is drawn, just for this
+   * render, brought along the camera's line of sight (it looks the same) until its deepest edge, the foot, is in
+   * front of the figure's nearest texel. Behind the figure it stays put (charpixel.ts PixelFigure.before).
    */
   private keepClear(camera: THREE.Camera): void {
     const near = this.near, mesh = this.mesh;
-    if (!near || !mesh) return;
+    if (!near || !mesh || !this.ahead) return;
+    const front = near.figure.front;
+    if (!Number.isFinite(front)) return;
     petEye.setFromMatrixPosition(camera.matrixWorld);
     petFwd.set(0, 0, -1).transformDirection(camera.matrixWorld);
     const dPet = petAt.setFromMatrixPosition(mesh.matrixWorld).sub(petEye).dot(petFwd);
-    const dFig = petAt.setFromMatrixPosition(near.group.matrixWorld).sub(petEye).dot(petFwd);
-    const clear = PET_CLEAR * VOXEL;
-    const want = this.ahead ? Math.min(dPet, dFig - clear) : Math.max(dPet, dFig + clear);
+    const want = Math.min(dPet, front - VOXEL);
     if (!(dPet > 1e-3) || !(want > 1e-3) || want === dPet) return;
     if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
       // scaled about the eye: every point stays on its own line of sight
@@ -443,8 +476,6 @@ export class PetActor {
     } else mesh.matrixWorld.premultiply(petM.makeTranslation(petFwd.x * (want - dPet), petFwd.y * (want - dPet), petFwd.z * (want - dPet)));
   }
 }
-/** How far (voxels) a pet card keeps in front of or behind a figure: past its half depth and a little more. */
-const PET_CLEAR = 9;
 const petEye = new THREE.Vector3(), petFwd = new THREE.Vector3(), petAt = new THREE.Vector3();
 const petM = new THREE.Matrix4(), petS = new THREE.Matrix4();
 

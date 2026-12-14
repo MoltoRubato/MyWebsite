@@ -104,8 +104,12 @@ const SPK_SCALE = 1.2;
  * that turn to face it (room3d.ts), read that, and from this far they face along the line of sight.
  */
 const ROOM_EYE = 1000;
-/** How far the wheel zooms in from the whole room (zoom 1, the 2D view's framing). */
-const ZOOM_MAX = 2;
+/**
+ * How far the wheel zooms in from the whole room (zoom 1, the 2D view's framing), and on the island how far it zooms
+ * out and in from a texel the size of a lounge art pixel. (In closer, at 2, the art was all big squares.)
+ */
+const ZOOM_MAX = 1.5;
+const YARD_ZOOM_MIN = 0.55, YARD_ZOOM_MAX = 1.5;
 /** A turn or tip of the room view smaller than this (radians) is none: it is at rest (placeCamera). */
 const REST_TURN = 0.0015;
 /** How long the room's picture takes to cross-fade onto its art's grid as the view comes to rest, and off it as it moves (s). */
@@ -790,9 +794,9 @@ export function create(canvas: HTMLCanvasElement, stage: HTMLElement): View3D {
         const dir = Math.sign(yardScale.ask), to = yardScale.to;
         if (Math.abs(yardScale.ask) >= Math.log((to + 1) / to) * 0.5) {
           yardScale.ask = 0;
-          yardZoom = clamp((yardZoom * Math.max(2, to + dir)) / to, 0.55, 2.1);
+          yardZoom = clamp((yardZoom * Math.max(2, to + dir)) / to, YARD_ZOOM_MIN, YARD_ZOOM_MAX);
         }
-      } else if (inYard) yardZoom = clamp(yardZoom * f, 0.55, 2.1);
+      } else if (inYard) yardZoom = clamp(yardZoom * f, YARD_ZOOM_MIN, YARD_ZOOM_MAX);
       // (a room: in from the whole room, never out past it)
       else zoom = clamp(zoom * f, 1, ZOOM_MAX);
     },

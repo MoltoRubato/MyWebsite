@@ -463,9 +463,8 @@ export function createFlat(renderer: THREE.WebGLRenderer, yard: FlatScene): Flat
       time: s.time,
       yard: s.y,
       snap,
+      // (its oval goes with it: the figure has the same one, actors.ts, from the same frame)
       show: 1 - fig,
-      // the sprite's shadow fades over the move instead of going with the sprite (the figure has none outside)
-      shade: 1 - smooth01(0.05, 0.55, live),
     });
     const fr = far(), sk = sky();
     if (fr) fr.visible = flat < 1;
