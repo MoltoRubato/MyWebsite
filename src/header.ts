@@ -83,8 +83,9 @@ function experienceHTML(): string {
 
 function projectsHTML(): string {
   const p = C.projects;
+  if (!p.items.length) return panelHead(p.title, p.lead) + `<div class="pj-soon" aria-hidden="true"><i class="pj-dog"></i></div>`;
   const ext = 'target="_blank" rel="noopener"';
-  const rows = (p.items || []).map((it, i) => {
+  const rows = p.items.map((it, i) => {
     const title = it.link
       ? `<h3 class="pj-title"><a class="pj-link" href="${it.link}" ${ext} aria-label="${it.h}"><span class="pj-name">${lettersHTML(it.h)}</span><span class="pj-ext" aria-hidden="true">↗</span></a></h3>`
       : `<h3 class="pj-title" aria-label="${it.h}">${lettersHTML(it.h)}</h3>`;

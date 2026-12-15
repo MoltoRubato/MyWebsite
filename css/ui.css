@@ -520,6 +520,17 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 .xp-desc{margin:0;font-size:14.5px;line-height:22px;color:var(--ui-ink-soft);max-width:56ch}
 
 /* ===== Projects ===== */
+/* nothing listed yet: Mimi sits on the rule, breathing, wagging and blinking in the order of her room sequence
+   (PET.dog in sprites.ts, 0.2 s a tick), her sheet drawn at three times its size */
+.pj-soon{display:flex;justify-content:center;border-bottom:2px solid var(--ui-rule);
+  animation:pnRise .4s var(--motion-ease-out) .14s both}
+.pj-dog{display:block;width:96px;height:126px;image-rendering:pixelated;
+  background:url("/assets/pets/dog.png") 0 0/480px 252px no-repeat;animation:pjDog 4.8s step-end infinite}
+@keyframes pjDog{
+  0%{background-position-x:0px} 16.667%{background-position-x:-192px} 33.333%{background-position-x:-96px} 37.5%{background-position-x:0px} 41.667%{background-position-x:-96px}
+  45.833%{background-position-x:0px} 50%{background-position-x:-288px} 54.167%{background-position-x:-192px} 58.333%{background-position-x:-288px} 62.5%{background-position-x:-192px}
+  66.667%{background-position-x:0px} 75%{background-position-x:-384px} 79.167%{background-position-x:0px} 83.333%{background-position-x:-192px}
+}
 .pj-list{list-style:none;margin:0;padding:0}
 .pj-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);--fx-color:var(--pc);
   display:flex;gap:16px;padding:16px 12px;margin:0;
@@ -920,7 +931,7 @@ body.touch #toasts{bottom:150px} /* clear the action button */
   .dlg-portrait.bump,.dlg-portrait.bump #dlgPortrait,.dlg-next.show,.dlg-choices,.dlg-choice,
   .pn-title,.pn-lead,.ab-hero,.ab-tagline,.ab-bio,.ab-facts,.ab-skills,
   .xp-row,.pj-row,.ct-row,.tr-row,.tr-summary,.tr-bar span,.tr-row.got .tr-tick,.jr-sec,
-  .pn-title .ltr,.ab-name .ltr,.pn-tag,.load-card,.load-enter{animation:none !important}
+  .pj-soon,.pj-dog,.pn-title .ltr,.ab-name .ltr,.pn-tag,.load-card,.load-enter{animation:none !important}
   .dlg-next,.dlg-next.show{transform:none}
   #roomLabel,#roomLabel.show,#hint,#hint.hidden{translate:none;scale:none;
     transition:opacity .15s ease-out,visibility 0s .15s}
