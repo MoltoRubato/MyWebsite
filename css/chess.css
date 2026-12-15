@@ -1,0 +1,102 @@
+/* ============================================================
+   CHESS — refinements scoped to the chess overlay (.cs-*).
+   The shared window / button styles live in css/activity.css;
+   this file only adds what the sprite board needs: the trays,
+   the promotion picker, the game-over banner and their motion.
+   ============================================================ */
+.cs-wrap{
+  --cs-ease-out:cubic-bezier(.23,1,.32,1);
+  --cs-sc:3;
+}
+
+/* The board art carries its own wood frame, so the DOM frame steps back. */
+.cs-wrap .cs-frame{border:0;border-radius:0;box-shadow:none;overflow:visible;line-height:0}
+.cs-frame::before{content:"";position:absolute;z-index:0;
+  left:calc(var(--cs-sc)*1px);right:calc(var(--cs-sc)*1px);bottom:calc(var(--cs-sc)*-2px);height:calc(var(--cs-sc)*4px);
+  background:rgba(16,19,28,.26)}
+.cs-frame #cbBoard{position:relative;z-index:1;touch-action:none;-webkit-user-select:none;user-select:none;
+  -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.cs-wrap .cb-status{font-family:'Pixelify Sans',sans-serif;line-height:24px}
+
+/* sprite pieces used in the DOM (colour picker, trays, promotion) */
+.cs-pc{display:block;flex:none;background-repeat:no-repeat;image-rendering:pixelated;pointer-events:none}
+
+/* ---- colour picker: a pawn over each label ---- */
+.cs-wrap .col-btn{flex-direction:column;gap:2px;padding:2px 2px 0;min-height:44px}
+.cs-duo{display:flex}
+.cs-duo .cs-pc+.cs-pc{margin-left:-12px}
+
+/* ---- captured-piece trays ---- */
+/* each tray is one of the kit's wells (frame in css/ui.css) */
+.cs-tray{display:flex;flex-direction:column;gap:2px;padding:0 4px}
+.cs-tray-head{display:flex;align-items:center;justify-content:space-between;min-height:20px;
+  font-size:12px;letter-spacing:1px;text-transform:uppercase;font-weight:600;color:var(--ui-ink-soft)}
+.cs-mat{font-family:'Silkscreen',monospace;font-size:12px;font-weight:400;line-height:1;
+  padding:3px 5px 2px;
+  animation:csFade .2s var(--cs-ease-out) both}
+.cs-mat:empty{display:none}
+.cs-tray-row{display:flex;align-items:flex-end;min-height:52px;padding-left:10px}
+.cs-cap{flex:none;margin-left:-11px}
+.cs-cap.same{margin-left:-22px}
+.cs-cap.new{animation:csCapIn .3s var(--cs-ease-out) both}
+@keyframes csCapIn{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}
+@keyframes csFade{from{opacity:0}to{opacity:1}}
+
+/* ---- layers over the board ---- */
+.cs-over{position:absolute;inset:0;z-index:4;line-height:normal}
+.cs-over.hidden{display:none}
+.cs-over.promo,.cs-over.banner{background:rgba(16,19,28,.4);animation:csFade .2s ease-out both}
+.cs-over.banner.win{background:rgba(16,19,28,.2)}  /* let the confetti on the board show through */
+
+/* promotion picker: grows out of the promotion square */
+/* a raised paper card; chess.ts sizes it for 8px of frame + 6px of padding a side */
+.cs-promo{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:6px;
+  padding:2px 6px 6px;
+  animation:csPromoIn .22s var(--cs-ease-out) both}
+@keyframes csPromoIn{from{opacity:0;transform:translateY(-6px) scale(.92)}to{opacity:1;transform:none}}
+.cs-promo-title{font-size:13px;letter-spacing:1px;text-transform:uppercase;font-weight:600;color:var(--ui-ink-soft)}
+.cs-promo-row{display:flex;gap:6px}
+.cs-promo-btn{display:grid;place-items:center;padding:2px 3px 0;cursor:pointer}
+.cs-promo-btn:focus-visible,.cs-banner .ctl-btn:focus-visible{outline:2px solid var(--ui-ink);outline-offset:2px}
+
+/* game-over banner */
+.cs-over.banner{display:grid;place-items:center}
+/* the kit's posted result card (frame in css/ui.css) */
+.cs-banner{box-sizing:border-box;max-width:94%;display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:4px 6px 8px;text-align:center;
+  animation:csBannerIn .3s var(--cs-ease-out) .05s both}
+@keyframes csBannerIn{from{opacity:0;transform:translateY(16px) scale(.94)}to{opacity:1;transform:none}}
+.cs-banner-ico{display:block;image-rendering:pixelated;margin-bottom:4px;
+  animation:csIcoIn .45s cubic-bezier(.3,1.45,.5,1) .2s both}
+@keyframes csIcoIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.cs-banner-title{font-family:'Pixelify Sans',sans-serif;font-size:30px;font-weight:700;line-height:1.1;letter-spacing:2px;
+  color:var(--ui-gold)}
+.cs-over.lose .cs-banner-title{color:var(--ui-bad)}
+.cs-over.draw .cs-banner-title{color:var(--ui-ink)}
+.cs-banner-sub{font-size:15px;color:var(--ui-ink-soft);margin-bottom:10px}
+.cs-banner-btns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.cs-banner-btns .ctl-btn{flex:none;min-width:112px;min-height:44px}
+
+@media(max-width:760px){
+  .chess-wrap.cs-wrap{padding:2px;gap:8px}
+  .cs-wrap .chess-right{width:min(426px,100%);gap:8px}
+  .cs-wrap .chess-right .chess-x{top:-2px;right:-2px}
+  .cs-wrap .chess-tip{margin-top:0}
+  /* difficulty as a 2x2 grid so the whole menu fits under the board without scrolling */
+  .cs-wrap .chess-diff{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .cs-wrap .chess-diff>.diff-title,.cs-wrap .chess-diff>.chess-colors,.cs-wrap .chess-diff>.chess-engine{grid-column:1/-1}
+  .cs-wrap .diff-btn{min-height:48px;padding:0 8px}
+  /* trays: label beside the pieces, so both trays + the buttons stay on screen */
+  .cs-tray{flex-direction:row;align-items:center;gap:6px;padding:0 4px}
+  .cs-tray-head{flex:none;width:76px;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px}
+  .cs-tray-row{flex:1;min-width:0}
+  .cs-cap{margin-left:-13px}
+  .cs-cap.same{margin-left:-23px}
+  .cs-wrap .drod-bubble{height:62px}
+  .cs-banner-title{font-size:24px}
+  .cs-banner-btns .ctl-btn{min-width:104px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .cs-promo,.cs-banner,.cs-banner-ico,.cs-cap.new{animation:csFade .15s ease-out both}
+}

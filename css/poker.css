@@ -1,0 +1,164 @@
+/* ============================================================
+   POKER — the pixel table's frame, the labels that sit on it,
+   and refinements to the Drod panel. Everything is scoped to
+   .pk-wrap, so no other activity is restyled.
+   --pk-k (set by poker.ts) is the CSS size of one art pixel.
+   ============================================================ */
+.pk-wrap{--pk-ease:cubic-bezier(.23,1,.32,1);--pk-gold:#e7a33e;--pk-night:#1b2233}
+
+/* ---- the table ---- */
+/* the table art carries its own rail, so the shared stage bezel steps back */
+.pk-wrap .pk-frame{position:relative;border:0;border-image:none;background:none;overflow:visible;line-height:0}
+.pk-wrap #pkTable{display:block;width:auto;max-width:100%;height:auto;image-rendering:pixelated;touch-action:manipulation}
+.pk-wrap .pl-over{line-height:normal;border-radius:calc(var(--pk-k,2px)*2)}
+
+/* ---- labels on the table ---- */
+.pk-labels{position:absolute;inset:0;pointer-events:none;line-height:1;--px:var(--pk-k,2px);
+  font-family:'Silkscreen',monospace;font-size:max(10px,calc(var(--px)*8))}
+.pk-labels>*{position:absolute;left:0;top:0;white-space:nowrap;
+  /* pixel-cut corners: four 1px offsets of the fill around the box */
+  background:var(--bg);
+  box-shadow:0 calc(var(--px)*-1) 0 0 var(--bg),0 var(--px) 0 0 var(--bg),calc(var(--px)*-1) 0 0 0 var(--bg),var(--px) 0 0 0 var(--bg)}
+
+/* name plate above each stack; gold while it is that player's turn */
+.pk-plate{--bg:var(--pk-night);transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;
+  gap:var(--px);padding:calc(var(--px)*2) calc(var(--px)*3);color:#cdb389;text-transform:uppercase;
+  transition:background-color .2s ease-out,box-shadow .2s ease-out,color .2s ease-out}
+.pk-plate b{font-weight:400;color:#ffe2a0;transition:color .2s ease-out}
+.pk-plate.on{--bg:var(--pk-gold);color:#5a3410}
+.pk-plate.on b{color:#2a1a0c}
+.pk-plate.think{animation:pkThink 1s steps(1) infinite}
+.pk-plate.gain{animation:pkGain .7s var(--pk-ease)}
+.pk-plate.hurt{animation:pkHurt .6s var(--pk-ease)}
+@keyframes pkThink{50%{--bg:#f3c069}}
+@keyframes pkGain{0%{--bg:#ffe7ad;scale:1.14}100%{scale:1}}
+@keyframes pkHurt{0%{--bg:#b5442f;translate:calc(var(--px)*2) 0}35%{translate:calc(var(--px)*-1) 0}100%{translate:0 0}}
+
+/* bet and pot amounts, tucked beside their chips */
+.pk-amt{--bg:rgba(16,19,28,.8);transform:translate(0,-50%) scale(.9);transform-origin:0 50%;opacity:0;color:#fff4d6;
+  padding:var(--px) calc(var(--px)*2);transition:opacity .16s ease-out,transform .2s var(--pk-ease)}
+.pk-amt.show{opacity:1;transform:translate(0,-50%)}
+.pk-pot b{font-weight:400;color:#ffe2a0}
+.pk-pot span{color:#cdb389;margin-right:.45em;text-transform:uppercase}
+
+/* hand names at showdown: the winner's turns gold */
+.pk-hand{--bg:rgba(16,19,28,.86);transform:translate(-50%,-50%) translateY(calc(var(--px)*3));opacity:0;color:#d8c49a;
+  padding:calc(var(--px)*2) calc(var(--px)*3);text-transform:uppercase;
+  transition:opacity .2s ease-out,transform .28s var(--pk-ease)}
+.pk-hand.show{opacity:1;transform:translate(-50%,-50%)}
+.pk-hand-drod{transform:translate(-50%,-50%) translateY(calc(var(--px)*-3))}
+.pk-hand-drod.show{transform:translate(-50%,-50%)}
+.pk-hand.win{--bg:var(--pk-gold);color:#2a1a0c}
+
+/* floating call-outs: CHECK, CALL 40, RAISE 120, FOLD, ALL IN */
+.pk-tag{--bg:#efe2c2;transform:translate(-50%,-50%);color:#3a2410;
+  padding:calc(var(--px)*2) calc(var(--px)*3);animation:pkTag 1.4s var(--pk-ease) both}
+.pk-tag.hot{--bg:var(--pk-gold);color:#2a1a0c}
+.pk-tag.cold{--bg:#59627a;color:#efe2c2}
+@keyframes pkTag{
+  0%{opacity:0;translate:0 calc(var(--px)*4);scale:.9}
+  10%{opacity:1;translate:0 0;scale:1}
+  72%{opacity:1;translate:0 0}
+  100%{opacity:0;translate:0 calc(var(--px)*-5)}
+}
+
+/* a number that just changed gives a small pop */
+.pk-wrap .pk-bump{animation:pkBump .24s var(--pk-ease)}
+@keyframes pkBump{0%{scale:1.14}100%{scale:1}}
+.pk-wrap .wk-stat.pk-bump{animation:none}
+.pk-wrap .wk-stat.pk-bump b{animation:pkTick .32s var(--pk-ease)}
+@keyframes pkTick{0%{scale:1.22;color:#b5651d}100%{scale:1}}
+.pk-wrap .wk-stat b{display:inline-block;font-variant-numeric:tabular-nums}
+
+/* ---- panel: status line ---- */
+.pk-wrap .pl-status{min-height:26px}
+
+/* ---- panel: action buttons ---- */
+.pk-wrap .pk-actions{position:relative}
+/* buttons are the kit's sprite buttons (css/ui.css); a key press flashes the
+   pressed frame through .pk-hit */
+.pk-wrap .ctl-btn{touch-action:manipulation}
+.pk-wrap .ctl-btn:focus-visible,.pk-wrap .chess-x:focus-visible{outline:2px solid var(--ui-ink);outline-offset:2px}
+.pk-wrap .ctl-btn small{font-family:'Silkscreen',monospace}
+/* all-in: the one red button in the house */
+.pk-wrap #pkAllin{flex:none;--b-up:var(--kit-btn-red);--b-hover:var(--kit-btn-red-hover);--b-down:var(--kit-btn-red-down);
+  color:#fff4e6;letter-spacing:1px}
+.pk-wrap #pkAllin:disabled{color:rgba(51,36,31,.55)}
+/* "Deal next" takes over the Fold / Check row between hands */
+.pk-wrap .pk-next{position:absolute;inset:0;z-index:2;width:100%;animation:pkNextIn .22s var(--pk-ease)}
+.pk-wrap .pk-next[hidden]{display:none}
+.pk-wrap .pk-actions.between>#pkFold,.pk-wrap .pk-actions.between>#pkCall{visibility:hidden}
+@keyframes pkNextIn{0%{opacity:0;scale:.96}}
+
+/* ---- panel: raise slider (a chip on a brass rail) ---- */
+.pk-wrap .pk-raise{transition:opacity .18s ease-out}
+.pk-wrap .pk-raise.pk-off{opacity:.5}
+.pk-wrap .pk-raise input[type=range]{-webkit-appearance:none;appearance:none;height:40px;margin:0;background:transparent;cursor:pointer;
+  touch-action:pan-y;--pk-fill:50%}
+.pk-wrap .pk-raise input[type=range]:disabled{cursor:default}
+/* the kit's rail; the gold meter strip fills it up to the chip (--pk-fill) */
+.pk-wrap .pk-raise input[type=range]::-webkit-slider-runnable-track{box-sizing:border-box;height:14px;border:2px solid transparent;
+  border-image:var(--kit-rail) 2;image-rendering:pixelated;
+  background:var(--kit-fills) 0 -10px/var(--pk-fill) 50px no-repeat padding-box,var(--kit-mid) padding-box}
+.pk-wrap .pk-raise input[type=range]::-moz-range-track{box-sizing:border-box;height:14px;border:2px solid transparent;
+  border-image:var(--kit-rail) 2;image-rendering:pixelated;
+  background:var(--kit-fills) 0 -10px/var(--pk-fill) 50px no-repeat padding-box,var(--kit-mid) padding-box}
+.pk-wrap .pk-raise input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:32px;height:32px;margin-top:-11px;border:0;
+  background:url("/assets/poker/chip-thumb.png") center/32px 32px no-repeat;image-rendering:pixelated;
+  filter:drop-shadow(0 2px 0 rgba(40,24,10,.45))}
+.pk-wrap .pk-raise input[type=range]::-moz-range-thumb{width:32px;height:32px;border:0;border-radius:0;
+  background:url("/assets/poker/chip-thumb.png") center/32px 32px no-repeat;image-rendering:pixelated;
+  filter:drop-shadow(0 2px 0 rgba(40,24,10,.45))}
+.pk-wrap .pk-raise input[type=range]:active::-webkit-slider-thumb{filter:drop-shadow(0 4px 0 rgba(40,24,10,.45))}
+.pk-wrap .pk-raise input[type=range]:focus-visible{outline:2px solid var(--ui-ink);outline-offset:2px}
+
+/* ---- layout: desktop (table beside the panel) ----
+   Drod's portrait and banter line up with his side of the table, the action
+   buttons drop to the bottom beside your cards. */
+.pk-wrap .pool-left{justify-content:center}
+@media (min-width:921px){
+  .pk-wrap .pk-hud{margin-top:auto}
+  .pk-wrap .pool-tip{margin-top:0}
+}
+
+/* ---- layout: stacked (phones, tablets in portrait, narrow windows) ----
+   The table goes on top at full width and the panel is packed tight under it,
+   so the cards can be as large as the screen allows and the buttons still fit.
+   poker.ts (fit) counts on this block: 36px of chrome across (the 16px window
+   frame + 2px of padding a side), 306px down. */
+@media (max-width:920px){
+  .pk-wrap{flex-direction:column;align-items:center;gap:8px;padding:2px;width:min(96vw,760px);width:min(round(down,96vw,2px),760px)}
+  .pk-wrap .pool-left{width:100%;min-width:0;gap:6px}
+  .pk-wrap .pl-status{font-size:15px;line-height:20px;min-height:20px}
+  .pk-wrap .pool-right{width:100%;max-width:540px;gap:8px;
+    display:grid;grid-template-columns:auto 1fr;grid-template-areas:"who say" "hud hud" "act act" "raise raise" "allin allin"}
+  .pk-wrap .drod-card{grid-area:who;gap:0}
+  /* 60px row: the portrait and the bubble drop to the kit's thin chip frame */
+  .pk-wrap .drod-port{width:60px;height:60px;border-width:2px;border-image:var(--kit-chip) 2 fill}
+  .pk-wrap .drod-port canvas{width:64px;height:64px;margin:-4px 0 0 -4px}   /* 2x the 32px portrait: whole pixels at any screen density */
+  .pk-wrap .drod-meta{display:none}
+  .pk-wrap .drod-bubble{grid-area:say;height:60px;font-size:13px;line-height:16px;padding:2px 32px 2px 6px;
+    border-width:2px;border-image:var(--kit-chip) 2 fill}
+  /* the three tiles become one quiet line */
+  .pk-wrap .pk-hud{grid-area:hud;justify-content:space-between;gap:10px;padding:0 2px;height:16px;align-items:center}
+  .pk-wrap .pk-hud .wk-stat{flex:none;flex-direction:row;align-items:baseline;gap:6px;padding:0;border:0;border-image:none;background:none}
+  .pk-wrap .pk-hud .wk-stat .wk-k{font-size:11px}
+  .pk-wrap .pk-hud .wk-stat b{font-size:14px;line-height:16px}
+  .pk-wrap .pk-actions{grid-area:act}
+  .pk-wrap .pk-raise{grid-area:raise}
+  .pk-wrap #pkAllin{grid-area:allin}
+  .pk-wrap .pool-tip{display:none}
+  .pk-wrap .pool-right .chess-x{top:-2px;right:-2px}
+}
+@media (hover:none){
+  .pk-wrap .ctl-btn small{display:none}   /* key hints mean nothing on a touch screen */
+}
+
+@media (prefers-reduced-motion:reduce){
+  .pk-wrap .pk-bump,.pk-wrap .wk-stat.pk-bump b,.pk-plate.gain,.pk-plate.hurt,.pk-plate.think,.pk-wrap .pk-next{animation:none}
+  .pk-tag{animation:pkTagFade 1.4s ease-out both}
+  .pk-amt,.pk-hand,.pk-hand-drod{transition:opacity .2s ease-out}
+  .pk-amt{transform:translate(0,-50%)}
+  .pk-hand{transform:translate(-50%,-50%)}
+}
+@keyframes pkTagFade{0%{opacity:0}10%{opacity:1}72%{opacity:1}100%{opacity:0}}

@@ -1,0 +1,12 @@
+Card and HUD icons in this folder are the preview renders that ship with Kenney's kits,
+cropped and scaled to 64 px:
+
+  bottle.png   Pirate Kit (2.1)      https://opengameart.org/content/pirate-kit
+  buoy.png     Watercraft Kit        https://opengameart.org/content/watercraft-kit
+  tent.png     Nature Kit (tent_smallOpen)
+  stones.png   Nature Kit (statue_head)
+
+Created/distributed by Kenney (www.kenney.nl)
+License: Creative Commons Zero (CC0) http://creativecommons.org/publicdomain/zero/1.0/
+You can use this content for personal, educational, and commercial purposes.
+Crediting 'Kenney' or 'www.kenney.nl' is appreciated but not required.

@@ -1,0 +1,66 @@
+Island sounds added with the canoe, the buoy run, marshmallows and stone skipping.
+All sources are CC0 1.0 (public domain) on OpenGameArt. Each file was cut from the
+source recording, converted to mono 44.1 kHz Ogg Vorbis, faded and levelled; a few
+are two recordings layered or pitched down.
+
+yard-paddle-0, yard-paddle-1      swim.wav                         jcpmcdonald   https://opengameart.org/content/skippy-fish-water-sound-collection
+yard-skip-2                       water.wav                        jcpmcdonald   https://opengameart.org/content/skippy-fish-water-sound-collection
+yard-paddle-2                     splash_02 (softened, see below)  rubberduck    https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+yard-skip-0, yard-skip-1          splash_09, splash_10             rubberduck    https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+yard-plunk                        bubble_02 + splash_03            rubberduck    https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+yard-bump                         wood_hit_05 (pitched down)       rubberduck    https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+                                  + splash_09                      rubberduck    https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+yard-thunk-0                      wood_hit_07                      rubberduck    https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+yard-thunk-1                      sfx100v2_wood_hit_02             rubberduck    https://opengameart.org/content/100-cc0-sfx-2
+yard-scuff-0, yard-scuff-1        sfx100v2_stones_01, _03 (softened)  rubberduck  https://opengameart.org/content/100-cc0-sfx-2
+yard-paper                        paper_04                         rubberduck    https://opengameart.org/content/100-cc0-sfx
+yard-bell-0, yard-bell-1          bell_02, bell_01 (pitched down)  rubberduck    https://opengameart.org/content/100-cc0-sfx
+yard-clink                        vial-glass-small-drop-01.wav     Vehicle (Jan Schupke)  https://opengameart.org/content/fantasy-accessory-sfx-library
+yard-cork                         bottle-glass-uncork-02.wav       Vehicle (Jan Schupke)  https://opengameart.org/content/fantasy-accessory-sfx-library
+yard-crackle-0..2                 fire.wav (three cuts)            PagDev        https://opengameart.org/content/fireplace-sound-loop
+yard-flame                        flame_0.ogg                      themightyglider  https://opengameart.org/content/catching-fire
+yard-flare                        flame_0.ogg                      themightyglider  https://opengameart.org/content/catching-fire
+                                  + fire-1.wav                     AntumDeluge   https://opengameart.org/content/fire-crackling
+yard-sizzle                       ignition.flac                    qubodup       https://opengameart.org/content/flare-ignition
+yard-match                        ignition.flac                    qubodup       https://opengameart.org/content/flare-ignition
+                                  + flame_0.ogg                    themightyglider  https://opengameart.org/content/catching-fire
+yard-throw                        swish-7.wav                      artisticdude  https://opengameart.org/content/swishes-sound-pack
+
+Added with swimming (same sources, same treatment; all CC0 1.0):
+(yard-swim-0..2 and yard-wade-0..2 were splashes from this pack; they are now the calmer takes listed below.)
+yard-splash-0, yard-splash-1            splash_04, splash_11             rubberduck    https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+yard-dive                               splash_04 (pitched down) + splash_07  rubberduck  https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+                                        + bubbles.wav                    jcpmcdonald   https://opengameart.org/content/skippy-fish-water-sound-collection
+
+Calmer footsteps and water, so walking and swimming sit in the background (all CC0 1.0).
+Each file is one cut of one recording: mono 44.1 kHz Ogg Vorbis, a 60-70 Hz high-pass,
+a short fade in and a cos^2 fade out, levelled to the loudness of the file it replaced.
+file                   source file and cut (seconds)                                author                                         page
+world-step-0           Footsteps/running-shoes-2.wav 0.070-0.300                    OwlishMedia                                    https://opengameart.org/content/sound-effects-pack
+world-step-1           Footsteps/running-shoes-2.wav 1.681-1.940                    OwlishMedia                                    https://opengameart.org/content/sound-effects-pack
+world-step-2           Footsteps/running-shoes-2.wav 2.494-2.760                    OwlishMedia                                    https://opengameart.org/content/sound-effects-pack
+world-step-3           Footsteps/running-shoes-2.wav 5.827-6.079                    OwlishMedia                                    https://opengameart.org/content/sound-effects-pack
+world-step-4           Footsteps/running-shoes-2.wav 6.660-6.935                    OwlishMedia                                    https://opengameart.org/content/sound-effects-pack
+world-step-ground-0    Footsteps/grass_footsteps.wav 0.105-0.420                    OwlishMedia                                    https://opengameart.org/content/sound-effects-pack
+world-step-ground-1    Footsteps/grass_footsteps.wav 0.680-0.832                    OwlishMedia                                    https://opengameart.org/content/sound-effects-pack
+world-step-ground-2    Footsteps/grass_footsteps.wav 1.725-1.985                    OwlishMedia                                    https://opengameart.org/content/sound-effects-pack
+world-step-ground-3    Footsteps/grass_footsteps.wav 2.845-3.150                    OwlishMedia                                    https://opengameart.org/content/sound-effects-pack
+world-step-dock-0      boots-leather-step-04.wav 0.005-0.300                        Vehicle (Jan Schupke)                          https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library
+world-step-dock-1      boots-leather-step-03.wav 0.020-0.300                        Vehicle (Jan Schupke)                          https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library
+world-step-dock-2      boots-leather-step-01.wav 0.005-0.300                        Vehicle (Jan Schupke)                          https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library
+yard-wade-0            wave_04_cc0-18363__jasinski__alkaibeach.flac 2.68-2.98       jasinski (freesound 18363), cut by qubodup     https://opengameart.org/content/beach-ocean-waves
+yard-wade-1            wave_01_cc0-18363__jasinski__alkaibeach.flac 1.72-2.02       jasinski (freesound 18363), cut by qubodup     https://opengameart.org/content/beach-ocean-waves
+yard-wade-2            loop_water_01.ogg 2.68-2.98                                  rubberduck                                     https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+yard-swim-0            wave_03_cc0-18363__jasinski__alkaibeach.flac 0.76-1.18       jasinski (freesound 18363), cut by qubodup     https://opengameart.org/content/beach-ocean-waves
+yard-swim-1            wave_02_cc0-11505__transitking__wavesound.flac 0.86-1.28     transitking (freesound 11505), cut by qubodup  https://opengameart.org/content/water-waves
+yard-swim-2            wave_01_cc0-18363__jasinski__alkaibeach.flac 3.04-3.46       jasinski (freesound 18363), cut by qubodup     https://opengameart.org/content/beach-ocean-waves
+
+Softened in place by scripts/soften_sfx.py (same recordings as above; each file carries a
+SOFTENED=<recipe> tag so the script never processes it twice). "Rise 3 dB/ms" means the
+level may climb at most 3 dB per millisecond, which turns a heel or gravel click into a
+soft onset and leaves the rest of the sound as recorded:
+yard-paddle-2          2-pole low-pass at 2.5 kHz, 20 ms fade-in
+yard-scuff-0           2-pole low-pass at 2.5 kHz, 10 ms fade-in, rise 3 dB/ms
+yard-scuff-1           2-pole low-pass at 2 kHz, 10 ms fade-in, rise 3 dB/ms
+world-step-0..4        rise 3 dB/ms (the sneaker's heel click)
+world-step-dock-0..2   rise 3 dB/ms (the boot heel on the boards)

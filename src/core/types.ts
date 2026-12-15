@@ -130,6 +130,12 @@ export interface GameApi {
   camera(): Camera;
   canvasEl(): HTMLCanvasElement;
   screenToWorld(clientX: number, clientY: number): Point;
+  viewMode(): "2d" | "3d";
+  setViewMode(m: "2d" | "3d"): void;
+  toggleViewMode(): void;
+  /** Out on the island behind the apartment (3D only). */
+  isOutside(): boolean;
+  goOutside(): void;
 }
 
 // ---- portfolio content ----------------------------------------------------
