@@ -1,0 +1,151 @@
+/* ============================================================
+   YARD — HUD for the island: the reel meter, the buoy-run
+   clock, the roasting and stone-skipping meters, the result
+   cards and small toasts. Nothing stands on the screen while
+   you just walk about: a meter shows only while its activity
+   runs, a count only in a toast when it changes.
+   The frames, key caps and meters are the same pixel kit as the
+   rest of the site (see the top of ui.css): dark plates for what
+   floats over the scene, the posted cream card for results.
+   Framed boxes are centred by layout (left/right 0 + auto
+   margins), never by a -50% translate, so a 9-slice never lands
+   on half a pixel.
+   ============================================================ */
+#yardHud{position:absolute;inset:0;z-index:5;pointer-events:none;font-family:'Pixelify Sans','Courier New',monospace;color:var(--cream)}
+
+/* the kit's dark plate, for everything that floats over the scene */
+.yh-reel,.yh-run,.yh-skip-count,.yh-toast{
+  box-sizing:border-box;border:8px solid transparent;border-radius:0;box-shadow:none;
+  border-image:var(--kit-dark) 8 fill;background:var(--kit-brown) padding-box;image-rendering:pixelated;color:var(--cream)}
+
+/* ---- reel meter (top centre) ---- */
+.yh-reel{position:absolute;left:0;right:0;top:112px;margin-inline:auto;width:min(380px,calc(100% - 40px));padding:4px 6px 2px;
+  animation:yhRise .28s var(--motion-spring) both}
+.yh-reel.dart{animation:yhTug .32s ease-out}
+.yh-reel-title{font-size:15px;letter-spacing:.5px;margin-bottom:8px;color:#fff3d6}
+/* the strain gauge: slack, safe, about to snap. Flat bands in a sunk bed. */
+.yh-tension,.yh-arc,.yh-done{position:relative;height:16px;border-radius:0;box-shadow:0 0 0 2px var(--kit-outline)}
+.yh-tension{background:linear-gradient(90deg,#4f6b93 0 30%,#5d8a4a 30% 82%,#b5483c 82% 100%)}
+.yh-sweet{position:absolute;top:0;bottom:0;background:#9bd46a;box-shadow:inset 0 2px 0 rgba(255,255,255,.35);opacity:.55;transition:opacity .15s}
+.yh-tension.sweet .yh-sweet{opacity:1}
+.yh-needle{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;border-radius:0;background:#fff3d6;box-shadow:0 0 0 2px var(--kit-outline)}
+.yh-tension.hot .yh-needle{background:#ff8a6b;animation:yhShake .09s steps(2) infinite}
+/* how much line is in: the kit's meter bed and its gold fill */
+.yh-progress{box-sizing:border-box;height:16px;margin-top:10px;overflow:hidden;border:0 solid transparent;border-width:0 6px;border-radius:0;
+  border-image:var(--kit-meter) 0 6 fill;background:var(--kit-tan-d) padding-box;image-rendering:pixelated}
+.yh-progress span{display:block;height:10px;margin-top:2px;width:0;border-radius:0;background:var(--kit-fills) 0 -10px repeat-x;image-rendering:pixelated}
+.yh-tip{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;line-height:1.25;color:rgba(239,226,194,.8)}
+/* the key cap: the same cream cap as the interaction hint */
+.yh-tip kbd{display:inline-grid;place-items:center;flex:none;box-sizing:border-box;min-width:20px;height:24px;padding:0 2px;
+  border:solid transparent;border-width:4px 4px 10px;border-radius:0;box-shadow:none;margin:0;
+  border-image:var(--kit-btn-tan-hover) 4 4 10 4 fill;background:none;image-rendering:pixelated;
+  font:400 10px/10px 'Silkscreen',monospace;letter-spacing:0;text-transform:uppercase;color:var(--ui-ink)}
+body.touch .yh-tip kbd{display:none}
+
+/* ---- buoy run (top centre) ---- */
+.yh-run{position:absolute;left:0;right:0;top:112px;margin-inline:auto;display:flex;align-items:center;gap:12px;width:min(380px,calc(100% - 40px));
+  padding:2px 6px 2px 2px;animation:yhRise .28s var(--motion-spring) both}
+.yh-run.ping{animation:yhPing .3s ease-out}
+.yh-run-ico{flex:0 0 34px;width:34px;height:34px;object-fit:contain;image-rendering:auto}
+.yh-run-main{flex:1;min-width:0}
+.yh-run-clock{font-family:'Silkscreen',monospace;font-size:22px;line-height:1;letter-spacing:1px;color:#fff3d6;font-variant-numeric:tabular-nums}
+.yh-run-sub{margin-top:4px;font-size:13px;color:rgba(239,226,194,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* one square lamp per buoy */
+.yh-run-pips{display:grid;grid-template-columns:repeat(3,8px);gap:6px;padding:2px}
+.yh-run-pips i{width:8px;height:8px;background:#4c3a3c;box-shadow:0 0 0 2px var(--kit-outline);transition:background .15s}
+.yh-run-pips i.on{background:var(--kit-gold-ll)}
+
+/* ---- marshmallow meter: white, golden, burnt ---- */
+.yh-roast.warn{animation:yhWarn .22s steps(2) infinite}
+.yh-done{background:linear-gradient(90deg,#fff8ec 0 20%,#f8e6bd 20% 36%,#e9bd74 36% 60%,#d79a4c 60% 73%,#a9652c 73% 82%,#4a2a14 82% 93%,#1b1410 93% 100%)}
+.yh-done-gold{position:absolute;top:-4px;bottom:-4px;box-sizing:border-box;border:2px solid #fff3d6;border-radius:0;box-shadow:0 0 0 2px var(--kit-outline)}
+.yh-roast.golden .yh-done-gold{border-color:var(--kit-gold-ll);background:rgba(255,243,214,.28)}
+
+/* ---- skipping stones: the throw meter, then the count ---- */
+.yh-arc{background:linear-gradient(90deg,#4f6b93 0 30%,#5b8a8a 30% 42%,#5d8a4a 42% 58%,#5b8a8a 58% 70%,#4f6b93 70% 100%)}
+.yh-arc .yh-sweet{opacity:.9}
+.yh-skip-count{position:absolute;left:0;right:0;top:104px;margin-inline:auto;width:fit-content;display:flex;align-items:baseline;gap:10px;padding:0 10px 2px}
+.yh-skip-count b{font-family:'Silkscreen',monospace;font-size:34px;line-height:1;color:#fff3d6;font-variant-numeric:tabular-nums;min-width:1.2ch;text-align:right}
+.yh-skip-count i{font-style:normal;font-size:15px;letter-spacing:.5px;color:rgba(239,226,194,.85);min-width:7ch}
+.yh-skip-count.pop{animation:yhPop .22s var(--motion-spring)}
+.yh-skip-count.perfect b,.yh-skip-count.perfect i{color:var(--kit-gold-ll)}
+
+/* ---- result cards: the posted cream card, as in the mini-games ---- */
+.yh-card{position:absolute;left:0;right:0;top:22%;margin-inline:auto;display:flex;gap:12px;align-items:center;box-sizing:border-box;
+  width:min(416px,calc(100% - 24px));padding:0 2px 6px;color:var(--ui-ink);
+  border:solid transparent;border-width:16px 16px 10px;border-radius:0;box-shadow:none;
+  border-image:var(--kit-ornate) 16 fill / 16px / 0 0 6px 0 stretch repeat;background:var(--kit-cream) padding-box;image-rendering:pixelated;opacity:0}
+.yh-card.show{animation:yhCard .5s var(--motion-spring) both}
+/* the picture sits in a sunk well */
+.yh-card-art{flex:0 0 96px;box-sizing:border-box;height:76px;display:grid;place-items:center;
+  border:8px solid transparent;border-radius:0;box-shadow:none;border-image:var(--kit-well) 8 fill;background:#8fc3d6 padding-box;image-rendering:pixelated}
+.yh-card-art img{max-width:76px;max-height:56px;image-rendering:auto;animation:yhFlop 1.1s ease-in-out infinite}
+.yh-card-body{min-width:0;flex:1}
+.yh-card-top{display:flex;align-items:center;gap:8px}
+.yh-card-name{font-size:21px;font-weight:600;letter-spacing:.3px;text-wrap:balance;color:var(--ui-ink)}
+/* "New" and its cousins: the kit's small gold label */
+.yh-new{flex:none;font-family:'Silkscreen',monospace;font-size:10px;line-height:12px;letter-spacing:1px;text-transform:uppercase;padding:1px 4px;
+  border:2px solid transparent;border-radius:0;border-image:var(--kit-chip-gold) 2 fill;background:var(--kit-gold) padding-box;image-rendering:pixelated;color:var(--ui-ink)}
+.yh-card-meta{display:flex;gap:10px;align-items:center;margin-top:2px;font-size:14px;color:var(--ui-ink-soft);font-variant-numeric:tabular-nums}
+.yh-stars{letter-spacing:1px;color:var(--ui-gold)}
+.yh-stars.r3{color:var(--ui-bad)}
+.yh-stars.r0{color:var(--ui-ink-soft);font-size:12px;text-transform:uppercase;letter-spacing:1px}
+.yh-card-blurb{margin-top:6px;font-size:14px;line-height:1.3;color:var(--ui-ink-soft);text-wrap:pretty}
+/* a note out of a bottle: wider, and the words are the point */
+.yh-card-note{width:min(476px,calc(100% - 24px));align-items:flex-start}
+.yh-art-plain{flex-basis:68px;height:80px;background-color:var(--kit-tan-m)}
+.yh-art-plain img{max-width:48px;max-height:60px;animation:yhSway 2.6s ease-in-out infinite}
+.yh-tag{border-image-source:var(--kit-chip);background-color:var(--kit-cream);white-space:nowrap}
+.yh-note{font-size:15px;line-height:1.36;color:var(--ui-ink)}
+/* a score: the figure sits where the picture would */
+.yh-figure{flex-direction:column;display:flex;justify-content:center;align-items:center;gap:3px;background-color:#4f6b93;color:#fff3d6}
+.yh-figure b{font-family:'Silkscreen',monospace;font-size:21px;line-height:1;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.yh-figure i{font-style:normal;font-size:12px;letter-spacing:.6px;color:rgba(255,243,214,.82)}
+.yh-figure.tone-gold{background-color:var(--kit-gold-ll);color:var(--ui-ink)}
+.yh-figure.tone-silver{background-color:#cfd5dd;color:#232a36}
+.yh-figure.tone-bronze{background-color:#cd8a5c;color:#2f1a0c}
+.yh-figure.tone-gold i,.yh-figure.tone-silver i,.yh-figure.tone-bronze i{color:inherit;opacity:.78}
+.yh-figure.tone-skip b{font-size:30px}
+.yh-figure.tone-mallow{background-color:#e9a85e;color:var(--ui-ink)}
+.yh-figure.tone-mallow b{font-family:inherit;font-size:22px;letter-spacing:1px}
+.yh-figure.tone-mallow i{color:inherit;opacity:.78}
+.yh-figure.tone-burnt,.yh-figure.tone-dark{background-color:#3d2e2a;color:#ffd9b0}
+.yh-figure.tone-raw,.yh-figure.tone-light{background-color:#f6ecd2;color:var(--ui-ink)}
+.yh-figure.tone-raw i,.yh-figure.tone-light i{color:inherit;opacity:.78}
+
+/* touch stick pushed past its rim: sprinting */
+#joyZone.sprint #joyKnob{box-shadow:0 0 0 3px var(--kit-gold-ll)}
+#joyZone.sprint #joystick{border-color:var(--kit-gold-ll)}
+
+/* ---- toast ---- */
+.yh-toast{position:absolute;left:0;right:0;top:66px;margin-inline:auto;width:fit-content;max-width:calc(100% - 24px);padding:0 6px;font-size:15px;line-height:20px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;translate:0 -6px;transition:opacity .25s ease,translate .25s ease}
+.yh-toast.show{opacity:1;translate:0 0}
+
+@keyframes yhRise{from{opacity:0;transform:translateY(-12px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes yhTug{0%{transform:none}25%{transform:translateX(6px)}60%{transform:translateX(-4px)}100%{transform:none}}
+@keyframes yhShake{0%{transform:translateY(-1px)}100%{transform:translateY(1px)}}
+@keyframes yhCard{from{opacity:0;transform:translateY(18px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes yhFlop{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(6deg) translateY(-2px)}}
+@keyframes yhSway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(5deg)}}
+@keyframes yhPing{0%{transform:scale(1.05)}100%{transform:none}}
+@keyframes yhPop{0%{transform:scale(1.2)}100%{transform:none}}
+@keyframes yhWarn{0%{filter:none}100%{filter:brightness(1.25) saturate(1.3)}}
+
+/* the stage's own backdrop is not needed behind a full-bleed 3D scene */
+#stage.outside #game{visibility:hidden}
+
+@media(max-width:720px){
+  .yh-reel,.yh-run{top:104px}
+  .yh-skip-count{top:100px}
+  .yh-skip-count b{font-size:28px}
+  .yh-toast{top:50px;font-size:14px;white-space:normal;text-align:center;text-wrap:balance;line-height:1.25}
+  .yh-card{top:16%}
+  .yh-card-note{top:19%}
+  .yh-note{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){
+  .yh-reel,.yh-reel.dart,.yh-card.show,.yh-card-art img,.yh-tension.hot .yh-needle,.yh-run,.yh-run.ping,.yh-skip-count.pop,.yh-roast.warn{animation:none}
+  .yh-card.show{opacity:1}
+  .yh-toast{translate:none;transition:opacity .2s ease}
+}

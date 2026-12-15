@@ -11,3 +11,6 @@ dist/
 
 # wrangler local dev cache
 .wrangler/
+
+# scratch checkouts made by coding agents
+.claude/worktrees/

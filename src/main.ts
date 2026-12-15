@@ -3,6 +3,7 @@
    screen, then wires the header/editor to GAME and starts the world.
    (Replaces the old boot.js + the script-tag soup in index.html.)
    ============================================================ */
+import "../css/fonts.css";
 import "../css/style.css";
 import "../css/ui.css";
 import "../css/activity.css";
@@ -13,7 +14,6 @@ import * as S from "./sprites";
 import { GAME } from "./game";
 import * as HEADER from "./header";
 import * as EDITOR from "./editor";
-import * as SF from "./stockfish-engine";
 import { initFX } from "./fx";
 
 // expose GAME for debugging / preview tooling (matches the old window.GAME)
@@ -38,8 +38,9 @@ function sizeLoader(): void {
 sizeLoader();
 window.addEventListener("resize", sizeLoader);
 
-let ready = false, entered = false;
+let ready = false, entered = false, opened = false;
 const t0 = performance.now();
+const STALL_MS = 8000; // no picture arrived for this long: open the door anyway
 
 /* ---- Intro composition: "Lineup" with spotlight lighting ---- */
 interface CastMember {
@@ -73,6 +74,11 @@ function drawScene(now: number): void {
     const pan = Math.sin(now / 4000) * 20;
     const ox = (W - dw) / 2 + pan, oy = (H - dh) / 2;
     lctx.drawImage(room, ox, oy, dw, dh);
+    // the furniture (the TV, its console, the low table) lives on the props and top layers
+    for (const k of ["room_lounge_props", "room_lounge_top"]) {
+      const layer = A.getImage(k);
+      if (layer?.complete && layer.naturalWidth) lctx.drawImage(layer, ox, oy, dw, dh);
+    }
     // spotlight lighting — radial pool centered on the cast
     const g = lctx.createRadialGradient(W / 2, H * 0.46, H * 0.05, W / 2, H * 0.52, H * 0.66);
     g.addColorStop(0, "rgba(7,9,16,0)");
@@ -100,17 +106,23 @@ function drawScene(now: number): void {
 
 function loop(now: number): void {
   drawScene(now);
+  // the bar is the share of the title screen's and first room's pictures that are in (the
+  // script itself has arrived by now): no clock pushing it along
   const p = A.assetsProgress();
-  fill.style.width = Math.floor(Math.max(p, ((now - t0) / 2500) * 0.6) * 100) + "%";
-  if (!ready && p >= 1 && now - t0 > 900) {
-    ready = true;
-    fill.style.width = "100%";
-    statusEl.textContent = "READY";
-    enterBtn.classList.remove("hidden");
-  }
-  if (!entered) requestAnimationFrame(loop);
+  fill.style.width = Math.floor(p * 100) + "%";
+  // a picture that never comes must not hold the door shut: after a long stall, let them in
+  if (!ready && ((p >= 1 && now - t0 > 900) || A.stalledFor() > STALL_MS)) showReady();
+  if (!opened) requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+function showReady(): void {
+  ready = true;
+  fill.style.width = "100%";
+  statusEl.textContent = "READY";
+  enterBtn.classList.remove("hidden");
+  // 3D is the saved choice: start building it while the title waits, so the world opens in 3D (game.ts warmView3d)
+  if (GAME.wants3d()) void GAME.warm3d();
+}
 
 // status flavor text
 const flavor = ["LOADING…", "WAKING THE NPCS…", "DUSTING THE CHESS BOARD…", "TUNING THE STUDIO…", "WARMING UP THE GYM…"];
@@ -128,27 +140,31 @@ function enterWorld(): void {
   if (entered) return;
   entered = true;
   clearInterval(flavorTimer);
+  // 3D not built yet: the title stays up until it is (or a few seconds pass), and the world opens in 3D
+  if (GAME.wants3d() && !GAME.ready3d()) {
+    statusEl.textContent = "BUILDING 3D…";
+    enterBtn.setAttribute("disabled", "");
+    void Promise.race([GAME.warm3d(), new Promise((r) => setTimeout(r, 6000))]).then(openWorld);
+    return;
+  }
+  openWorld();
+}
+function openWorld(): void {
+  opened = true;
   loader.classList.add("out");
   HEADER.init(GAME);
   HEADER.reveal();
   EDITOR.init(GAME);
   GAME.start();
   setTimeout(() => loader.classList.add("hidden"), 650);
-  // warm Stockfish (~640 KB worker + wasm) in the background so the first chess
-  // game's AI move is instant instead of waiting for the engine to boot.
-  setTimeout(() => void SF.init(), 1500);
+  // once the first room has been drawn, fetch in the background what comes next (the 3D
+  // view, the island, sounds, the chess engine): see preload.ts
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => setTimeout(() => void import("./preload").then((m) => m.start()), 400)),
+  );
 }
 enterBtn.addEventListener("click", enterWorld);
 window.addEventListener("keydown", (e) => {
   if (ready && !entered && (e.key === "Enter" || e.key === " ")) enterWorld();
 });
 
-// safety: if assets stall, allow entry after 6s
-setTimeout(() => {
-  if (!ready) {
-    ready = true;
-    fill.style.width = "100%";
-    statusEl.textContent = "READY";
-    enterBtn.classList.remove("hidden");
-  }
-}, 6000);

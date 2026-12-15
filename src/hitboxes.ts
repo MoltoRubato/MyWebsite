@@ -19,9 +19,11 @@
 import type { Dir, RoomKey } from "./core/types";
 
 const TS = 32;
-// v4: the baked-in default config. Reading only v4 means older cached edits
-// (v2/v3) no longer shadow these defaults.
-const LS_KEY = "ryanworld_hitboxes_v4";
+// v5: edits saved by the editor are tied to the shipped boxes they were made on
+// (`base`, a fingerprint of the defaults below). Change a shipped box and the
+// shipped set wins again, so a stale saved copy can never bring old colliders
+// back. Older keys (v2-v4) are not read at all.
+const LS_KEY = "ryanworld_hitboxes_v5";
 
 export interface Rect {
   x: number;
@@ -33,6 +35,8 @@ export interface DepthBox extends Rect {
   baseY: number;
   src?: string;
   label?: string;
+  /** Redraw only the top layer here: the props pixels inside the rect belong to something further back. */
+  topOnly?: boolean;
 }
 export interface Door extends Rect {
   to: string;
@@ -74,12 +78,12 @@ const SEED_SPAWN: Record<RoomKey, Spawn> = {
 const SEED_DEPTH: Record<RoomKey, DepthBox[]> = {
   lounge: [
     { x: 292, y: 144, w: 28, h: 78, baseY: 222, src: "props", label: "dining set" },
-    { x: 614, y: 302, w: 20, h: 69, baseY: 368, src: "props", label: "clothing stand" },
+    { x: 612, y: 302, w: 22, h: 69, baseY: 368, src: "props", label: "clothing stand" },
     { x: 322, y: 352, w: 94, h: 50, baseY: 402, src: "props", label: "flower vases" },
     { x: 310, y: 225, w: 87, h: 54, baseY: 279, src: "top" },
     { x: 476, y: 272, w: 141, h: 93, baseY: 349, src: "top" },
-    { x: 470, y: 366, w: 141, h: 51, baseY: 383, src: "top" },
-    { x: 609, y: 202, w: 31, h: 41, baseY: 238, src: "top" },
+    { x: 470, y: 365, w: 141, h: 52, baseY: 383, src: "top" },
+    { x: 609, y: 202, w: 31, h: 41, baseY: 238, src: "top", topOnly: true }, // pot plant: the bookcase is behind its leaves
     { x: 516, y: 170, w: 50, h: 55, baseY: 216, src: "top" },
     { x: 384, y: 144, w: 31, h: 79, baseY: 223, src: "top" },
     { x: 319, y: 140, w: 65, h: 70, baseY: 206, src: "top" },
@@ -90,12 +94,12 @@ const SEED_DEPTH: Record<RoomKey, DepthBox[]> = {
     { x: 192, y: 192, w: 32, h: 32, baseY: 224, src: "props", label: "ball" },
     { x: 704, y: 172, w: 32, h: 72, baseY: 244, src: "props", label: "co2 tank" },
     { x: 672, y: 256, w: 64, h: 64, baseY: 320, src: "props", label: "machine" },
-    { x: 362, y: 108, w: 38, h: 37, baseY: 145, src: "top" },
-    { x: 316, y: 287, w: 38, h: 35, baseY: 322, src: "top" },
+    { x: 362, y: 124, w: 38, h: 22, baseY: 145, src: "top" }, // ball, from below the window frame down
+    { x: 316, y: 279, w: 38, h: 35, baseY: 314, src: "top" }, // blue ball
     { x: 353, y: 257, w: 29, h: 25, baseY: 282, src: "top" },
     { x: 255, y: 290, w: 34, h: 28, baseY: 318, src: "top" },
     { x: 319, y: 129, w: 32, h: 26, baseY: 155, src: "top" },
-    { x: 260, y: 125, w: 53, h: 22, baseY: 147, src: "top" },
+    { x: 260, y: 125, w: 53, h: 23, baseY: 147, src: "top" },
     { x: 356, y: 152, w: 57, h: 20, baseY: 169, src: "top" },
     { x: 191, y: 289, w: 35, h: 17, baseY: 306, src: "top" },
   ],
@@ -107,6 +111,7 @@ const SEED_DEPTH: Record<RoomKey, DepthBox[]> = {
     { x: 320, y: 356, w: 64, h: 55, baseY: 411, src: "props", label: "keyboard" },
     { x: 578, y: 366, w: 30, h: 50, baseY: 416, src: "props", label: "mic stand" },
     { x: 314, y: 190, w: 39, h: 37, baseY: 222, src: "top" },
+    { x: 338, y: 188, w: 6, h: 2, baseY: 222, src: "top" }, // the mic's tip, above the rows it shares with the guitars
     { x: 315, y: 123, w: 68, h: 64, baseY: 185, src: "top" },
     { x: 570, y: 203, w: 42, h: 87, baseY: 290, src: "top" },
     { x: 454, y: 344, w: 54, h: 67, baseY: 411, src: "top" },
@@ -120,11 +125,12 @@ const SEED_DEPTH: Record<RoomKey, DepthBox[]> = {
     { x: 416, y: 140, w: 32, h: 36, baseY: 176, src: "props", label: "hanging plant" },
     { x: 480, y: 140, w: 32, h: 36, baseY: 176, src: "props", label: "hanging plant" },
     { x: 544, y: 140, w: 32, h: 36, baseY: 176, src: "props", label: "hanging plant" },
-    { x: 289, y: 419, w: 29, h: 31, baseY: 439, src: "top" },
+    { x: 289, y: 418, w: 29, h: 32, baseY: 439, src: "top" },
     { x: 281, y: 190, w: 149, h: 105, baseY: 295, src: "top" },
     { x: 435, y: 204, w: 151, h: 86, baseY: 290, src: "top" },
     { x: 460, y: 322, w: 101, h: 108, baseY: 388, src: "top" },
     { x: 296, y: 381, w: 18, h: 37, baseY: 439, src: "top" },
+    { x: 560, y: 410, w: 16, h: 36, baseY: 446, src: "props", label: "button stand" },
   ],
 };
 
@@ -134,87 +140,86 @@ const SEED_SOLIDS: Record<RoomKey, Rect[]> = {
     { x: 0, y: 0, w: 960, h: 128 },
     { x: 0, y: 128, w: 287, h: 129 },
     { x: 512, y: 128, w: 448, h: 64 },
-    { x: 640, y: 192, w: 320, h: 63 },
+    { x: 640, y: 192, w: 320, h: 64 },
     { x: 0, y: 256, w: 224, h: 384 },
     { x: 704, y: 256, w: 256, h: 384 },
     { x: 224, y: 384, w: 86, h: 256 },
-    { x: 619, y: 385, w: 85, h: 255 },
+    { x: 620, y: 385, w: 84, h: 255 }, // the bay's east wall: a 20px lane between it and the floor chair, up from the corner
+    { x: 289, y: 417, w: 127, h: 223 }, // bottom wall, down to the edge: no floor behind it
+    { x: 480, y: 417, w: 159, h: 223 }, // (the gap between them, x 416..480, is the front door: world.ts FRONT_DOOR)
+    { x: 416, y: 446, w: 64, h: 194 }, // the doorway's far end: walking down into it takes you outside first
     { x: 264, y: 123, w: 150, h: 68 },
-    { x: 387, y: 194, w: 24, h: 26 },
-    { x: 294, y: 195, w: 23, h: 25 },
-    { x: 325, y: 190, w: 20, h: 15 },
-    { x: 354, y: 191, w: 28, h: 14 },
-    { x: 529, y: 180, w: 43, h: 29 },
-    { x: 612, y: 219, w: 24, h: 19 },
-    { x: 579, y: 185, w: 55, h: 24 },
-    { x: 486, y: 309, w: 116, h: 37 },
-    { x: 612, y: 354, w: 23, h: 13 },
-    { x: 512, y: 357, w: 64, h: 46 },
-    { x: 289, y: 417, w: 350, h: 55 },
-    { x: 314, y: 231, w: 77, h: 43 },
-    { x: 344, y: 391, w: 16, h: 8 },
-    { x: 330, y: 386, w: 13, h: 9 },
-    { x: 361, y: 388, w: 13, h: 6 },
-    { x: 608, y: 190, w: 33, h: 49 },
+    { x: 287, y: 191, w: 33, h: 32 }, // dining chair (left), back to the wall
+    { x: 384, y: 191, w: 30, h: 32 }, // dining chair (right)
+    { x: 314, y: 191, w: 77, h: 86 }, // desk, with the plant and lamp behind it (no squeezing in between the chairs)
+    { x: 522, y: 192, w: 40, h: 29 }, // guestbook stand
+    { x: 584, y: 192, w: 54, h: 21 }, // bookcase (the floor between it and the guestbook stand is open)
+    { x: 606, y: 192, w: 34, h: 51 }, // pot plant in the corner
+    // tv console: from its back edge (row 331, as the 3D model stands) to the devices in front; it
+    // runs on into the low table's block: the picture shows no floor between them to walk on
+    { x: 482, y: 331, w: 130, h: 39 },
+    { x: 486, y: 366, w: 114, h: 37 }, // low table, its blanket and the two floor chairs
+    { x: 610, y: 360, w: 26, h: 9 }, // coat stand
+    { x: 310, y: 391, w: 106, h: 12 }, // flower vases + statue
   ],
   gym: [
-    { x: 18, y: -1, w: 960, h: 128 },
+    { x: 0, y: 0, w: 960, h: 128 },
     { x: 0, y: 128, w: 192, h: 512 },
     { x: 736, y: 128, w: 224, h: 512 },
     { x: 192, y: 320, w: 320, h: 320 },
     { x: 608, y: 320, w: 128, h: 320 },
     { x: 512, y: 384, w: 96, h: 256 },
-    { x: 686, y: 283, w: 35, h: 36 },
-    { x: 705, y: 222, w: 30, h: 20 },
-    { x: 224, y: 237, w: 32, h: 62 },
-    { x: 426, y: 96, w: 44, h: 83 },
-    { x: 193, y: 95, w: 62, h: 47 },
-    { x: 606, y: 119, w: 34, h: 39 },
-    { x: 667, y: 118, w: 39, h: 42 },
-    { x: 190, y: 215, w: 33, h: 8 },
-    { x: 320, y: 311, w: 31, h: 8 },
-    { x: 260, y: 309, w: 22, h: 5 },
-    { x: 193, y: 299, w: 28, h: 6 },
-    { x: 355, y: 274, w: 23, h: 8 },
-    { x: 359, y: 163, w: 51, h: 7 },
-    { x: 365, y: 132, w: 32, h: 11 },
-    { x: 321, y: 146, w: 26, h: 6 },
-    { x: 263, y: 138, w: 47, h: 6 },
+    { x: 192, y: 128, w: 66, h: 15 }, // weight rack
+    { x: 258, y: 128, w: 96, h: 26 }, // dumbbell + kettlebell by the wall
+    { x: 354, y: 128, w: 70, h: 43 }, // ball + the dumbbell on the mat, up to the treadmill
+    { x: 424, y: 128, w: 48, h: 51 }, // treadmill
+    { x: 604, y: 128, w: 38, h: 36 }, // punch bag (it hangs clear of the wall: its front is at 164)
+    { x: 668, y: 128, w: 38, h: 36 }, // punch bag
+    { x: 702, y: 228, w: 34, h: 15 }, // tank on its stand
+    { x: 684, y: 290, w: 52, h: 30 }, // machine in the corner
+    { x: 192, y: 214, w: 34, h: 11 }, // red ball
+    { x: 222, y: 238, w: 36, h: 82 }, // bench, down to the wall (the strip in front of it led nowhere)
+    { x: 192, y: 292, w: 30, h: 28 }, // dumbbell beside the bench
+    { x: 258, y: 308, w: 28, h: 12 }, // bag by the wall
+    { x: 318, y: 302, w: 36, h: 18 }, // blue ball, down to the wall
+    { x: 354, y: 274, w: 26, h: 9 }, // kettlebell
   ],
   game: [
     { x: 0, y: 0, w: 960, h: 192 },
     { x: 0, y: 192, w: 288, h: 448 },
-    { x: 288, y: 449, w: 320, h: 191 },
-    { x: 578, y: 385, w: 200, h: 72 },
-    { x: 292, y: 223, w: 117, h: 64 },
-    { x: 452, y: 223, w: 119, h: 63 },
-    { x: 306, y: 339, w: 97, h: 79 },
-    { x: 497, y: 350, w: 34, h: 80 },
-    { x: 467, y: 370, w: 88, h: 43 },
-    { x: 577, y: 191, w: 130, h: 65 },
-    { x: 294, y: 432, w: 22, h: 10 },
+    { x: 288, y: 449, w: 672, h: 191 },
+    { x: 578, y: 385, w: 382, h: 64 },
+    { x: 577, y: 191, w: 383, h: 65 },
+    { x: 672, y: 256, w: 288, h: 129 }, // the wall behind the door rug: nothing to walk onto past the trigger
+    { x: 288, y: 222, w: 126, h: 66 }, // card table and chairs
+    { x: 450, y: 222, w: 127, h: 66 }, // chess table and chairs
+    { x: 288, y: 340, w: 116, h: 75 }, // pool table (the strip beside it is too thin to walk)
+    { x: 288, y: 436, w: 32, h: 13 }, // cue rack
+    { x: 470, y: 350, w: 86, h: 56 }, // toy table and its chairs
+    { x: 484, y: 406, w: 54, h: 24 }, // toy table: front corner
+    { x: 559, y: 434, w: 19, h: 15 }, // the red button's stand, against the doorway's short wall
   ],
   music: [
     { x: 0, y: 0, w: 960, h: 158 },
     { x: 610, y: 128, w: 350, h: 512 },
-    { x: 288, y: 417, w: 352, h: 223 },
+    { x: 224, y: 417, w: 416, h: 223 },
     { x: 135, y: 128, w: 183, h: 95 },
     { x: 133, y: 352, w: 184, h: 84 },
-    { x: 546, y: 161, w: 62, h: 28 },
-    { x: 509, y: 340, w: 58, h: 45 },
-    { x: 463, y: 394, w: 29, h: 14 },
-    { x: 321, y: 362, w: 62, h: 47 },
-    { x: 578, y: 212, w: 27, h: 76 },
-    { x: 459, y: 193, w: 78, h: 31 },
-    { x: 321, y: 158, w: 92, h: 29 },
-    { x: 549, y: 271, w: 20, h: 17 },
-    { x: 322, y: 211, w: 21, h: 11 },
-    { x: 580, y: 403, w: 26, h: 10 },
-    { x: 514, y: 311, w: 25, h: 30 },
-    { x: 528, y: 334, w: 28, h: 5 },
-    { x: 523, y: 313, w: 20, h: 21 },
-    { x: 527, y: 394, w: 28, h: 13 },
-    { x: 413, y: 396, w: 37, h: 16 },
+    { x: 0, y: 128, w: 224, h: 512 }, // the wall behind the door rug: nothing to walk onto past the trigger
+    { x: 318, y: 158, w: 98, h: 35 }, // guitars + stool against the wall
+    { x: 318, y: 193, w: 30, h: 31 }, // mic stand in the corner
+    { x: 456, y: 194, w: 88, h: 31 }, // drum kit
+    { x: 544, y: 158, w: 66, h: 35 }, // amps
+    { x: 576, y: 214, w: 34, h: 75 }, // congas
+    { x: 548, y: 278, w: 28, h: 11 }, // mic stand beside the congas
+    { x: 317, y: 362, w: 69, h: 55 }, // keyboard table
+    { x: 413, y: 396, w: 47, h: 21 }, // jukebox speaker
+    { x: 460, y: 398, w: 50, h: 19 }, // harp, through to the piano (the slot between them is under the harp's shoulder)
+    // grand piano: the picture draws its lid seen from above, so the case itself stands on the
+    // floor rows 342..382 (as the 3D model does); the floor behind it is open
+    { x: 510, y: 342, w: 60, h: 46 },
+    { x: 510, y: 388, w: 60, h: 29 }, // piano legs + bench
+    { x: 570, y: 402, w: 40, h: 15 }, // mic stand by the piano
   ],
 };
 
@@ -236,14 +241,23 @@ function buildDefaults(): Record<string, RoomData> {
 }
 
 const DATA: Record<string, RoomData> = buildDefaults();
+/** Fingerprint of the shipped boxes (FNV-1a), taken before any saved edit is applied. */
+const BASE = fingerprint(JSON.stringify(DATA));
+function fingerprint(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+}
 
 // ---- load saved overrides ----
-// Restore the user's saved level-editor config faithfully — never overwrite it.
-// The only auto-fill is depth props for a room the user never configured.
+// Restore the user's saved level-editor config faithfully, as long as it was
+// made on top of these shipped boxes (see LS_KEY). The only auto-fill is depth
+// props for a room the user never configured.
 try {
-  const raw = localStorage.getItem(LS_KEY);
-  if (raw) {
-    const saved = JSON.parse(raw) as Record<string, Partial<RoomData> & { overlays?: DepthBox[] }>;
+  const raw = typeof localStorage === "undefined" ? null : localStorage.getItem(LS_KEY);
+  const box = raw ? (JSON.parse(raw) as { base?: string; rooms?: Record<string, Partial<RoomData> & { overlays?: DepthBox[] }> }) : null;
+  if (box && box.base === BASE && box.rooms) {
+    const saved = box.rooms;
     for (const room in saved) {
       if (!DATA[room]) DATA[room] = defaultRoom();
       const s = saved[room];
@@ -262,7 +276,7 @@ try {
 
 export function save(): void {
   try {
-    localStorage.setItem(LS_KEY, JSON.stringify(DATA));
+    localStorage.setItem(LS_KEY, JSON.stringify({ base: BASE, rooms: DATA }));
   } catch {
     /* ignore quota / private-mode errors */
   }

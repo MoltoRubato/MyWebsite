@@ -51,14 +51,10 @@ export const CONTENT: Content = {
   },
   projects: {
     kicker: "Projects",
-    title: "Side Projects",
-    lead: "Things I build on my own time, outside of work.",
-    items: [
-      { h: "Lyriks", link: "https://lyriks-plum.vercel.app/", logo: "assets/projects/lyriks.png", accent: "#21a78c", p: "Live lyrics that follow supported music players in a click-through desktop overlay." },
-      { h: "Half Chess", link: "https://half-chess.vercel.app/", logo: "assets/projects/halfchess.png", accent: "#bd7410", p: "Chess where any two pieces can merge, split apart, and move as either piece." },
-      { h: "Ryloom", link: "https://ryloom-web.vercel.app/", logo: "assets/projects/ryloom.svg", accent: "#625df5", p: "Loom clone for recording your screen in the browser or desktop app, with a shareable link ready when you stop." },
-      { h: "Airtable Clone", link: "https://airtable-clone-ryan.vercel.app/", logo: "assets/projects/airtable.png", accent: "#2d7ff9", p: "Airtable clone built with the T3 stack." },
-    ],
+    title: "In the Works",
+    lead: "I'm reworking this section, and new projects are on the way. Coming soon!",
+    // none listed while the section is reworked: the window shows the lead and the dog on guard (header.ts)
+    items: [],
   },
   contact: {
     kicker: "Contact",
@@ -73,12 +69,12 @@ export const CONTENT: Content = {
   characters: {
     Drod: {
       name: "Drod", room: "game", color: "#caa23a",
-      opens: "projects", openLabel: "See the experiments",
+      opens: "projects", openLabel: "Peek at the experiments",
       actLabel: "Play a game", noLabel: "Maybe later",
       lines: [
         "Ah, another brave soul sent here to be 'humbled.' Apparently that's my entire purpose.",
         "Fun fact: I'm not real. Some guy coded me up over a weekend. I try not to dwell on it.",
-        "Anyway. Face me at the board, or go gawk at his other little experiments. I'm exhibit A, by the way.",
+        "Anyway. Face me at the board. His other little experiments are back in the lab for now, so I'm the whole exhibit.",
       ],
       // Session memory — first match wins, shown once per visit.
       reactions: [
@@ -154,12 +150,12 @@ export const CONTENT: Content = {
     },
     Gojo: {
       name: "Gojo", room: "gym", color: "#7aa0e5",
-      opens: "projects", openLabel: "Show me his builds", openIcon: "hammer",
+      opens: "projects", openLabel: "What's he building?", openIcon: "hammer",
       actLabel: "Hit the bag", noLabel: "Just stretching",
       lines: [
         "Throughout heaven and earth, I alone am the strongest… spotter in this gym, anyway.",
         "You wondering if the owner actually does stuff, or just hires cool guys to stand around? Valid question.",
-        "So pick: throw hands with the bag, or I pull up the pile of things he's built. You leave impressed regardless.",
+        "He's got new stuff in the works, and no, I'm not spoiling it. So pick: throw hands with the bag, or go see for yourself how secret it is.",
       ],
       reactions: [
         { when: (c) => c.num("gymBest") > 0, lines: ["{gymBest} points on the bag. Not bad. For reference, the owner once pulled a muscle reaching for his mouse, so the bar here is underground."] },

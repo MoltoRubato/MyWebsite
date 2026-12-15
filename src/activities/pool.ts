@@ -1,12 +1,20 @@
 /* ============================================================
    POOL — 8-ball vs. Drod. Full ball physics, ghost-ball AI,
-   slingshot aiming with a trajectory guide, synth SFX + banter.
-   Mirrors the chess overlay's shape (board canvas + Drod panel).
+   slingshot aiming with a trajectory guide, sampled SFX + banter.
+   Mirrors the chess overlay's shape (table stage + Drod panel).
+
+   The simulation is 2D and lives here, in table px. The table you
+   see is a real-time 3D scene (pool3d/renderer.ts, three.js, loaded
+   on demand) that draws a snapshot of this state every frame; the
+   original 2D canvas drawing is kept as the no-WebGL2 fallback.
    ============================================================ */
+import "../../css/pool.css";
 import { drawPortraitFrame } from "../sprites";
 import { pick } from "../core/util";
 import * as P from "../progress";
+import * as SFX from "../sfx";
 import { openOverlay, closeOverlay, isOverlayOpen, overlayInner, startLoop, type LoopHandle } from "./base";
+import type { PoolRenderer, PoolView } from "./pool3d/renderer";
 
 interface OpenOpts {
   onClose?: () => void;
@@ -149,7 +157,27 @@ let cueGlide: CueGlide | null = null;
 let over = false, winner: Side | null = null;
 let onClose: (() => void) | null = null;
 let bctx: CanvasRenderingContext2D | null = null;
-let cnv: HTMLCanvasElement | null = null;
+let cnv: HTMLCanvasElement | null = null; // 2D fallback canvas (only when WebGL2 is missing)
+let stage: HTMLElement | null = null; // pointer surface; holds the WebGL canvas or the fallback
+let r3: PoolRenderer | null = null; // the 3D table, once its module has loaded
+let openSeq = 0; // guards the async renderer load against a close / reopen
+let rackSeq = 0; // bumps whenever `balls` is replaced, so the renderer re-racks
+let playing = false; // the play panel is up (drives the phone portrait layout)
+let narrow: MediaQueryList | null = null; // an upright phone; must match the query in css/pool.css
+/** Phones turn the table so its long axis runs up the screen while a game is on. */
+const isPortrait = (): boolean => !!r3 && playing && (narrow ??= window.matchMedia("(max-width:760px) and (orientation:portrait)")).matches;
+
+// The cue stroke. A shot is committed in shoot(); the cue ball only leaves
+// once the cue has (pulled back and) travelled to the ball. Nothing about the
+// shot itself changes — only when the physics starts.
+interface Strike {
+  angle: number;
+  pw: number;
+  t0: number;
+  lead: number; // ms of pull-back before the stroke (Drod; the player has already pulled)
+  dur: number; // ms from the top of the backswing to contact
+}
+let strike: Strike | null = null;
 
 // per-shot bookkeeping
 let shotPotted: number[] = [], shotFirstHit: number | null = null, shotCueScratch = false, shotRail = false;
@@ -167,8 +195,14 @@ interface TrickLayout {
   cue: Vec2;
   balls: { id: number; x: number; y: number }[];
   targets: number[]; // potting anything else fails the attempt
+  pk: number; // index into POCKETS of the pocket the brief names
   check(): boolean;
 }
+// What each pocket is called on screen. The briefs below are written for the
+// landscape table; on a phone the table is turned a quarter, so "bottom-right"
+// has to follow the pocket to where it actually is.
+const PORTRAIT_POCKETS = ["bottom-left corner", "left side pocket", "top-left corner", "bottom-right corner", "right side pocket", "top-right corner"];
+const trickObj = (L: TrickLayout): string => (isPortrait() ? `Sink the ball in the ${PORTRAIT_POCKETS[L.pk]}.` : L.obj);
 const potted = (id: number): boolean => shotPotted.includes(id);
 const sunkAt = (id: number, px: number, py: number): boolean => {
   const b = balls.find((x) => x.id === id);
@@ -184,14 +218,14 @@ const TRICKS: TrickLayout[] = [
   // with an offline port of THIS physics engine — each shot is provably
   // makeable with a comfortable margin, best aim within ~3deg of straight at
   // the ball, so the aim guide makes them findable.
-  { name: "Straight in", obj: "Sink the ball in the bottom-right corner.", cue: { x: 180, y: 120 }, balls: [{ id: 1, x: 540, y: 230 }], targets: [1], check: () => sunkAt(1, railR, railB) },
-  { name: "Side pocket", obj: "Sink the ball in the bottom side pocket.", cue: { x: 300, y: 90 }, balls: [{ id: 1, x: 340, y: 200 }], targets: [1], check: () => sunkAt(1, midX, railB) },
-  { name: "The long one", obj: "Sink the ball in the top-right corner.", cue: { x: 200, y: 260 }, balls: [{ id: 1, x: 500, y: 140 }], targets: [1], check: () => sunkAt(1, railR, railT) },
-  { name: "Cut to the left", obj: "Sink the ball in the bottom-left corner.", cue: { x: 360, y: 150 }, balls: [{ id: 1, x: 210, y: 250 }], targets: [1], check: () => sunkAt(1, railL, railB) },
-  { name: "The other side", obj: "Sink the ball in the top side pocket.", cue: { x: 200, y: 250 }, balls: [{ id: 1, x: 320, y: 120 }], targets: [1], check: () => sunkAt(1, midX, railT) },
-  { name: "The top corner", obj: "Sink the ball in the top-left corner.", cue: { x: 360, y: 230 }, balls: [{ id: 1, x: 210, y: 130 }], targets: [1], check: () => sunkAt(1, railL, railT) },
-  { name: "Dead level", obj: "Sink the ball in the bottom-right corner.", cue: { x: 300, y: 228 }, balls: [{ id: 1, x: 460, y: 228 }], targets: [1], check: () => sunkAt(1, railR, railB) },
-  { name: "The closer", obj: "Sink the ball in the top-right corner.", cue: { x: 330, y: 300 }, balls: [{ id: 1, x: 470, y: 150 }], targets: [1], check: () => sunkAt(1, railR, railT) },
+  { name: "Straight in", obj: "Sink the ball in the bottom-right corner.", cue: { x: 180, y: 120 }, balls: [{ id: 1, x: 540, y: 230 }], targets: [1], pk: 5, check: () => sunkAt(1, railR, railB) },
+  { name: "Side pocket", obj: "Sink the ball in the bottom side pocket.", cue: { x: 300, y: 90 }, balls: [{ id: 1, x: 340, y: 200 }], targets: [1], pk: 4, check: () => sunkAt(1, midX, railB) },
+  { name: "The long one", obj: "Sink the ball in the top-right corner.", cue: { x: 200, y: 260 }, balls: [{ id: 1, x: 500, y: 140 }], targets: [1], pk: 2, check: () => sunkAt(1, railR, railT) },
+  { name: "Cut to the left", obj: "Sink the ball in the bottom-left corner.", cue: { x: 360, y: 150 }, balls: [{ id: 1, x: 210, y: 250 }], targets: [1], pk: 3, check: () => sunkAt(1, railL, railB) },
+  { name: "The other side", obj: "Sink the ball in the top side pocket.", cue: { x: 200, y: 250 }, balls: [{ id: 1, x: 320, y: 120 }], targets: [1], pk: 1, check: () => sunkAt(1, midX, railT) },
+  { name: "The top corner", obj: "Sink the ball in the top-left corner.", cue: { x: 360, y: 230 }, balls: [{ id: 1, x: 210, y: 130 }], targets: [1], pk: 0, check: () => sunkAt(1, railL, railT) },
+  { name: "Dead level", obj: "Sink the ball in the bottom-right corner.", cue: { x: 300, y: 228 }, balls: [{ id: 1, x: 460, y: 228 }], targets: [1], pk: 5, check: () => sunkAt(1, railR, railB) },
+  { name: "The closer", obj: "Sink the ball in the top-right corner.", cue: { x: 330, y: 300 }, balls: [{ id: 1, x: 470, y: 150 }], targets: [1], pk: 2, check: () => sunkAt(1, railR, railT) },
 ];
 const trick = { li: 0, attempt: 1, stars: [0, 0, 0, 0, 0, 0, 0, 0] };
 function loadTrickStars(): void {
@@ -217,8 +251,6 @@ function saveTrickStars(): void {
 // portrait / bubble
 let portT = 0, talkUntil = 0, bubble = "", thinking = false, lastIdle = 0;
 
-// SFX
-let ac: AudioContext | null = null;
 let poolKey: ((e: KeyboardEvent) => void) | null = null;
 
 /* ====================== helpers ====================== */
@@ -232,76 +264,54 @@ function setStatus(t: string): void {
   if (s) s.textContent = t;
 }
 
-/* ====================== audio (synth SFX) ====================== */
-const AudioCtor: typeof AudioContext =
-  window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-function ensureAC(): AudioContext | null {
-  if (!ac) {
-    try {
-      ac = new AudioCtor();
-    } catch {
-      ac = null;
-    }
-  }
-  if (ac && ac.state === "suspended") void ac.resume();
-  return ac;
+/* ====================== audio (sampled SFX) ====================== */
+// Samples live in public/assets/sfx/pool-*.ogg and go through the shared SFX
+// player (pitch/volume jitter, header mute). Loudness follows impact speed.
+// A break fires dozens of contacts in a few frames, so each voice is
+// rate-limited: a quieter hit right after a louder one is dropped.
+const SFX_NAMES = ["pool-clack-1", "pool-clack-2", "pool-clack-3", "pool-cushion-1", "pool-cushion-2", "pool-pocket-1", "pool-pocket-2", "pool-cue-1", "pool-cue-2"];
+const CLACKS = ["pool-clack-1", "pool-clack-2", "pool-clack-3"];
+const voiceGate: Record<string, { t: number; v: number }> = {};
+function gate(voice: string, v: number, gapMs: number): boolean {
+  const now = performance.now(), g = voiceGate[voice];
+  if (g && now - g.t < gapMs && v <= g.v * 1.25) return false;
+  voiceGate[voice] = { t: now, v };
+  return true;
 }
-function sfxClick(speed: number): void {
-  const a = ensureAC();
-  if (!a) return;
+/** Stereo position of a table x (px): left rail = -0.6, right rail = +0.6. */
+const panOf = (x: number): number => (isPortrait() ? 0 : Math.max(-0.6, Math.min(0.6, ((x - midX) / (PW / 2)) * 0.6)));
+function sfxClick(speed: number, x = midX): void {
+  if (speed < 14) return; // resting contact inside the rack, not a hit
+  const v = Math.min(1, speed / 620);
+  if (!gate("clack", v, 26)) return;
+  SFX.play(CLACKS, { volume: 0.1 + v * 0.62, rate: 0.9 + v * 0.22, pan: panOf(x) });
+}
+function sfxCushion(speed: number, x = midX): void {
+  if (speed < 20) return;
   const v = Math.min(1, speed / 700);
-  const o = a.createOscillator(), g = a.createGain();
-  o.type = "triangle";
-  o.frequency.setValueAtTime(420 + v * 520, a.currentTime);
-  o.frequency.exponentialRampToValueAtTime(180, a.currentTime + 0.05);
-  g.gain.setValueAtTime(0.0001, a.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.05 + v * 0.16, a.currentTime + 0.004);
-  g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.09);
-  o.connect(g);
-  g.connect(a.destination);
-  o.start();
-  o.stop(a.currentTime + 0.1);
+  if (!gate("cushion", v, 40)) return;
+  SFX.play(["pool-cushion-1", "pool-cushion-2"], { volume: 0.2 + v * 0.75, rate: 0.92 + v * 0.16, pan: panOf(x) });
 }
-function sfxCushion(speed: number): void {
-  const a = ensureAC();
-  if (!a) return;
-  const v = Math.min(1, speed / 700);
-  const o = a.createOscillator(), g = a.createGain();
-  o.type = "sine";
-  o.frequency.setValueAtTime(150, a.currentTime);
-  o.frequency.exponentialRampToValueAtTime(70, a.currentTime + 0.07);
-  g.gain.setValueAtTime(0.0001, a.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.04 + v * 0.1, a.currentTime + 0.005);
-  g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.12);
-  o.connect(g);
-  g.connect(a.destination);
-  o.start();
-  o.stop(a.currentTime + 0.13);
+function sfxPocket(x = midX): void {
+  SFX.play("pool-pocket-1", { volume: 1, jitter: 0.04, pan: panOf(x) });
+  SFX.play("pool-pocket-2", { volume: 0.6, rate: 1.1, pan: panOf(x), delay: 0.05 });
 }
-function sfxPocket(): void {
-  const a = ensureAC();
-  if (!a) return;
-  const o = a.createOscillator(), g = a.createGain();
-  o.type = "sine";
-  o.frequency.setValueAtTime(300, a.currentTime);
-  o.frequency.exponentialRampToValueAtTime(90, a.currentTime + 0.22);
-  g.gain.setValueAtTime(0.0001, a.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.16, a.currentTime + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.32);
-  o.connect(g);
-  g.connect(a.destination);
-  o.start();
-  o.stop(a.currentTime + 0.34);
+function sfxCue(pw: number, x = midX): void {
+  SFX.play(["pool-cue-1", "pool-cue-2"], { volume: 0.35 + pw * 0.55, rate: 0.94 + pw * 0.16, pan: panOf(x) });
+  if (pw > 0.5) SFX.play(CLACKS, { volume: (pw - 0.5) * 0.5, rate: 0.8, jitter: 0.04, pan: panOf(x) });
+}
+/** A returned ball rolling up against the others in the tray. */
+function sfxTray(): void {
+  if (gate("tray", 0.3, 60)) SFX.play(CLACKS, { volume: 0.16, rate: 0.82 });
 }
 
 /* ====================== open / close ====================== */
 export function open(opts?: OpenOpts): void {
   onClose = opts?.onClose ?? null;
   openOverlay(shell());
-  cnv = document.getElementById("plTable") as HTMLCanvasElement;
-  bctx = cnv.getContext("2d");
-  if (bctx) bctx.imageSmoothingEnabled = true;
-  buildBg();
+  stage = document.getElementById("plStage");
+  cnv = null;
+  bctx = null;
   wire();
   phase = "diff";
   portT = 0;
@@ -310,11 +320,53 @@ export function open(opts?: OpenOpts): void {
   over = false;
   winner = null;
   balls = [];
+  rackSeq++;
+  strike = null;
   loadTrickStars();
   showScreen("mode");
   setStatus("Pick a game");
   acc = 0;
   loop = startLoop(step);
+  void mountTable(++openSeq);
+}
+
+/** WebGL2 present? Checked on a throwaway canvas before three.js is fetched. */
+function canWebGL2(): boolean {
+  if (new URLSearchParams(location.search).has("pool2d")) return false; // manual override, for testing the fallback
+  try {
+    const c = document.createElement("canvas");
+    const gl = c.getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+    if (!gl) return false;
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return true;
+  } catch {
+    return false;
+  }
+}
+/** Put a table on the stage: the 3D scene when it can run, else the 2D canvas. */
+async function mountTable(seq: number): Promise<void> {
+  if (canWebGL2()) {
+    try {
+      const mod = await import("./pool3d/renderer");
+      if (seq !== openSeq || !stage || !stage.isConnected) return; // closed (or reopened) while loading
+      r3 = mod.createPoolRenderer(
+        stage,
+        { CW, CH, railL, railT, railR, railB, R, MC, MS, pockets: POCKETS, colors: COLORS, headX: railL + PW * 0.24, footX: railL + PW * 0.66 },
+        { onTrayClack: sfxTray },
+      );
+      return;
+    } catch (err) {
+      console.warn("pool: 3D table unavailable, using the 2D one", err);
+      r3 = null;
+    }
+  }
+  if (seq !== openSeq || !stage || !stage.isConnected) return;
+  stage.classList.add("is-2d");
+  stage.innerHTML = `<canvas id="plTable" width="${CW}" height="${CH}"></canvas>`;
+  cnv = document.getElementById("plTable") as HTMLCanvasElement;
+  bctx = cnv.getContext("2d");
+  if (bctx) bctx.imageSmoothingEnabled = true;
+  buildBg();
 }
 
 /** Read-only debug snapshot (matches the GAME._dbg convention). */
@@ -330,16 +382,61 @@ export function _dbg(): unknown {
     ballInHand,
     onTable: balls.filter((b) => !b.out).map((b) => b.id).sort((a, b) => a - b),
     potted: balls.filter((b) => b.out).map((b) => b.id).sort((a, b) => a - b),
+    renderer: r3 ? "3d" : cnv ? "2d" : "loading",
+    at: balls.filter((b) => !b.out).map((b) => ({ id: b.id, x: Math.round(b.x), y: Math.round(b.y) })),
+  };
+}
+// Dev-server only (stripped from the production build): lets screenshot /
+// test tooling stage a position without playing a whole frame to get there.
+if (import.meta.env.DEV) {
+  (window as unknown as { __poolDev: unknown }).__poolDev = {
+    balls: () => balls,
+    peek: () => ({ aimAngle, power, phase, turn, portrait: isPortrait() }),
+    /** where a table point (px) sits on screen right now, for driving the pointer */
+    client(x: number, y: number): Vec2 | null {
+      if (r3) return r3.toClient(x, y);
+      if (!cnv) return null;
+      const r = cnv.getBoundingClientRect();
+      return { x: r.left + (x * r.width) / CW, y: r.top + (y * r.height) / CH };
+    },
+    set(fn: (b: Ball[]) => void): void {
+      fn(balls);
+      updateRacks();
+    },
+    shoot: (angle: number, pw: number) => shoot(angle, pw),
+    aim(angle: number, pw: number): void {
+      aimAngle = angle;
+      power = kbPower = pw;
+    },
+    finish: (who: Side, msg: string) => finish(who, msg),
+    state(patch: { turn?: Side; ballInHand?: boolean; phase?: Phase; groups?: typeof groups; isBreak?: boolean; openTable?: boolean }): void {
+      if (patch.turn) turn = patch.turn;
+      if (patch.ballInHand !== undefined) ballInHand = patch.ballInHand;
+      if (patch.phase) phase = patch.phase;
+      if (patch.groups) groups = patch.groups;
+      if (patch.isBreak !== undefined) isBreak = patch.isBreak;
+      if (patch.openTable !== undefined) openTable = patch.openTable;
+      updateRacks();
+      updateTurn();
+    },
   };
 }
 export function close(): void {
   closeOverlay();
   loop?.stop();
   loop = null;
+  openSeq++;
+  strike = null;
   if (poolKey) {
     window.removeEventListener("keydown", poolKey);
     poolKey = null;
   }
+  window.removeEventListener("pointerup", onUp);
+  window.removeEventListener("pointercancel", onUp);
+  // keep the last frame up while the overlay fades, then free the GL context
+  const gone = r3;
+  r3 = null;
+  if (gone) setTimeout(() => gone.dispose(), 360);
   const fn = onClose;
   if (fn) fn();
 }
@@ -349,9 +446,9 @@ export function isOpen(): boolean {
 
 /* ====================== DOM shell ====================== */
 function shell(): string {
-  return `<div class="pool-wrap">
+  return `<div class="pool-wrap pl3d" id="plWrap">
       <div class="pool-left">
-        <div class="pl-frame"><canvas id="plTable" width="${CW}" height="${CH}"></canvas>
+        <div class="pl-frame"><div class="pl-stage" id="plStage" role="img" aria-label="Pool table"></div>
           <div id="plOver" class="pl-over hidden"></div>
         </div>
         <div class="pl-status" id="plStatus">Choose a difficulty</div>
@@ -359,14 +456,14 @@ function shell(): string {
       <div class="pool-right">
         <button class="chess-x" id="plClose">✕</button>
         <div class="drod-card">
-          <div class="drod-port"><canvas id="plPort" width="96" height="96"></canvas></div>
+          <div class="drod-port"><canvas id="plPort" width="64" height="64"></canvas></div>
           <div class="drod-meta"><div class="drod-name">DROD</div><div class="drod-sub" id="plLevel">rack &amp; ruin</div></div>
         </div>
         <div class="drod-bubble" id="plBubble"></div>
         <div class="chess-diff" id="plMode">
           <div class="diff-title">What's the game?</div>
           <button class="diff-btn" id="plMode8"><b>8-Ball vs Drod</b><small>the classic — solids, stripes, trash talk</small></button>
-          <button class="diff-btn" id="plModeTrick"><b>Trick Shots</b><small>8 set-piece puzzles · 3 tries · ★★★</small></button>
+          <button class="diff-btn" id="plModeTrick"><b>Trick Shots</b><small>8 set-piece puzzles · 3 tries · <i class="px-star-s on"></i><i class="px-star-s on"></i><i class="px-star-s on"></i></small></button>
         </div>
         <div class="chess-diff hidden" id="plDiff">
           <div class="diff-title">Pick your poison</div>
@@ -381,11 +478,11 @@ function shell(): string {
           <div class="pl-trickrack hidden" id="plTrickRack"></div>
           <div class="pl-power"><span class="pl-power-lbl">POWER</span><div class="pl-power-bar"><div class="pl-power-fill" id="plPowerFill"></div></div></div>
           <div class="ctl-btns">
-            <button class="ctl-btn" id="plNew">↺ Menu</button>
+            <button class="ctl-btn" id="plNew"><i class="px-ic ic-refresh"></i>Menu</button>
             <button class="ctl-btn ghost" id="plResign">Resign</button>
           </div>
         </div>
-        <div class="pool-tip" id="plTip">Drag back from the cue ball to aim and load power · release to shoot · or ←/→ aim, ↑/↓ power, space shoots</div>
+        <div class="pool-tip" id="plTip">Drag back from the cue ball, let go to shoot</div>
       </div>
     </div>`;
 }
@@ -436,10 +533,11 @@ function wire(): void {
     }
   };
   window.addEventListener("keydown", poolKey);
-  // pointer (aim + cue placement)
-  cnv!.addEventListener("pointerdown", onDown);
-  cnv!.addEventListener("pointermove", onMove);
+  // pointer (aim + cue placement) — on the stage, so it serves both renderers
+  stage!.addEventListener("pointerdown", onDown);
+  stage!.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onUp);
 }
 /** Which right-panel screen is visible: mode select, difficulty, or play. */
 function showScreen(which: "mode" | "diff" | "play"): void {
@@ -448,6 +546,8 @@ function showScreen(which: "mode" | "diff" | "play"): void {
   document.getElementById("plPlay")!.classList.toggle("hidden", which !== "play");
   const bub = document.getElementById("plBubble");
   if (bub) bub.classList.toggle("no-slot", which !== "play");
+  playing = which === "play";
+  document.getElementById("plWrap")?.classList.toggle("is-play", playing);
 }
 function showDiff(show: boolean): void {
   showScreen(show ? "diff" : "play");
@@ -460,6 +560,7 @@ function showDiff(show: boolean): void {
 /* ====================== game setup ====================== */
 function rack(): void {
   balls = [];
+  rackSeq++;
   // cue ball at the head spot
   balls.push({ id: 0, x: railL + PW * 0.24, y: midY, vx: 0, vy: 0, out: false });
   // standard-ish triangle: 8 in the centre, corners one of each type, rest filled
@@ -475,6 +576,8 @@ function rack(): void {
   }
 }
 function startGame(): void {
+  SFX.preload(SFX_NAMES);
+  strike = null;
   rack();
   document.getElementById("plLevel")!.textContent = level.name + " — " + level.label;
   groups = { you: null, drod: null };
@@ -508,9 +611,10 @@ function startGame(): void {
 
 /* ====================== trick-shot mode ====================== */
 function startTrick(): void {
+  SFX.preload(SFX_NAMES);
   mode = "trick";
   level = LEVELS.normal;
-  document.getElementById("plLevel")!.textContent = "Trick Shots — ★ hunting";
+  document.getElementById("plLevel")!.textContent = "Trick Shots — star hunting";
   groups = { you: null, drod: null };
   openTable = false;
   isBreak = false;
@@ -540,6 +644,8 @@ function loadTrick(i: number): void {
   const L = TRICKS[i];
   trick.li = i;
   balls = [{ id: 0, x: L.cue.x, y: L.cue.y, vx: 0, vy: 0, out: false }, ...L.balls.map((b) => ({ id: b.id, x: b.x, y: b.y, vx: 0, vy: 0, out: false }))];
+  rackSeq++;
+  strike = null;
   phase = "aim";
   turn = "you";
   ballInHand = false;
@@ -548,7 +654,7 @@ function loadTrick(i: number): void {
   kbPower = 0;
   // sensible default for keyboard aimers: point at the first layout ball
   aimAngle = Math.atan2(L.balls[0].y - L.cue.y, L.balls[0].x - L.cue.x);
-  setStatus(`Shot ${i + 1}/8 · ${L.obj} · Attempt ${trick.attempt}/3`);
+  setStatus(`Shot ${i + 1}/8 · ${trickObj(L)} · Attempt ${trick.attempt}/3`);
   trickRackUI();
 }
 
@@ -560,7 +666,7 @@ function trickRackUI(): void {
     const chip = document.createElement("button");
     chip.className = i === trick.li ? "pl-tk active" : "pl-tk";
     chip.title = t.name;
-    chip.innerHTML = `${i + 1}<i>${"★".repeat(trick.stars[i])}${"☆".repeat(3 - trick.stars[i])}</i>`;
+    chip.innerHTML = `${i + 1}<i>${'<b class="px-star-s on"></b>'.repeat(trick.stars[i])}${'<b class="px-star-s"></b>'.repeat(3 - trick.stars[i])}</i>`;
     // free level select — jump to any shot whenever balls aren't rolling
     chip.onclick = () => {
       if (phase === "shooting" || i === trick.li) return;
@@ -614,16 +720,16 @@ function trickCard(success: boolean, stars: number): void {
   const total = trick.stars.reduce((a, b) => a + b, 0);
   o.innerHTML = last
     ? `<div class="pl-over-card ${total >= 12 ? "win" : "lose"}">
-        <div class="pl-over-title">${"★".repeat(Math.min(3, Math.round(total / 8)))} ${total}/24</div>
-        <div class="pl-over-sub">${TRICKS.map((_, i) => `${i + 1}·${trick.stars[i]}★`).join("  ")}</div>
-        <button class="ctl-btn" id="plTkNext">↺ Run it back</button>
+        <div class="pl-over-title">${'<i class="px-star on"></i>'.repeat(Math.min(3, Math.round(total / 8)))} ${total}/24</div>
+        <div class="pl-over-sub">${TRICKS.map((_, i) => `<span>${i + 1}·${trick.stars[i]}<i class="px-star-s on"></i></span>`).join(" ")}</div>
+        <button class="ctl-btn" id="plTkNext"><i class="px-ic ic-refresh"></i>Run it back</button>
         <button class="ctl-btn ghost" id="plTkMenu">Menu</button>
       </div>`
     : `<div class="pl-over-card ${success ? "win" : "lose"}">
-        <div class="pl-over-title">${success ? "★".repeat(stars) + "☆".repeat(3 - stars) : "WASHOUT"}</div>
+        <div class="pl-over-title">${success ? '<i class="px-star on"></i>'.repeat(stars) + '<i class="px-star"></i>'.repeat(3 - stars) : "WASHOUT"}</div>
         <div class="pl-over-sub">${TRICKS[trick.li].name} — ${success ? `${stars} star${stars > 1 ? "s" : ""}` : "zero stars, full reset"}</div>
-        <button class="ctl-btn" id="plTkNext">▶ ${last ? "Done" : "Next shot"}</button>
-        ${success ? "" : `<button class="ctl-btn ghost" id="plTkRetry">↻ Retry shot</button>`}
+        <button class="ctl-btn" id="plTkNext"><i class="px-ic ic-play"></i>${last ? "Done" : "Next shot"}</button>
+        ${success ? "" : `<button class="ctl-btn ghost" id="plTkRetry"><i class="px-ic ic-refresh"></i>Retry shot</button>`}
       </div>`;
   requestAnimationFrame(() => o.classList.add("show"));
   const next = document.getElementById("plTkNext") as HTMLElement | null;
@@ -658,8 +764,11 @@ function trickCard(success: boolean, stars: number): void {
 }
 
 /* ====================== input: aim + place ====================== */
-function toCanvas(e: PointerEvent): Vec2 {
-  const r = cnv!.getBoundingClientRect();
+/** Pointer → table px. In 3D that is a ray cast onto the table; in 2D a plain scale. */
+function toCanvas(e: PointerEvent): Vec2 | null {
+  if (r3) return r3.toTable(e.clientX, e.clientY);
+  if (!cnv) return null;
+  const r = cnv.getBoundingClientRect();
   return { x: (e.clientX - r.left) * (CW / r.width), y: (e.clientY - r.top) * (CH / r.height) };
 }
 function confirmPlace(): void {
@@ -670,6 +779,7 @@ function confirmPlace(): void {
 function onDown(e: PointerEvent): void {
   if (over || phase === "shooting" || turn !== "you") return;
   const p = toCanvas(e);
+  if (!p) return;
   if (phase === "place" || ballInHand) {
     const cb = cueBall();
     if (cb && Math.hypot(p.x - cb.x, p.y - cb.y) < 28) {
@@ -688,7 +798,7 @@ function onDown(e: PointerEvent): void {
     aimAngle = Math.atan2(p.y - cb.y, p.x - cb.x); // initial guess: point toward target
     power = 0;
     try {
-      cnv!.setPointerCapture(e.pointerId);
+      stage!.setPointerCapture(e.pointerId);
     } catch {
       /* not capturable */
     }
@@ -697,6 +807,7 @@ function onDown(e: PointerEvent): void {
 function onMove(e: PointerEvent): void {
   if (turn !== "you") return;
   const p = toCanvas(e);
+  if (!p) return;
   if ((phase === "place" || ballInHand) && dragId) {
     const cb = cueBall();
     if (cb && legalCuePos(p.x, p.y)) {
@@ -750,9 +861,6 @@ function legalCuePos(x: number, y: number): boolean {
 function shoot(angle: number, pw: number): void {
   const cb = cueBall();
   if (!cb) return;
-  const sp = VMIN + pw * (VMAX - VMIN);
-  cb.vx = Math.cos(angle) * sp;
-  cb.vy = Math.sin(angle) * sp;
   shotPotted = [];
   shotFirstHit = null;
   shotCueScratch = false;
@@ -763,7 +871,22 @@ function shoot(angle: number, pw: number): void {
   thinking = false;
   setStatus(turn === "you" ? "Rolling…" : "Drod takes the shot.");
   say(turn === "you" ? pick(isBreak ? LINES.breakYou : ["Nice."]) : pick(isBreak ? LINES.breakDrod : ["Watch."]), 1500);
-  sfxClick(sp);
+  if (r3) {
+    // let the cue do its work first: the player's is already drawn back, Drod's
+    // has to appear and pull. The ball leaves at the end of the stroke.
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    strike = { angle, pw, t0: performance.now(), lead: turn === "you" ? 0 : calm ? 220 : 480, dur: calm ? 60 : 95 + (1 - pw) * 40 };
+  } else launch(angle, pw);
+}
+/** Contact: the cue ball takes its speed and the physics starts. */
+function launch(angle: number, pw: number): void {
+  const cb = cueBall();
+  if (!cb) return;
+  const sp = VMIN + pw * (VMAX - VMIN);
+  cb.vx = Math.cos(angle) * sp;
+  cb.vy = Math.sin(angle) * sp;
+  sfxCue(pw, cb.x);
+  r3?.launched(pw, mode === "8ball" && isBreak);
 }
 
 function isGroupCleared(who: Side): boolean {
@@ -837,13 +960,13 @@ function cushions(b: Ball): void {
     b.vx = -b.vx * CUSH;
     b.vy *= CUSH;
     markRail(b);
-    sfxCushion(sp);
+    sfxCushion(sp, b.x);
   } else if (b.vx > 0 && b.x + R > railR && b.y > railT + MC && b.y < railB - MC) {
     b.x = railR - R;
     b.vx = -b.vx * CUSH;
     b.vy *= CUSH;
     markRail(b);
-    sfxCushion(sp);
+    sfxCushion(sp, b.x);
   }
   const onTopSpan = (b.x > railL + MC && b.x < midX - MS) || (b.x > midX + MS && b.x < railR - MC);
   if (b.vy < 0 && b.y - R < railT && onTopSpan) {
@@ -851,13 +974,13 @@ function cushions(b: Ball): void {
     b.vy = -b.vy * CUSH;
     b.vx *= CUSH;
     markRail(b);
-    sfxCushion(sp);
+    sfxCushion(sp, b.x);
   } else if (b.vy > 0 && b.y + R > railB && onTopSpan) {
     b.y = railB - R;
     b.vy = -b.vy * CUSH;
     b.vx *= CUSH;
     markRail(b);
-    sfxCushion(sp);
+    sfxCushion(sp, b.x);
   }
 }
 
@@ -875,7 +998,7 @@ function jaws(b: Ball): void {
       b.vx -= (1 + CUSH) * vn * nx;
       b.vy -= (1 + CUSH) * vn * ny;
       markRail(b);
-      sfxCushion(Math.hypot(b.vx, b.vy));
+      sfxCushion(Math.hypot(b.vx, b.vy), b.x);
     }
   }
 }
@@ -903,7 +1026,7 @@ function collide(a: Ball, b: Ball): void {
     if (a.id === 0 && b.id !== 0) shotFirstHit = b.id;
     else if (b.id === 0 && a.id !== 0) shotFirstHit = a.id;
   }
-  sfxClick(Math.abs(vn));
+  sfxClick(Math.abs(vn), a.x);
 }
 
 function pocketCheck(b: Ball): void {
@@ -917,7 +1040,7 @@ function pocketCheck(b: Ball): void {
       b.py = p.y;
       if (b.id === 0) shotCueScratch = true;
       else shotPotted.push(b.id);
-      sfxPocket();
+      sfxPocket(p.x);
       say(turn === "you" ? pick(LINES.potYou) : pick(LINES.potDrod), 1700);
       updateRacks();
       return;
@@ -1129,7 +1252,8 @@ function startCueGlide(fx: number, fy: number, tx: number, ty: number, then: (()
 }
 function aiTakeShot(): void {
   if (over || turn !== "drod" || phase === "shooting") return;
-  const cb = cueBall()!;
+  const cb = cueBall();
+  if (!cb) return; // a timer from a game that was closed and reopened: nothing to shoot at
   let plan = bestShot(cb.x, cb.y, "drod", false);
   if (!plan) plan = bestShot(cb.x, cb.y, "drod", true);
   let angle: number, pw: number, q = 0.5, d = 300;
@@ -1583,7 +1707,7 @@ function showOver(youWon: boolean, msg: string): void {
       <div class="pl-over-card ${youWon ? "win" : "lose"}">
         <div class="pl-over-title">${youWon ? "YOU WIN" : "DROD WINS"}</div>
         <div class="pl-over-sub">${msg}</div>
-        <button class="ctl-btn" id="plAgain">↺ Rack again</button>
+        <button class="ctl-btn" id="plAgain"><i class="px-ic ic-refresh"></i>Rack again</button>
       </div>`;
   requestAnimationFrame(() => o.classList.add("show"));
   (document.getElementById("plAgain") as HTMLElement).onclick = () => startGame();
@@ -1597,12 +1721,57 @@ function hideOver(): void {
   }
 }
 
+/* ====================== 3D view snapshot ====================== */
+/** Everything the 3D table needs to draw this frame. Pure read of the game state. */
+function view(now: number): PoolView {
+  const cb = cueBall();
+  const yours = turn === "you" && !over && !!cb && !cb.out;
+  // same rule the 2D table used: cue + guide while it is your shot to line up
+  const showAim = yours && phase === "aim" && !cueGlide;
+  let guide: PoolView["guide"] = null;
+  if (showAim && cb) {
+    const h = rayHit(cb.x, cb.y, Math.cos(aimAngle), Math.sin(aimAngle));
+    guide = { x: h.x, y: h.y, ball: h.ball, nx: h.nx };
+  }
+  let st: PoolView["strike"] = null;
+  if (strike) {
+    const t = now - strike.t0;
+    st = {
+      angle: strike.angle,
+      power: strike.pw,
+      pull: strike.lead ? Math.min(1, t / strike.lead) : 1,
+      hit: Math.max(0, Math.min(1, (t - strike.lead) / strike.dur)),
+    };
+  }
+  return {
+    rack: rackSeq,
+    balls,
+    rolling: phase === "shooting" && !strike,
+    portrait: isPortrait(),
+    lifted: (yours && phase === "place") || !!cueGlide,
+    aim: showAim ? { angle: aimAngle, power } : null,
+    guide,
+    strike: st,
+    target: mode === "trick" && phase !== "diff" && balls.length ? TRICKS[trick.li].pk : -1,
+  };
+}
+
 /* ====================== main loop ====================== */
 function step(dt: number): void {
   try {
     const now = performance.now();
+    // the cue stroke that precedes a shot (3D only)
+    if (strike) {
+      if (phase !== "shooting") strike = null; // left for the menu mid-stroke
+      else if (now >= strike.t0 + strike.lead + strike.dur) {
+        const s = strike;
+        strike = null;
+        acc = 0;
+        launch(s.angle, s.pw);
+      }
+    }
     // physics (fixed-step accumulator) while shooting
-    if (phase === "shooting") {
+    if (phase === "shooting" && !strike) {
       acc += dt;
       let steps = 0;
       while (acc >= H && steps < 16) {
@@ -1637,7 +1806,7 @@ function step(dt: number): void {
     const pc = document.getElementById("plPort") as HTMLCanvasElement | null;
     if (pc) {
       const c = pc.getContext("2d");
-      if (c) drawPortraitFrame(c, "port_Drod", talking ? Math.floor(portT * (talking ? 13 : 5)) : 0, 96, 96);
+      if (c) drawPortraitFrame(c, "port_Drod", talking ? Math.floor(portT * (talking ? 13 : 5)) : 0, 64, 64);
     }
     const bub = document.getElementById("plBubble");
     if (bub) {
@@ -1650,7 +1819,8 @@ function step(dt: number): void {
       if (Math.random() < 0.5) say(pick(LINES.idle), 2600);
       lastIdle = now;
     }
-    render();
+    if (r3) r3.frame(view(now), dt);
+    else render();
   } catch (err) {
     console.error("pool loop", err);
   }

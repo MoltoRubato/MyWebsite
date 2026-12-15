@@ -1,0 +1,197 @@
+/* ============================================================
+   MAP — the house on the island (src/map.ts, src/mapgeo.ts)
+   The pictures are the game's own art (scripts/build_map_art.py).
+   The world is placed in map pixels (one room-art pixel each) and
+   scaled by one transform; the name plates, the marker and the
+   controls sit over it at their own size. Frames, plates, buttons
+   and icons are the UI kit's (css/ui.css).
+   ============================================================ */
+
+/* ---------------- The window ---------------- */
+/* Centred by the grid. The padding takes up the odd pixel of an odd-sized
+   viewport, so what is shared out around the window is even and its 9-slice
+   frame lands on whole pixels (same trick as #panel). */
+#mapModal{--pp:8px;position:absolute;inset:0;z-index:40;display:grid;place-items:center;padding:var(--pp);
+  background:rgba(6,9,15,.62);backdrop-filter:blur(3px);
+  opacity:0;pointer-events:none;transition:opacity .16s ease-out}
+@supports (width:round(down,10px,2px)){
+  #mapModal{padding:var(--pp) calc(var(--pp) + mod(100vw,2px)) calc(var(--pp) + mod(100dvh,2px)) var(--pp)}
+}
+#mapModal.in{opacity:1;pointer-events:auto;transition-duration:.2s}
+
+/* Base rules are the exit (a short settle down), `.in` carries the entrance.
+   The window takes most of the screen: the map pans and zooms inside it. */
+#mapModal .wm-window{position:relative;display:flex;flex-direction:column;box-sizing:border-box;
+  width:min(1240px,100%);height:min(860px,100%);min-width:0;min-height:0;padding:0 2px 2px;outline:none;
+  transform:translateY(8px) scale(.985);transition:transform .16s var(--motion-ease-out)}
+@supports (width:round(down,10px,2px)){
+  #mapModal .wm-window{width:round(down,min(1240px,100%),2px);height:round(down,min(860px,100%),2px)}
+}
+#mapModal.in .wm-window{transform:none;animation:wmRise .5s var(--motion-spring) backwards}
+@keyframes wmRise{from{transform:translateY(26px) scale(.955)}}
+
+.wm-head{flex:none;display:flex;align-items:baseline;gap:10px;box-sizing:border-box;height:36px;min-width:0;padding:5px 40px 0 4px}
+.wm-head h3{flex:none;margin:0;font-size:22px;line-height:24px;font-weight:700;letter-spacing:.5px;color:var(--ui-gold)}
+#mapModal .wm-close{top:0;right:0}
+
+/* ---------------- The stage ---------------- */
+/* The kit's screen bezel round the lake. Everything in it is moved by
+   src/map.ts: no scrolling, and the browser's own pan and pinch are off. */
+.wm-stage{--lake:#366581;position:relative;flex:1 1 auto;min-width:0;min-height:0;box-sizing:border-box;overflow:hidden;
+  touch-action:none;overscroll-behavior:contain;cursor:grab;-webkit-user-select:none;user-select:none;
+  border-style:solid;border-color:transparent;border-width:8px 10px 10px 8px;border-radius:0;
+  border-image:var(--kit-lcd) 8 10 10 8;background:var(--lake) padding-box;image-rendering:pixelated}
+.wm-stage.is-dragging,.wm-stage.is-dragging .wm-hit{cursor:grabbing}
+/* (the blue round the chart is the chart's own open water, so its edge does not show; under the fog the
+   lake is dimmed, and so is the blue round it) */
+.wm-window.is-unknown .wm-stage{--lake:#1b3244}
+
+.wm-world{--z:1;--wm-gold:var(--kit-gold-ll);position:absolute;left:0;top:0;transform-origin:0 0;
+  /* one screen pixel... two... of gold all the way round a picture's own outline, whatever the zoom */
+  --wm-r:calc(2px / var(--z));
+  --wm-ring:drop-shadow(var(--wm-r) 0 0 var(--wm-gold)) drop-shadow(calc(var(--wm-r) * -1) 0 0 var(--wm-gold))
+    drop-shadow(0 var(--wm-r) 0 var(--wm-gold)) drop-shadow(0 calc(var(--wm-r) * -1) 0 var(--wm-gold))}
+
+.wm-place{position:absolute;pointer-events:none}
+.wm-isle{z-index:1}
+.wm-room{z-index:2}
+.wm-art{position:absolute;inset:0;display:block;width:100%;height:100%;image-rendering:auto;pointer-events:none;
+  -webkit-user-select:none;user-select:none;-webkit-user-drag:none;transition:filter .18s ease-out}
+/* the rooms are pixel art: hard-edged when shown at least a pixel and a half to the pixel */
+.wm-world.is-crisp .wm-room .wm-art{image-rendering:pixelated}
+/* (smoothed, the rooms' pictures are each a pixel of their own, or most of a screen pixel, wider than their places
+   all round, so where two rooms meet they overlap: edge to edge, each one's soft last pixel let the island show
+   through in a thin line) */
+.wm-world:not(.is-crisp) .wm-room .wm-art{--wm-bleed:max(1px, .6px / var(--z));left:calc(-1 * var(--wm-bleed));
+  top:calc(-1 * var(--wm-bleed));width:calc(100% + 2 * var(--wm-bleed));height:calc(100% + 2 * var(--wm-bleed))}
+/* all the rooms drawn as one under them (map.ts underRooms): where two meet, a screen pixel shared between
+   them shows the rooms, not the island under the house */
+.wm-under{position:absolute;z-index:2;display:block;pointer-events:none;image-rendering:auto}
+.wm-world.is-crisp .wm-under{image-rendering:pixelated}
+.wm-world:has(.wm-hit:is(:hover,:focus-visible)) .wm-under{filter:brightness(.62) saturate(.8)}
+/* below a device pixel to their pixel, each room drawn again at the size it is shown (map.ts sharpRooms) */
+.wm-room-sharp{display:none}
+.wm-world.is-rooms-sharp .wm-room-sharp{display:block;image-rendering:pixelated}
+.wm-world.is-rooms-sharp .wm-room img.wm-art,.wm-world.is-rooms-sharp .wm-under{visibility:hidden}
+/* (the grounds round the house, hard-edged too when the rooms are) */
+.wm-world.is-crisp .wm-garden{image-rendering:pixelated}
+/* (the chart's open water is the stage's own flat blue, right to its edge: scripts/build_map_art.py; no mask,
+   which faded the wreck that lies near its top) */
+.wm-garden{inset:auto}
+/* the chart drawn again at the size it is shown, a pixel to a device pixel (map.ts sharpChart) */
+.wm-sharp{display:none;inset:auto;left:0;top:0}
+.wm-world.is-chart-sharp .wm-sharp{display:block;image-rendering:pixelated}
+/* (the grounds' own sharper picture is the chart's at three times its pixels: shrunk under the chart's pixel, it
+   only blurred what the chart, drawn as pixel art, shows) */
+.wm-world.is-chart-sharp .wm-garden{visibility:hidden}
+.wm-world.is-chart-sharp img.wm-chart{visibility:hidden}
+.wm-world.is-chart-crisp img.wm-chart{image-rendering:pixelated}
+
+/* The click area is the picture's own outline (clip-path, set per room), so
+   the empty corners of a room's box belong to the island under them. */
+.wm-hit{position:absolute;inset:0;display:block;width:100%;height:100%;margin:0;padding:0;border:0;background:none;
+  pointer-events:auto;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+.wm-hit:active{transform:none}
+.wm-hit:focus-visible{outline:none}   /* the gold outline below is the focus ring */
+.wm-stage.is-dragging .wm-hit{pointer-events:none}
+
+/* Pointing at a place (or reaching it with the keyboard) lights it: a gold
+   line round a room, its name plate, and the rest dimmed. */
+.wm-room:has(.wm-hit:is(:hover,:focus-visible)){z-index:3}
+.wm-room:has(.wm-hit:is(:hover,:focus-visible)) .wm-art{filter:var(--wm-ring)}
+.wm-room:has(.wm-hit:active) .wm-art{filter:var(--wm-ring) brightness(1.12)}
+.wm-world:has(.wm-hit:is(:hover,:focus-visible)) .wm-place:not(:has(.wm-hit:is(:hover,:focus-visible))) :is(.wm-art,.wm-veil){
+  filter:brightness(.62) saturate(.8)}
+/* (the island lit is the house dimmed: the island is everything round it) */
+.wm-isle:has(.wm-hit:focus-visible) .wm-chart{filter:brightness(1.08)}
+
+/* ---------------- Over the world ---------------- */
+.wm-over{position:absolute;inset:0;z-index:2;overflow:hidden;pointer-events:none}
+.wm-over>*{position:absolute;left:0;top:0}
+.wm-over>.is-off{visibility:hidden}
+
+/* Name plates: hung from a point (centred on it by a zero-width flex row,
+   never by a percentage translate, which would park the frame on half a pixel). */
+.wm-tag-row{width:0;display:flex;justify-content:center}
+.wm-tag{flex:none;display:flex;align-items:center;box-sizing:border-box;height:32px;padding:0 6px;
+  font-size:15px;line-height:16px;font-weight:600;letter-spacing:.3px;white-space:nowrap;color:var(--ui-ink);
+  opacity:0;transform:translateY(4px);transition:opacity .12s ease-out,transform .18s var(--motion-ease-out)}
+.wm-tag-row.is-hot .wm-tag{opacity:1;transform:none}
+/* no pointer to hover with: the names are up, the rooms' only while the house is big enough to carry them */
+@media (hover:none),(pointer:coarse){
+  .wm-tag{opacity:1;transform:none}
+  .wm-window.is-far .wm-tag-row:not([data-tag=island]) .wm-tag{opacity:0}
+}
+@supports (width:calc-size(auto,size)){
+  .wm-tag,.wm-you-tag{width:calc-size(auto,round(up,size,2px))}
+}
+
+/* You are here: the player's own sprite (the idle row of chars/Player.png,
+   facing the viewer), feet on the spot they are standing on. */
+.wm-you{z-index:3;width:0;height:0}
+.wm-you>*{position:absolute}
+#mapModal.in .wm-you-sprite{animation:wmLand .42s var(--motion-spring) .12s backwards,wmIdle 2s steps(6) infinite,wmBob 1.4s steps(1) infinite}
+@keyframes wmLand{from{opacity:0;translate:0 -14px}}
+.wm-you-sprite{left:-16px;top:-64px;width:32px;height:64px;background-repeat:no-repeat;background-position:-576px -64px;image-rendering:pixelated;
+  animation:wmIdle 2s steps(6) infinite,wmBob 1.4s steps(1) infinite}
+@keyframes wmIdle{to{background-position:-768px -64px}}
+@keyframes wmBob{25%{translate:0 -2px}50%{translate:0 -4px}75%{translate:0 -2px}}
+.wm-you-row{left:-150px;width:300px;bottom:var(--lift,54px);display:flex;justify-content:center;translate:var(--nudge,0px) 0}
+.wm-you.is-low .wm-you-row{bottom:auto;top:var(--drop,14px)}
+.wm-you-tag{display:flex;flex-direction:column;align-items:center;box-sizing:border-box;padding:0 6px;white-space:nowrap;color:var(--ui-ink)}
+.wm-you-tag b{font-size:15px;line-height:16px;font-weight:600;letter-spacing:.3px}
+.wm-you-tag small{font:400 10px/12px 'Silkscreen',monospace;letter-spacing:.5px;text-transform:uppercase;color:var(--ui-gold)}
+
+/* the map's own lettering, and what the island has given up so far */
+.wm-over .wm-title{left:10px;top:10px;z-index:4;padding:0 4px 0 8px;font-size:18px;line-height:20px;font-weight:600;letter-spacing:2px;text-transform:uppercase;white-space:nowrap}
+.wm-over .wm-finds{left:10px;top:auto;bottom:10px;z-index:4;box-sizing:border-box;width:112px;padding:0 2px 2px}
+.wm-finds h4{margin:0 0 4px;font:400 10px/12px 'Silkscreen',monospace;letter-spacing:.5px;text-transform:uppercase;color:var(--kit-gold-ll)}
+.wm-finds ul{display:grid;gap:2px;margin:0;padding:0;list-style:none}
+.wm-finds li{display:flex;align-items:center;gap:8px;height:24px;font-size:15px;line-height:16px;white-space:nowrap;color:rgba(239,226,194,.82)}
+.wm-finds li img{flex:none;width:24px;height:24px;image-rendering:pixelated}
+.wm-finds li b{font-weight:600;color:#fff3d6}
+
+/* ---------------- Zoom ---------------- */
+
+/* ---------------- The island before it is found ---------------- */
+.wm-isle.is-unknown .wm-chart{filter:brightness(.5) saturate(.62)}
+.wm-veil{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.wm-fog-bank{position:absolute;inset:0;width:100%;height:100%;image-rendering:auto}
+.wm-fog{position:absolute;image-rendering:auto}
+.wm-world.is-fog-crisp :is(.wm-fog-bank,.wm-fog){image-rendering:pixelated}
+/* two loose clouds wander over the bank, a fog pixel at a time (4 map px) (by their margin, not moved on
+   the compositor: a moving layer there lifted the room pictures over it into a layer of their own, drawn
+   smoothed, and the gym's floor plan went soft) */
+.wm-fog-a{width:484px;height:220px;animation:wmDriftA 13s steps(14) infinite alternate}
+.wm-fog-b{width:384px;height:204px;animation:wmDriftB 10s steps(11) infinite alternate}
+@keyframes wmDriftA{to{margin-left:112px}}
+@keyframes wmDriftB{to{margin-left:-88px}}
+.wm-mystery{width:0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.wm-mystery>*{flex:none}
+/* the kit's question mark, inked (maps/unknown-q.png, 10x11), at twice the kit's size: 4px a pixel */
+.wm-q{display:block;width:40px;height:44px;background:url("/assets/maps/unknown-q.png?v=5") 0 0 / 100% 100% no-repeat;image-rendering:pixelated;
+  animation:wmBob 1.6s steps(1) infinite}
+.wm-mystery-note{display:block;box-sizing:border-box;padding:0 6px 2px;text-align:center;font-size:13px;line-height:16px;letter-spacing:.3px;white-space:nowrap;color:rgba(239,226,194,.86)}
+.wm-mystery-note b{display:block;font-size:15px;line-height:18px;font-weight:600;color:#fff3d6}
+/* the first look at the island: the fog thins in a few flat steps and is gone */
+.wm-isle.is-lifting .wm-veil{animation:wmLift 1.5s steps(6) .5s forwards}
+@keyframes wmLift{to{opacity:0}}
+
+/* ---------------- Small screens ---------------- */
+@media (max-width:560px){
+  /* the marker at half size (a device pixel to its pixel on a phone): at full size, over the island, it stood
+     over the house's front rooms (map.ts TAG_LIFT goes with the row's height here) */
+  .wm-you-sprite{scale:.5;transform-origin:50% 100%}
+  .wm-you-row{bottom:var(--lift,30px)}
+  .wm-head{padding-left:2px}
+  .wm-head h3{font-size:20px}
+  .wm-over .wm-title{display:none}
+}
+
+/* ---------------- Reduced motion ---------------- */
+@media (prefers-reduced-motion:reduce){
+  #mapModal,#mapModal.in,#mapModal .wm-window,#mapModal.in .wm-window{transition:none;animation:none;transform:none}
+  #mapModal.in .wm-you-sprite,.wm-you-sprite,.wm-q,.wm-fog,.wm-isle.is-lifting .wm-veil{animation:none}
+  .wm-art,.wm-tag{transition:none}
+  .wm-tag{transform:none}
+}
