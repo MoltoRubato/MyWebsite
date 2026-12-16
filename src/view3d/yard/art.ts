@@ -5,8 +5,9 @@
    are picked from: the room art's own (LimeZu Modern Interiors).
    ============================================================ */
 import type { CelArt } from "./cel";
+import { asset } from "../../asset";
 
-export const ATLAS_URL = "assets/yard/pixel/atlas.png";
+export const ATLAS_URL = asset("assets/yard/pixel/atlas.png");
 
 type Rect = [number, number, number, number];
 const R: Record<string, Rect> = {

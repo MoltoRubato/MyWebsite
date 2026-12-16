@@ -69,7 +69,7 @@ On phones and tablets, drag to move and tap the round button to interact. On the
 - **Chess engine.** Official [Stockfish](https://stockfishchess.org/) compiled to WebAssembly (single-threaded, driven over UCI in a Web Worker), with a hand-written alpha-beta + quiescence engine as the offline fallback.
 - **Art.** LimeZu-style pixel tilesets. Rooms authored in [Tiled](https://www.mapeditor.org/) and pre-rendered to layered PNGs (base / props / top).
 - **Fonts.** Pixelify Sans and Silkscreen, served from the site itself.
-- **Hosting.** Cloudflare Pages. `public/_headers` caches the hashed bundles for a year. The browser checks the art and sounds for changes on each visit.
+- **Hosting.** Cloudflare Pages. `public/_headers` caches the hashed bundles for a year. Each address for art and sound carries a hash of the file, so a returning visitor always gets the current version.
 
 ## Project structure
 
@@ -99,6 +99,7 @@ MyWebsite/
 │   ├── preload.ts          # loads the 3D view, the island and the sounds in the background
 │   ├── world.ts            # room registry + collision query
 │   ├── hitboxes.ts         # free-form collision + depth + door + spawn data
+│   ├── asset.ts            # tags each asset address with a hash of the file
 │   ├── assets.ts           # image loader + sprite/sheet metadata
 │   ├── sprites.ts          # spritesheet drawing (chars, pets, speaker, portraits)
 │   ├── entities.ts         # player + NPC behaviour, objects, pets

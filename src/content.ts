@@ -3,6 +3,7 @@
    Edit text freely; structure is read by the rest of the app.
    ============================================================ */
 import type { Content } from "./core/types";
+import { asset } from "./asset";
 
 export const CONTENT: Content = {
   owner: {
@@ -21,7 +22,7 @@ export const CONTENT: Content = {
     name: "Kerui (Ryan) Huang",
     role: "Forward Deployed Engineer @ Lyra",
     location: "Melbourne, Australia",
-    photo: "assets/photo/ryan.jpg",
+    photo: asset("assets/photo/ryan.jpg"),
     lead: "Turning ambiguous problems into shipped products.",
     bio: "I'm a Forward Deployed Engineer at Lyra, based in Melbourne. I study Computing and Software Systems at the University of Melbourne alongside a Diploma in Languages in German, graduating with First Class Honours. I build across the stack, from AI platforms to fintech tooling.",
     facts: [
@@ -35,17 +36,17 @@ export const CONTENT: Content = {
     kicker: "Experience",
     title: "Where I've worked",
     items: [
-      { company: "CTGT", role: "Software Engineer", logo: "assets/logos/ctgt.jpeg", period: "Jun 2026 – Present", accent: "#34363d",
+      { company: "CTGT", role: "Software Engineer", logo: asset("assets/logos/ctgt.jpeg"), period: "Jun 2026 – Present", accent: "#34363d",
         p: "Building deterministic AI governance for highly regulated industries." },
-      { company: "Inherity", role: "Software Engineer", logo: "assets/logos/inherity.jpeg", period: "Apr 2026 – Jun 2026", accent: "#3aa88f",
+      { company: "Inherity", role: "Software Engineer", logo: asset("assets/logos/inherity.jpeg"), period: "Apr 2026 – Jun 2026", accent: "#3aa88f",
         p: "Built a secure document parser for a fintech platform, automating document extraction and verification to support faster approvals and early access to funds." },
-      { company: "Lyra", role: "Forward Deployed Engineer", logo: "assets/logos/lyra.jpeg", period: "Feb 2026 – Present", accent: "#6c5ce7",
+      { company: "Lyra", role: "Forward Deployed Engineer", logo: asset("assets/logos/lyra.jpeg"), period: "Feb 2026 – Present", accent: "#6c5ce7",
         p: "Founding engineer for Silicon Valley startups." },
-      { company: "CSIRO", role: "Software Engineer", logo: "assets/logos/csiro.jpeg", period: "Jan 2026 – Mar 2026", accent: "#00a9ce",
+      { company: "CSIRO", role: "Software Engineer", logo: asset("assets/logos/csiro.jpeg"), period: "Jan 2026 – Mar 2026", accent: "#00a9ce",
         p: "Built an AI-powered climate projection platform." },
-      { company: "Deloitte", role: "Software Engineer", logo: "assets/logos/deloitte.jpeg", period: "Nov 2025 – Dec 2025", accent: "#86bc25",
+      { company: "Deloitte", role: "Software Engineer", logo: asset("assets/logos/deloitte.jpeg"), period: "Nov 2025 – Dec 2025", accent: "#86bc25",
         p: "Digital Workplace (DWP) team." },
-      { company: "FSR Smart Consulting", role: "Software Engineer", logo: "assets/logos/fsr.jpeg", period: "Jun 2025 – Nov 2025", accent: "#4a7dd4",
+      { company: "FSR Smart Consulting", role: "Software Engineer", logo: asset("assets/logos/fsr.jpeg"), period: "Jun 2025 – Nov 2025", accent: "#4a7dd4",
         p: "AI and deepfake detection software." },
     ],
   },
@@ -167,23 +168,23 @@ export const CONTENT: Content = {
   // music (keeps going after the jukebox window closes). Order is a loose
   // "day into night" vibe arc, ending on the chiptune cuts.
   tracks: [
-    { name: "Coffee", file: "assets/audio/Coffee.mp3" },
-    { name: "Cozy", file: "assets/audio/Cozy.mp3" },
-    { name: "Chill", file: "assets/audio/Chill.mp3" },
-    { name: "Rainy", file: "assets/audio/Rainy.mp3" },
-    { name: "Cabin", file: "assets/audio/Cabin.mp3" },
-    { name: "Garden", file: "assets/audio/Garden.mp3" },
-    { name: "Stroll", file: "assets/audio/Stroll.mp3" },
-    { name: "Drive", file: "assets/audio/Drive.mp3" },
-    { name: "Sunset", file: "assets/audio/Sunset.mp3" },
-    { name: "Night", file: "assets/audio/Night.mp3" },
-    { name: "Midnight", file: "assets/audio/Midnight.mp3" },
-    { name: "Serenity", file: "assets/audio/Serenity.mp3" },
-    { name: "Zen", file: "assets/audio/Zen.mp3" },
-    { name: "Ambience", file: "assets/audio/Ambience.mp3" },
-    { name: "Underwater", file: "assets/audio/Underwater.mp3" },
-    { name: "Vibe", file: "assets/audio/Vibe.mp3" },
-    { name: "Pixel", file: "assets/audio/Pixel.mp3" },
-    { name: "Chiptune", file: "assets/audio/Chiptune.mp3" },
+    { name: "Coffee", file: asset("assets/audio/Coffee.mp3") },
+    { name: "Cozy", file: asset("assets/audio/Cozy.mp3") },
+    { name: "Chill", file: asset("assets/audio/Chill.mp3") },
+    { name: "Rainy", file: asset("assets/audio/Rainy.mp3") },
+    { name: "Cabin", file: asset("assets/audio/Cabin.mp3") },
+    { name: "Garden", file: asset("assets/audio/Garden.mp3") },
+    { name: "Stroll", file: asset("assets/audio/Stroll.mp3") },
+    { name: "Drive", file: asset("assets/audio/Drive.mp3") },
+    { name: "Sunset", file: asset("assets/audio/Sunset.mp3") },
+    { name: "Night", file: asset("assets/audio/Night.mp3") },
+    { name: "Midnight", file: asset("assets/audio/Midnight.mp3") },
+    { name: "Serenity", file: asset("assets/audio/Serenity.mp3") },
+    { name: "Zen", file: asset("assets/audio/Zen.mp3") },
+    { name: "Ambience", file: asset("assets/audio/Ambience.mp3") },
+    { name: "Underwater", file: asset("assets/audio/Underwater.mp3") },
+    { name: "Vibe", file: asset("assets/audio/Vibe.mp3") },
+    { name: "Pixel", file: asset("assets/audio/Pixel.mp3") },
+    { name: "Chiptune", file: asset("assets/audio/Chiptune.mp3") },
   ],
 };

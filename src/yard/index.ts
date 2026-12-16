@@ -10,6 +10,7 @@
    the yaw the input is measured against.
    ============================================================ */
 import "../../css/yard.css";
+import { asset } from "../asset";
 import type { Dir, PanelKey, Player } from "../core/types";
 import * as P from "../progress";
 import * as SFX from "../sfx";
@@ -202,7 +203,7 @@ function buildHud(): Hud {
       <div class="yh-tip"><kbd>Enter</kbd> hold to reel, ease off when the line strains</div>
     </div>
     <div class="yh-run hidden" role="status">
-      <img class="yh-run-ico" src="assets/yard/ui/buoy.png" alt="">
+      <img class="yh-run-ico" src="${asset("assets/yard/ui/buoy.png")}" alt="">
       <div class="yh-run-main"><div class="yh-run-clock" data-y="runClock">0:00.0</div><div class="yh-run-sub" data-y="runSub"></div></div>
       <div class="yh-run-pips" data-y="runPips">${L.BUOYS.map(() => "<i></i>").join("")}</div>
     </div>
@@ -291,7 +292,7 @@ const stars = (n: number): string => "★".repeat(n) + "☆".repeat(3 - n);
 function showCard(fish: Fish, grams: number, isNew: boolean, best: boolean): void {
   const rate = fish.rarity === 0 ? "junk" : stars(fish.rarity);
   card(
-    `<div class="yh-card-art"><img src="assets/yard/fish/${fish.key}.png" alt=""></div>
+    `<div class="yh-card-art"><img src="${asset(`assets/yard/fish/${fish.key}.png`)}" alt=""></div>
     <div class="yh-card-body">
       <div class="yh-card-top"><span class="yh-card-name">${fish.name}</span>${isNew ? '<span class="yh-new">New</span>' : ""}</div>
       <div class="yh-card-meta"><span class="yh-stars r${fish.rarity}">${rate}</span><span>${formatWeight(grams)}${best ? " · personal best" : ""}</span></div>
@@ -302,7 +303,7 @@ function showCard(fish: Fish, grams: number, isNew: boolean, best: boolean): voi
 }
 function noteCard(note: Note, tag: string, art: string): void {
   card(
-    `<div class="yh-card-art yh-art-plain"><img src="assets/yard/ui/${art}.png" alt=""></div>
+    `<div class="yh-card-art yh-art-plain"><img src="${asset(`assets/yard/ui/${art}.png`)}" alt=""></div>
     <div class="yh-card-body">
       <div class="yh-card-top"><span class="yh-card-name">${note.from}</span>${tag ? `<span class="yh-new yh-tag">${tag}</span>` : ""}</div>
       <div class="yh-card-blurb yh-note">${note.text}</div>

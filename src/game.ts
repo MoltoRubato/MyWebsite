@@ -2,6 +2,7 @@
    GAME — main loop, rendering, input, transitions, interactions.
    ============================================================ */
 import { TS } from "./core/constants";
+import { asset } from "./asset";
 import type { Camera, GameApi, GameObject, NPC, Pet, Point, ReactionCtx, Room, RoomKey } from "./core/types";
 import { FRONT_DOOR, ROOMS } from "./world";
 import * as A from "./assets";
@@ -835,7 +836,7 @@ function render(): void {
       fn: () => {
         if (!btnImg) {
           btnImg = new Image();
-          btnImg.src = "assets/props/redbutton.png";
+          btnImg.src = asset("assets/props/redbutton.png");
         }
         if (!btnImg.complete || !btnImg.naturalWidth) return;
         // each frame 16 px square, its middle over the stand's top (the button's point is the stand's foot)

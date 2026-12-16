@@ -5,3 +5,5 @@ declare const __ASSET_LIST__: {
   /** Sound effect names (assets/sfx/<name>.ogg). */
   sfx: string[];
 };
+/** A hash of every file under public/assets, by its path there ("pets/dog.png"): see src/asset.ts. */
+declare const __ASSET_VERSIONS__: Record<string, string>;

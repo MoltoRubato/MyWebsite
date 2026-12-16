@@ -12,6 +12,7 @@
    number of device pixels, so it stays crisp at any size.
    ============================================================ */
 import "../../css/poker.css";
+import { asset } from "../asset";
 import { drawPortraitFrame } from "../sprites";
 import { pick, clamp } from "../core/util";
 import * as P from "../progress";
@@ -169,10 +170,10 @@ function loadArt(src: string): HTMLImageElement {
   return i;
 }
 const ART = {
-  cards: loadArt("assets/poker/cards.png"), // 13 x 5 cells of 46x64: ♠ ♥ ♦ ♣ rows (2..A), then back/shade/shadow/glow/slot
-  chips: loadArt("assets/poker/chips.png"), // 18x12 cells: 10, 50, 100, 500, 1000, dealer button, shadow
-  table: loadArt("assets/poker/table.png"), // felt tile, rail strips, corners, shadows
-  fx: loadArt("assets/poker/fx.png"), // sparkle frames 9, 7, 5, 3 px
+  cards: loadArt(asset("assets/poker/cards.png")), // 13 x 5 cells of 46x64: ♠ ♥ ♦ ♣ rows (2..A), then back/shade/shadow/glow/slot
+  chips: loadArt(asset("assets/poker/chips.png")), // 18x12 cells: 10, 50, 100, 500, 1000, dealer button, shadow
+  table: loadArt(asset("assets/poker/table.png")), // felt tile, rail strips, corners, shadows
+  fx: loadArt(asset("assets/poker/fx.png")), // sparkle frames 9, 7, 5, 3 px
 };
 function artReady(): boolean {
   return Object.values(ART).every((i) => i.complete && i.naturalWidth > 0);

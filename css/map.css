@@ -169,7 +169,7 @@
 .wm-mystery{width:0;display:flex;flex-direction:column;align-items:center;gap:8px}
 .wm-mystery>*{flex:none}
 /* the kit's question mark, inked (maps/unknown-q.png, 10x11), at twice the kit's size: 4px a pixel */
-.wm-q{display:block;width:40px;height:44px;background:url("/assets/maps/unknown-q.png?v=5") 0 0 / 100% 100% no-repeat;image-rendering:pixelated;
+.wm-q{display:block;width:40px;height:44px;background:url("/assets/maps/unknown-q.png") 0 0 / 100% 100% no-repeat;image-rendering:pixelated;
   animation:wmBob 1.6s steps(1) infinite}
 .wm-mystery-note{display:block;box-sizing:border-box;padding:0 6px 2px;text-align:center;font-size:13px;line-height:16px;letter-spacing:.3px;white-space:nowrap;color:rgba(239,226,194,.86)}
 .wm-mystery-note b{display:block;font-size:15px;line-height:18px;font-weight:600;color:#fff3d6}

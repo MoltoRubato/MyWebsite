@@ -17,6 +17,7 @@
    ============================================================ */
 
 import { BUSES, BUTTERWORTH_Q_DB, routeOf, type BusName } from "./sfx-mix";
+import { asset } from "./asset";
 
 type Buf = AudioBuffer | "loading" | "failed";
 
@@ -83,7 +84,7 @@ function bus(a: AudioContext, name: BusName): AudioNode {
 }
 
 function url(name: string): string {
-  return "assets/sfx/" + name + ".ogg";
+  return asset("assets/sfx/" + name + ".ogg");
 }
 
 function load(name: string, then?: () => void): void {

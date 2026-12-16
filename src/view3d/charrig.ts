@@ -12,6 +12,7 @@
    face toward +z; whoever owns it scales it into the scene.
    ============================================================ */
 import * as THREE from "three";
+import { asset } from "../asset";
 import type { Pose } from "./charanim";
 import { FORMAT, buildModel, type BakedChar, type CharModel, type PartModel } from "./charmodel";
 
@@ -51,7 +52,7 @@ export function getRigModel(key: string): RigModel | null {
   if (hit !== undefined) return hit;
   models.set(key, null);
   const name = key.replace(/^char_/, "");
-  fetch("assets/chars3d/" + name + ".json")
+  fetch(asset("assets/chars3d/" + name + ".json"))
     .then((r) => (r.ok ? (r.json() as Promise<BakedChar>) : Promise.reject(new Error(String(r.status)))))
     .then((data) => {
       if (data.v !== FORMAT) throw new Error("model format " + data.v);

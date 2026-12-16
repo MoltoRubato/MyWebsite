@@ -8,6 +8,7 @@
    in when it closes, so the two never fight.
    ============================================================ */
 import { CONTENT as C } from "../content";
+import { asset } from "../asset";
 import { drawPortraitFrame } from "../sprites";
 import * as P from "../progress";
 import { serializePattern, parsePattern, BPM_MIN, BPM_MAX } from "./beat-util";
@@ -79,11 +80,11 @@ interface DrumDef {
   synth(when: number): void;
 }
 const KIT: DrumDef[] = [
-  { key: "shaker", label: "SHK", file: "assets/audio/drums/shaker.wav", gain: 0.5, synth: (w) => synthNoise(w, 5000, "bandpass", 0.12, 0.1) },
-  { key: "openhat", label: "OHH", file: "assets/audio/drums/openhat.wav", gain: 0.5, synth: (w) => synthNoise(w, 7000, "highpass", 0.4, 0.12) },
-  { key: "hat", label: "HAT", file: "assets/audio/drums/hat.wav", gain: 0.55, synth: (w) => synthNoise(w, 7000, "highpass", 0.06, 0.14) },
-  { key: "snare", label: "SNR", file: "assets/audio/drums/snare.wav", gain: 0.9, synth: synthSnare },
-  { key: "kick", label: "KCK", file: "assets/audio/drums/kick.wav", gain: 1.0, synth: synthKick },
+  { key: "shaker", label: "SHK", file: asset("assets/audio/drums/shaker.wav"), gain: 0.5, synth: (w) => synthNoise(w, 5000, "bandpass", 0.12, 0.1) },
+  { key: "openhat", label: "OHH", file: asset("assets/audio/drums/openhat.wav"), gain: 0.5, synth: (w) => synthNoise(w, 7000, "highpass", 0.4, 0.12) },
+  { key: "hat", label: "HAT", file: asset("assets/audio/drums/hat.wav"), gain: 0.55, synth: (w) => synthNoise(w, 7000, "highpass", 0.06, 0.14) },
+  { key: "snare", label: "SNR", file: asset("assets/audio/drums/snare.wav"), gain: 0.9, synth: synthSnare },
+  { key: "kick", label: "KCK", file: asset("assets/audio/drums/kick.wav"), gain: 1.0, synth: synthKick },
 ];
 const drumBufs: (AudioBuffer | null)[] = KIT.map(() => null);
 let drumsRequested = false;

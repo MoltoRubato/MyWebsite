@@ -6,6 +6,7 @@
    this" marker.
    ============================================================ */
 import * as THREE from "three";
+import { asset } from "../asset";
 import type { Dir } from "../core/types";
 import * as A from "../assets";
 import * as PX from "./pixels";
@@ -748,7 +749,7 @@ export class RedButton {
       this.dome.material = look;
       mat.dispose();
     };
-    img.src = "assets/props/redbutton.png";
+    img.src = asset("assets/props/redbutton.png");
   }
 
   update(x: number, y: number, pressed: boolean, _t: number): void {
