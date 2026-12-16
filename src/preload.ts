@@ -20,6 +20,7 @@
    ============================================================ */
 // (named imports only: a namespace import would pull every export of three.js into its chunk)
 import { Cache, FileLoader, ImageLoader } from "three";
+import { asset } from "./asset";
 import { init as initStockfish } from "./stockfish-engine";
 
 interface NetInfo {
@@ -73,7 +74,7 @@ async function warmIsland(): Promise<void> {
   Cache.enabled = true;
   const files = new FileLoader().setResponseType("arraybuffer");
   const images = new ImageLoader();
-  await each(LIST.yard, (u) => (u.endsWith(".glb") ? files.loadAsync(u) : u.includes("/fx/") ? images.loadAsync(u) : fetchInto(u)));
+  await each(LIST.yard.map(asset), (u) => (u.includes(".glb") ? files.loadAsync(u) : u.includes("/fx/") ? images.loadAsync(u) : fetchInto(u)));
 }
 
 let started = false;
@@ -85,7 +86,7 @@ export function start(): void {
   const steps: (() => Promise<unknown>)[] = [
     () => import("./view3d"),
     warmIsland,
-    () => each(sfx.map((n) => "assets/sfx/" + n + ".ogg"), fetchInto),
+    () => each(sfx.map((n) => asset("assets/sfx/" + n + ".ogg")), fetchInto),
     () => initStockfish(),
   ];
   void (async () => {

@@ -15,6 +15,7 @@
    own size.
    ============================================================ */
 import "../css/map.css";
+import { asset } from "./asset";
 import { ROOMS } from "./world";
 import * as P from "./progress";
 import * as YARD from "./yard";
@@ -40,11 +41,9 @@ const MYSTERY_AT = G.isle(L.DOOR.x, L.DOOR.z + 3.2, G.GROUND);
 /** The two loose clouds over the fog bank: where they start drifting from (map px). */
 const CLOUDS: Pt[] = [G.isle(10, 23.3, 0), G.isle(38, 31, 0)];
 
-// Requested with their own version tag: some of these files used to hold
-// other pictures, and a browser must not show a cached one in their place.
-const ART = (file: string): string => "assets/maps/" + file + "?v=11";
+const ART = (file: string): string => asset("assets/maps/" + file);
 const PNG = (name: string): string => ART(name + ".png");
-const PLAYER_SHEET = "assets/chars/Player.png";
+const PLAYER_SHEET = asset("assets/chars/Player.png");
 
 const modal = document.getElementById("mapModal") as HTMLElement;
 const win = document.getElementById("mapWindow") as HTMLElement;

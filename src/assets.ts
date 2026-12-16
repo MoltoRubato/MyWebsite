@@ -9,6 +9,8 @@
    there long before anyone can walk to them.
    ============================================================ */
 
+import { asset } from "./asset";
+
 const images: Record<string, HTMLImageElement> = {};
 let total = 0; // first-wave pictures
 let done = 0; // ... of them loaded (or failed: a missing picture must not hold the door shut)
@@ -31,7 +33,7 @@ function fetchImage(key: string, src: string, first: boolean): void {
     console.warn("missing asset", src);
     settle();
   };
-  img.src = src;
+  img.src = asset(src);
   images[key] = img;
 }
 /** Queue a picture. A key not in the first wave reads as missing (undefined) until its wave starts. */

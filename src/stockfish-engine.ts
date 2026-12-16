@@ -6,7 +6,7 @@
    Async by nature; CHESS falls back to the built-in engine if the
    worker can't load (e.g. opened via file://).
    ============================================================ */
-const SRC = "assets/engine/stockfish.wasm.js";
+const SRC = "assets/engine/stockfish.wasm.js"; // (not tagged with its content, see asset.ts: rename it to change it)
 
 let worker: Worker | null = null;
 let dead = false;

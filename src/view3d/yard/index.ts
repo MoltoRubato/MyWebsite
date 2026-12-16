@@ -5,6 +5,7 @@
    bottles, buoys, marshmallow, skipping stone, spray and dust).
    ============================================================ */
 import * as THREE from "three";
+import { asset } from "../../asset";
 import { createNoise2D } from "simplex-noise";
 import type { Player } from "../../core/types";
 import * as L from "../../yard/layout";
@@ -56,7 +57,7 @@ const MALLOW: [number, number][] = [
 const noise = createNoise2D(L.rng(808));
 const texLoader = new THREE.TextureLoader();
 const fxTex = (name: string): THREE.Texture => {
-  const t = texLoader.load("assets/yard/fx/" + name + ".png");
+  const t = texLoader.load(asset("assets/yard/fx/" + name + ".png"));
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 };
@@ -69,7 +70,7 @@ const FX_W = 64, FX_H = 32;
 let fxSheet: THREE.Texture | null = null;
 function fxFrame(x: number, y: number, w: number, h: number): THREE.Texture {
   if (!fxSheet) {
-    fxSheet = texLoader.load("assets/yard/pixel/fx.png");
+    fxSheet = texLoader.load(asset("assets/yard/pixel/fx.png"));
     fxSheet.colorSpace = THREE.SRGBColorSpace;
     fxSheet.magFilter = fxSheet.minFilter = THREE.NearestFilter;
     fxSheet.generateMipmaps = false;
@@ -297,7 +298,7 @@ export function createYard(grassCount: number, shadowSize: number, parts?: YardP
   const dust = new Puffs(fxTex("smoke_07"), COARSE ? 14 : 26, false);
   // ripples and flecks of foam on the water, drawn a texel to a pixel (marks.ts): the kit's soft ring and smoke
   // pictures laid flat came out as perfect grey circles, grey slabs and glyphs in the flat view's steps
-  const waterSheet = texLoader.load("assets/yard/water/foam.png");
+  const waterSheet = texLoader.load(asset("assets/yard/water/foam.png"));
   waterSheet.colorSpace = THREE.SRGBColorSpace;
   waterSheet.magFilter = waterSheet.minFilter = THREE.NearestFilter;
   waterSheet.generateMipmaps = false;
@@ -1581,7 +1582,7 @@ export function createYard(grassCount: number, shadowSize: number, parts?: YardP
         // the catch arcs from the water into your hands
         let tex = fishTex.get(f.fish);
         if (!tex) {
-          tex = texLoader.load("assets/yard/fish/" + f.fish + ".png");
+          tex = texLoader.load(asset("assets/yard/fish/" + f.fish + ".png"));
           tex.colorSpace = THREE.SRGBColorSpace;
           tex.magFilter = THREE.NearestFilter;
           fishTex.set(f.fish, tex);

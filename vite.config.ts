@@ -1,6 +1,6 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from "vitest/config";
-import { assetList } from "./scripts/asset-list.mjs";
+import { assetList, assetVersions, tagAssets } from "./scripts/asset-list.mjs";
 
 // Vanilla TypeScript + canvas — no framework plugin needed.
 // `base: "./"` keeps built asset URLs relative, so the site works whether it's
@@ -13,7 +13,16 @@ import { assetList } from "./scripts/asset-list.mjs";
 export default defineConfig({
   base: "./",
   // what the background preloader fetches ahead (see src/preload.ts)
-  define: { __ASSET_LIST__: JSON.stringify(assetList()) },
+  // and the content hash every asset's address carries (see src/asset.ts; the plugin does the css and the page)
+  define: { __ASSET_LIST__: JSON.stringify(assetList()), __ASSET_VERSIONS__: JSON.stringify(assetVersions()) },
+  plugins: [
+    {
+      name: "tag-assets",
+      enforce: "pre",
+      transform: (code, id) => (/\.css($|\?)/.test(id) ? { code: tagAssets(code), map: null } : undefined),
+      transformIndexHtml: { order: "post", handler: (html) => tagAssets(html) },
+    },
+  ],
   build: {
     target: "es2020",
     outDir: "dist",

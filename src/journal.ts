@@ -10,6 +10,7 @@
    visitor, so it is written straight into the markup.
    ============================================================ */
 import * as P from "./progress";
+import { asset } from "./asset";
 import { FISH, formatWeight } from "./yard/fishing";
 import { BOTTLE_NOTES, CASTAWAY_SIGN, OLD_STONES } from "./yard/notes";
 import { GRADES, type RoastGrade } from "./yard/roast";
@@ -20,7 +21,7 @@ type Tab = "trophies" | "journal";
 /** The tab the window opens on: the one that was open last time. */
 let tab: Tab = "trophies";
 
-const ART = (name: string): string => `assets/maps/${name}.png`;
+const ART = (name: string): string => asset(`assets/maps/${name}.png`);
 const ICON = (ic: string): string => `<i class="px-ic ic-${ic}" aria-hidden="true"></i>`;
 /** The kit's question mark (maps/unknown-q.png), for anything not found yet. */
 const Q = '<i class="jr-q" aria-hidden="true"></i>';
@@ -118,7 +119,7 @@ function fishSec(): string {
     if (!l)
       return `<li class="jr-fish locked px-plate"><span class="jr-art px-well">${Q}</span><span class="jr-name">???</span><span class="jr-meta">Not caught yet</span></li>`;
     const meta = `×${l.n}${l.best ? ` · ${formatWeight(l.best)}` : ""}`;
-    return `<li class="jr-fish px-card" title="${f.blurb}"><span class="jr-art px-well"><img src="assets/yard/fish/${f.key}.png" alt="" draggable="false"></span>
+    return `<li class="jr-fish px-card" title="${f.blurb}"><span class="jr-art px-well"><img src="${asset(`assets/yard/fish/${f.key}.png`)}" alt="" draggable="false"></span>
         <span class="jr-name">${f.name}</span><span class="jr-meta">${meta}</span>${RARITY(f.rarity)}</li>`;
   }).join("");
   return `<section class="jr-sec" aria-labelledby="jrFish">

@@ -11,6 +11,7 @@
    well as click-click. Rules, AI and progress calls are untouched.
    ============================================================ */
 import "../../css/chess.css";
+import { asset } from "../asset";
 import * as E from "../chess/engine";
 import type { GameState, Move, Color } from "../chess/engine";
 import * as SF from "../stockfish-engine";
@@ -35,9 +36,9 @@ function loadImg(src: string): HTMLImageElement {
   return i;
 }
 const IMG = {
-  board: loadImg("assets/chess/chess-board.png"),
-  pieces: loadImg("assets/chess/chess-pieces.png"), // 16x32 cells, row 0 ivory, row 1 ebony
-  fx: loadImg("assets/chess/chess-fx.png"),
+  board: loadImg(asset("assets/chess/chess-board.png")),
+  pieces: loadImg(asset("assets/chess/chess-pieces.png")), // 16x32 cells, row 0 ivory, row 1 ebony
+  fx: loadImg(asset("assets/chess/chess-fx.png")),
 };
 const ok = (i: HTMLImageElement): boolean => i.complete && i.naturalWidth > 0;
 // fx atlas rects [x, y, w, h]
@@ -797,7 +798,7 @@ function confetti(): void {
 /* ---- captured-pieces trays (right panel) ---- */
 function pieceSpan(p: string, scale: number, top: number): string {
   const col = PCOL[p.toUpperCase()], row = E.isW(p) ? 0 : 1;
-  return `<span class="cs-pc" style="width:${16 * scale}px;height:${(32 - top) * scale}px;background-image:url('assets/chess/chess-pieces.png');background-size:${96 * scale}px ${64 * scale}px;background-position:-${col * 16 * scale}px -${(row * 32 + top) * scale}px"></span>`;
+  return `<span class="cs-pc" style="width:${16 * scale}px;height:${(32 - top) * scale}px;background-image:url('${asset("assets/chess/chess-pieces.png")}');background-size:${96 * scale}px ${64 * scale}px;background-position:-${col * 16 * scale}px -${(row * 32 + top) * scale}px"></span>`;
 }
 function renderCaps(): void {
   const w = document.getElementById("capW"), b = document.getElementById("capB");

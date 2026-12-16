@@ -11,6 +11,7 @@
    Combos, timing, scoring and the progress calls are unchanged.
    ============================================================ */
 import "../../css/workout.css";
+import { asset } from "../asset";
 import { drawPortraitFrame } from "../sprites";
 import { pick } from "../core/util";
 import { KEY_DIR } from "../core/constants";
@@ -63,13 +64,13 @@ const STAGE_W = 112, STAGE_H = 68;
 const PIVOT_X = 56, PIVOT_Y = 18; // where the chains meet the mount, in stage px
 const BAG_W = 16, BAG_H = 31; // chains (rows 0-9) + body (rows 10-30)
 const CHAIN_ROWS = 10;
-const ATLAS_URL = "assets/gym/gym-atlas.png";
+const ATLAS_URL = asset("assets/gym/gym-atlas.png");
 function loadImg(src: string): HTMLImageElement {
   const i = new Image();
   i.src = src;
   return i;
 }
-const IMG = { stage: loadImg("assets/gym/gym-stage.png"), atlas: loadImg(ATLAS_URL) };
+const IMG = { stage: loadImg(asset("assets/gym/gym-stage.png")), atlas: loadImg(ATLAS_URL) };
 const ok = (i: HTMLImageElement): boolean => i.complete && i.naturalWidth > 0;
 // atlas rects [x, y, w, h]
 const A = {

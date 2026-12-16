@@ -14,6 +14,7 @@
    The three uprights stay real buttons laid over the scene.
    ============================================================ */
 import "../../css/rack.css";
+import { asset } from "../asset";
 import { drawPortraitFrame } from "../sprites";
 import { pick } from "../core/util";
 import * as P from "../progress";
@@ -73,14 +74,14 @@ const DUST = [
   [70, 18, 7, 7],
   [60, 18, 9, 9],
 ] as const;
-const ATLAS_URL = "assets/gym/gym-atlas.png";
+const ATLAS_URL = asset("assets/gym/gym-atlas.png");
 const TIP = "Tap an upright to lift its top plate · tap another to set it down · keys 1 2 3";
 function loadImg(src: string): HTMLImageElement {
   const i = new Image();
   i.src = src;
   return i;
 }
-const IMG = { stage: loadImg("assets/gym/gym-rack-stage.png"), atlas: loadImg(ATLAS_URL) };
+const IMG = { stage: loadImg(asset("assets/gym/gym-rack-stage.png")), atlas: loadImg(ATLAS_URL) };
 const ok = (i: HTMLImageElement): boolean => i.complete && i.naturalWidth > 0;
 const SND = {
   clank: ["gym-plate-clank-1", "gym-plate-clank-2", "gym-plate-clank-3"],

@@ -2,6 +2,7 @@
 // when Vite starts or builds, so a model or a sound added later is picked up
 // without anyone keeping a list by hand. vite.config.ts hands the result to the
 // code as the constant __ASSET_LIST__.
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,4 +32,25 @@ export function assetList() {
     // sound effects, by name (src/sfx.ts plays assets/sfx/<name>.ogg)
     sfx: files("assets/sfx", /\.ogg$/i).map((f) => f.slice("assets/sfx/".length, -".ogg".length)),
   };
+}
+
+let versions = null;
+/**
+ * A short hash of every file under public/assets, by its path there ("pets/dog.png"). Addresses carry it
+ * (src/asset.ts, and tagAssets below), so a browser never shows an old copy of a file that has changed.
+ */
+export function assetVersions() {
+  versions ??= Object.fromEntries(
+    files("assets", /\.(?!txt$)\w+$/i).map((f) => [
+      f.slice("assets/".length),
+      createHash("sha1").update(fs.readFileSync(path.join(PUBLIC, f))).digest("hex").slice(0, 8),
+    ]),
+  );
+  return versions;
+}
+
+/** The text of a css or html file with the paths to our files in it (url("/assets/..."), href="assets/...") tagged. */
+export function tagAssets(text) {
+  const v = assetVersions();
+  return text.replace(/(["'(]\/?assets\/)([^"')?#]+)(?=["')])/g, (all, head, file) => (v[file] ? `${head}${file}?v=${v[file]}` : all));
 }

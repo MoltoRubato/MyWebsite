@@ -4,6 +4,7 @@
    blown grass and the hand-built landmarks (house, dock, ...).
    ============================================================ */
 import * as THREE from "three";
+import { asset, assetAt } from "../../asset";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { createNoise3D, createNoise4D } from "simplex-noise";
@@ -712,6 +713,8 @@ interface Part {
   mat: string;
 }
 const loader = new GLTFLoader();
+// (a kit model names the palette texture beside it: that one is asked for at its tagged address too)
+loader.manager.setURLModifier(assetAt);
 /** Models meant to be round (leaves, rocks, logs): their faceted low-poly look is smoothed off, so light falls on them in curved bands. */
 const ROUND = /^(tree_|plant_|rock_|stone_|path_stone|flower_|mushroom_|stump_|log|lily_|grass_)/;
 function roundOff(geo: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -875,7 +878,7 @@ export function loadModel(name: string): Promise<Part[]> {
     modelCache.set(name, p);
   }
   if (!p) {
-    p = loader.loadAsync("assets/yard/models/" + name + ".glb").then((g) => {
+    p = loader.loadAsync(asset("assets/yard/models/" + name + ".glb")).then((g) => {
       const parts: Part[] = [];
       g.scene.updateMatrixWorld(true);
       g.scene.traverse((o) => {
@@ -921,7 +924,7 @@ export function kitModel(kit: "pirate" | "watercraft", name: string, scale = 1, 
   const key = kit + "/" + name;
   let p = kitCache.get(key);
   if (!p) {
-    p = loader.loadAsync("assets/yard/models/" + key + ".glb").then((g) => g.scene);
+    p = loader.loadAsync(asset("assets/yard/models/" + key + ".glb")).then((g) => g.scene);
     kitCache.set(key, p);
   }
   return p.then((src) => {

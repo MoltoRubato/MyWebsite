@@ -13,6 +13,7 @@
    glissando via pointer events on phones.
    ============================================================ */
 import { pick } from "../core/util";
+import { asset } from "../asset";
 import * as MUSIC from "./music";
 import * as P from "../progress";
 import { openOverlay, closeOverlay, isOverlayOpen, startLoop, type LoopHandle } from "./base";
@@ -44,15 +45,15 @@ interface SampleDef {
   base: string;
 }
 const SAMPLES: SampleDef[] = [
-  { midi: 48, base: "assets/audio/piano/C3" },
-  { midi: 54, base: "assets/audio/piano/Fs3" },
-  { midi: 60, base: "assets/audio/piano/C4" },
-  { midi: 66, base: "assets/audio/piano/Fs4" },
-  { midi: 72, base: "assets/audio/piano/C5" },
-  { midi: 78, base: "assets/audio/piano/Fs5" },
-  { midi: 84, base: "assets/audio/piano/C6" },
-  { midi: 90, base: "assets/audio/piano/Fs6" },
-  { midi: 96, base: "assets/audio/piano/C7" },
+  { midi: 48, base: "C3" },
+  { midi: 54, base: "Fs3" },
+  { midi: 60, base: "C4" },
+  { midi: 66, base: "Fs4" },
+  { midi: 72, base: "C5" },
+  { midi: 78, base: "Fs5" },
+  { midi: 84, base: "C6" },
+  { midi: 90, base: "Fs6" },
+  { midi: 96, base: "C7" },
 ];
 const buffers: { midi: number; buf: AudioBuffer }[] = [];
 let loadState: "idle" | "loading" | "samples" | "synth" = "idle";
@@ -120,7 +121,7 @@ function loadSprites(): void {
   imgsRequested = true;
   for (const k of SPRITES) {
     const im = new Image();
-    im.src = `assets/piano/${k}.png`;
+    im.src = asset(`assets/piano/${k}.png`);
     im.onload = () => drawKbd();
     imgs[k] = im;
   }
@@ -142,9 +143,9 @@ function ensureSamples(): void {
   loadState = "loading";
   const { ac } = MUSIC.audioGraph();
   const jobs = SAMPLES.map((s) =>
-    fetch(s.base + ".m4a")
+    fetch(asset(`assets/audio/piano/${s.base}.m4a`))
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-      .catch(() => fetch(s.base + ".flac").then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))))
+      .catch(() => fetch(asset(`assets/audio/piano/${s.base}.flac`)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))))
       .then((ab) => new Promise<AudioBuffer>((res, rej) => ac.decodeAudioData(ab, res, rej)))
       .then((buf) => buffers.push({ midi: s.midi, buf })),
   );
