@@ -246,6 +246,8 @@ export interface Character {
   /** Header panel this character can open at the end of dialogue. */
   opens?: PanelKey;
   openLabel?: string;
+  /** The row (ProjectItem id) to call when this character opens the projects window. */
+  openFocus?: string;
   /** Pixel-icon override for the open choice (defaults to the panel's icon). */
   openIcon?: string;
   actLabel?: string;

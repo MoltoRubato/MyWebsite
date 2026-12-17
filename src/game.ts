@@ -387,7 +387,7 @@ function talkTo(npc: NPC): void {
   }
   if (data.opens) {
     choices.push({ label: data.openLabel || "Show me", value: "open", icon: data.openIcon || PANEL_ICON[data.opens] });
-    actions.open = () => HEADER.openPanel(data.opens!);
+    actions.open = () => HEADER.openPanel(data.opens!, data.openFocus);
   }
   const opts: Parameters<typeof DIALOGUE.start>[0] = { charKey: npc.key, name: data.name, color: data.color, lines: data.lines.slice() };
   // Session memory: the first matching unconsumed reaction replaces the

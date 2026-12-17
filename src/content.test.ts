@@ -70,3 +70,20 @@ describe("projects window", () => {
   });
 });
 
+describe("characters who point at the projects", () => {
+  const all = Object.values(C.characters);
+
+  it("no longer say the projects are still to come", () => {
+    for (const ch of all)
+      for (const line of [...ch.lines, ch.openLabel ?? ""]) expect(line.toLowerCase(), ch.name).not.toMatch(/in the works|coming soon|in the lab/);
+  });
+
+  it("call a project that is in the window", () => {
+    const ids = P.items.map((it) => it.id);
+    for (const ch of all) if (ch.openFocus) {
+      expect(ch.opens, ch.name).toBe("projects");
+      expect(ids, ch.name).toContain(ch.openFocus);
+    }
+    expect(C.characters.Gojo.openFocus).toBe("lampblack");
+  });
+});
