@@ -334,6 +334,7 @@ function interact(): void {
   else if (near.ref.type === "piano") openPiano();
   else if (near.ref.type === "guestbook") openGuestbook();
   else if (near.ref.type === "rack") openRack();
+  else if (near.ref.type === "mirror") HEADER.openPanel("projects", "lampblack");
   else if (near.ref.type === "tv") cycleTV();
   else if (near.ref.type === "redbutton") pressRedButton();
   else if (near.ref.type === "yard") goOutside();
