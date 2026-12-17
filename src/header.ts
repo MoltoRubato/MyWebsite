@@ -292,6 +292,9 @@ export function init(g: GameApi): void {
     sp.innerHTML = lettersHTML(label);
   });
   panelInner.addEventListener("scroll", updatePanelFade, { passive: true });
+  // rows rise into place as a window opens, and while they rise they reach past the bottom: check again once they land
+  panelInner.addEventListener("animationend", updatePanelFade);
+  window.addEventListener("resize", updatePanelFade);
   // a project screenshot that fails to load leaves its frame with the project's first letter in it
   panelInner.addEventListener("error", (e) => {
     if (e.target instanceof HTMLImageElement) e.target.closest(".pj-shot")?.classList.add("is-missing");
