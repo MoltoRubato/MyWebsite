@@ -135,7 +135,7 @@
   transition:transform .3s var(--motion-ease-in-out),opacity .16s ease-out}
 .jk-glide.show{opacity:1}
 .jk-track{position:relative;z-index:1;display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 10px;
-  text-align:left;background:none;transition:background-color .14s ease-out,transform .12s ease-out}
+  text-align:left;background:var(--fill);transition:--fill .14s ease-out,transform .12s ease-out}
 .jk-track:active{transform:translateY(2px)}
 /* the list scrolls (overflow clips anything outside it): draw the focus ring inside the row */
 .jk-track:focus-visible{outline-offset:-2px}
@@ -155,7 +155,7 @@
 .jk-track.on .mz-eq i:nth-child(4){animation-duration:.53s;animation-delay:-.1s}
 @keyframes jkEq{from{transform:scaleY(.143)}to{transform:scaleY(1)}}
 @media (hover:hover) and (pointer:fine){
-  .jk-track:not(.on):hover{background-color:var(--kit-tan)}
+  .jk-track:not(.on):hover{--fill:var(--kit-tan)}
   .jk-track:hover .mz-tn{transform:translateX(2px)}
 }
 .jk-foot{font-size:12.5px;color:var(--ui-ink-soft);text-align:center;letter-spacing:.2px}
@@ -341,8 +341,8 @@ body:not(.touch) .wk-dpad{display:none}
 .pn-octlbl{font-family:'Silkscreen',monospace;font-size:12px;line-height:16px;letter-spacing:1px;color:var(--ui-ink)}
 /* one pip per octave position — the lit one walks as you shift */
 .pn-pips{display:flex;gap:4px}
-.pn-pips i{width:8px;height:4px;background:var(--kit-tan-d);transition:background-color .16s ease-out,transform .2s var(--motion-ease-out)}
-.pn-pips i.on{background:var(--ui-gold);transform:scaleY(1.5)}
+.pn-pips i{width:8px;height:4px;--fill:var(--kit-tan-d);background:var(--fill);transition:--fill .16s ease-out,transform .2s var(--motion-ease-out)}
+.pn-pips i.on{--fill:var(--ui-gold);transform:scaleY(1.5)}
 .pn-kbdwrap{display:flex;justify-content:center;padding:4px 0 2px}
 /* the note roll and the keys share one screen bezel, so bars visibly rise out of the keys */
 .pn-stage{display:flex;flex-direction:column;overflow:hidden}

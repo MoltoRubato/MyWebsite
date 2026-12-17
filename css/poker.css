@@ -21,9 +21,9 @@
   box-shadow:0 calc(var(--px)*-1) 0 0 var(--bg),0 var(--px) 0 0 var(--bg),calc(var(--px)*-1) 0 0 0 var(--bg),var(--px) 0 0 0 var(--bg)}
 
 /* name plate above each stack; gold while it is that player's turn */
-.pk-plate{--bg:var(--pk-night);transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;
+.pk-plate{--bg:var(--pk-night);--fill:var(--bg);background:var(--fill);transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;
   gap:var(--px);padding:calc(var(--px)*2) calc(var(--px)*3);color:#cdb389;text-transform:uppercase;
-  transition:background-color .2s ease-out,box-shadow .2s ease-out,color .2s ease-out}
+  transition:--fill .2s ease-out,box-shadow .2s ease-out,color .2s ease-out}
 .pk-plate b{font-weight:400;color:#ffe2a0;transition:color .2s ease-out}
 .pk-plate.on{--bg:var(--pk-gold);color:#5a3410}
 .pk-plate.on b{color:#2a1a0c}

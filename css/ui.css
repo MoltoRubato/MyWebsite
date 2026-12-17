@@ -8,6 +8,11 @@
    slice sizes, so corners are always drawn 1:1.
    Reuse by class (.px-window, .px-card, .px-btn ...) or by variable (--kit-*).
    ============================================================ */
+/* Any fill that fades does it through --fill. A transition on background-color
+   itself runs apart from the rest of the page, and as it ends the browser can show
+   the old colour again for one frame: a flash. A registered colour fades with the
+   page, like the text on top of it. */
+@property --fill{syntax:"<color>";inherits:false;initial-value:transparent}
 :root{
   /* the kit's own palette */
   --kit-outline:#3a3a50; --kit-brown:#6b5052; --kit-mid:#916662;
@@ -22,6 +27,11 @@
   --ui-frame:var(--kit-wood); --ui-frame-d:var(--kit-rust); --ui-outline:var(--kit-outline);
   --ui-rule:var(--kit-tan-d);              /* 2px separators between rows */
   --ui-shade:rgba(16,19,28,.46);           /* flat dim behind cards that sit on a game view */
+  /* the fill of a row, at rest (the window's own tan, so it does not show) and under
+     the pointer. Both are a hair see-through: once a fading fill turns solid, the
+     browser smooths the text on it another way, and the text jumps. */
+  --ui-row:color-mix(in srgb,var(--kit-tan) 98%,transparent);
+  --ui-hover:color-mix(in srgb,var(--kit-cream) 98%,transparent);
 
   /* sprites */
   --kit-atlas:url("/assets/ui/kit/atlas.png");
@@ -95,7 +105,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
    Zero-specificity (:where) so every component rule still wins: this only
    guarantees that no button is left without a press state or a focus ring. */
 :where(button,a){-webkit-tap-highlight-color:transparent}
-:where(button){transition:transform .14s ease-out,background-color .15s ease-out,color .15s ease-out,
+:where(button){transition:transform .14s ease-out,color .15s ease-out,
   border-color .15s ease-out,box-shadow .14s ease-out,opacity .15s ease-out}
 /* pressed: down by one art pixel (2px). No scale: these are pixel sprites and
    pixel type, and 97% of a pixel grid is a blur. */
@@ -332,8 +342,8 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   animation:dlgChoices .28s var(--motion-ease-out) backwards}
 @keyframes dlgChoices{from{opacity:0;transform:translateY(10px) scale(.94)}}
 .dlg-choice{position:relative;min-height:40px;padding:7px 12px 7px 30px;font-size:18px;color:var(--ui-ink);font-weight:500;
-  background:none;text-align:left;border-radius:0;
-  transition:color .14s ease-out,background-color .14s ease-out,padding .14s ease-out,transform .14s ease-out;
+  background:var(--fill);text-align:left;border-radius:0;
+  transition:color .14s ease-out,--fill .14s ease-out,padding .14s ease-out,transform .14s ease-out;
   display:flex;align-items:center;gap:9px;
   animation:dlgChoice .3s var(--motion-ease-out) backwards;animation-delay:var(--cd,60ms)}
 @keyframes dlgChoice{from{opacity:0;transform:translateX(14px)}}
@@ -345,16 +355,16 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   background:var(--kit-atlas) 0 -20px no-repeat;image-rendering:pixelated;
   opacity:0;transform:translateX(-6px);transition:opacity .1s ease-out,transform .15s var(--motion-ease-out)}
 /* the chosen row: its band stays put (same inset both sides) and the words step 2px right */
-.dlg-choice.kb{color:var(--ui-gold);background:var(--kit-cream);padding-left:32px;padding-right:10px}
+.dlg-choice.kb{color:var(--ui-gold);--fill:var(--ui-hover);padding-left:32px;padding-right:10px}
 .dlg-choice.kb .dlg-ci{color:var(--ui-gold)}
 .dlg-choice.kb::before{opacity:1;transform:none}
-.dlg-choice:active{padding-left:32px;padding-right:10px;background:var(--kit-tan-m)}
+.dlg-choice:active{padding-left:32px;padding-right:10px;--fill:var(--kit-tan-m)}
 .dlg-choice .em{color:var(--ui-gold);font-weight:700}
 @media (hover:hover) and (pointer:fine){
-  .dlg-choice:hover{color:var(--ui-gold);background:var(--kit-cream);padding-left:32px;padding-right:10px}
+  .dlg-choice:hover{color:var(--ui-gold);--fill:var(--ui-hover);padding-left:32px;padding-right:10px}
   .dlg-choice:hover .dlg-ci{color:var(--ui-gold)}
   .dlg-choice:hover::before{opacity:1;transform:none}
-  .dlg-choice:hover:active{background:var(--kit-tan-m)}
+  .dlg-choice:hover:active{--fill:var(--kit-tan-m)}
 }
 
 /* ---------------- Centered content modal ---------------- */
@@ -456,6 +466,8 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 }
 @media (hover:hover) and (pointer:fine){
   .pn-tag:hover{transform:translateY(-2px);border-image-source:var(--kit-chip-gold);background-color:var(--kit-gold)}
+  /* the strip the tag lifts off still counts as the tag, or it drops and lifts under a still pointer */
+  .pn-tag:hover::after{content:"";position:absolute;left:-2px;right:-2px;top:100%;height:4px}
 }
 
 /* ===== About ===== */
@@ -497,9 +509,8 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
    untouched — blue stays blue, purple stays purple, at full strength. */
 .xp-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);--fx-color:var(--pc);
   display:flex;gap:16px;padding:16px 12px;margin:0;
-  border-top:2px solid var(--ui-rule);background-clip:padding-box;
-  animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd);
-  transition:background-color .2s ease}
+  border-top:2px solid var(--ui-rule);
+  animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd)}
 /* Every entry is the same: a 2px rule, 16px, the content, 16px. The list is
    closed by one more rule, so the first and the last entry are framed like the
    ones between them. */
@@ -516,7 +527,8 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 
 .xp-period{margin-left:auto;font-family:'Silkscreen',monospace;font-size:9.5px;line-height:12px;letter-spacing:.4px;
   color:var(--ui-ink-soft);white-space:nowrap}
-.xp-company{font-size:14px;line-height:18px;font-weight:600;color:var(--ui-gold-ink);margin:2px 0 6px}
+.xp-company{font-size:14px;line-height:18px;font-weight:600;color:var(--ui-gold-ink);margin:2px 0 6px;
+  transition:color .2s ease}
 .xp-desc{margin:0;font-size:14.5px;line-height:22px;color:var(--ui-ink-soft);max-width:56ch}
 
 /* ===== Projects ===== */
@@ -534,9 +546,8 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 .pj-list{list-style:none;margin:0;padding:0}
 .pj-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);--fx-color:var(--pc);
   display:flex;gap:16px;padding:16px 12px;margin:0;
-  border-top:2px solid var(--ui-rule);background-clip:padding-box;
-  animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd);
-  transition:background-color .2s ease}
+  border-top:2px solid var(--ui-rule);
+  animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd)}
 .pj-num{flex:none;width:30px;padding-top:4px;font-family:'Silkscreen',monospace;font-size:13px;line-height:16px;
   color:var(--ui-gold-ink);letter-spacing:.5px;font-variant-numeric:tabular-nums;
   transition:color .2s ease}
@@ -589,24 +600,19 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 
 /* ===== Window hover + press feedback =====
    Hover only where a pointer can actually hover — on touch a tap would leave
-   these stuck on. Rows answer with three things at once: a tint, an accent
-   bar that grows from the row's own colour, and the logo leaning in. */
+   these stuck on. A row answers with its tint, a wave through the letters of its
+   title, and the logo leaning in. */
 /* The highlight of an entry is one band: it starts under the entry's rule and
-   ends on the next one, in every row. The accent bar is the band's left edge —
-   4px wide, the band's full height (it is positioned on the row's padding box,
-   which is exactly the band). Nothing in a row is rotated or scaled: the logo is
-   a pixel frame, and a turned pixel frame gets ragged edges. Offsets are whole
-   art pixels (2px). */
-.xp-row,.pj-row{position:relative}
-.xp-row::before,.pj-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;
-  background:var(--pc);transform:scaleY(0);opacity:0;
-  transition:transform .18s var(--motion-ease-out),opacity .14s ease-out}
+   ends on the next one, in every row. Nothing in a row is rotated or scaled: the
+   logo is a pixel frame, and a turned pixel frame gets ragged edges. Offsets are
+   whole art pixels (2px). */
+.xp-row,.pj-row{--fill:var(--ui-row);background:var(--fill) padding-box;transition:--fill .2s ease}
 .xp-body,.pj-body,.pj-num{transition:transform .2s var(--motion-ease-out),color .2s ease-out}
 @media (hover:hover) and (pointer:fine){
   .pn-title:hover .ltr,.ab-name:hover .ltr{transform:translateY(-2px);color:var(--ui-gold)}
-  .ab-photo:hover{transform:translateY(-2px)}
-  .xp-row:hover,.pj-row:hover{background-color:color-mix(in srgb, var(--pc) 9%, var(--kit-cream))}
-  .xp-row:hover::before,.pj-row:hover::before{transform:scaleY(1);opacity:1}
+  /* asked of the hero, which stays put: a photo that lifts off the pointer drops, and lifts again */
+  .ab-hero:hover .ab-photo{transform:translateY(-2px)}
+  .xp-row:hover,.pj-row:hover{--fill:color-mix(in srgb,var(--pc) 9%,var(--ui-hover))}
   .xp-row:hover .xp-body,.pj-row:hover .pj-body{transform:translateX(2px)}
   .xp-row:hover .xp-logo,.pj-row:hover .pj-logo{transform:translateY(-2px)}
   .xp-row:hover .xp-role .ltr,.pj-row:hover .pj-title .ltr{transform:translateY(-2px);color:var(--pc-ink)}
@@ -940,9 +946,8 @@ body.touch #toasts{bottom:150px} /* clear the action button */
   .toast.in .toast-ic{animation:none}
   :where(button:not(:disabled)):active{transform:none}
   .dlg-choice,.dlg-choice:hover,.dlg-choice.kb,.dlg-choice::before,
-  .pn-tag:hover,.ab-photo:hover,.ct-link:hover .ct-go,
+  .pn-tag:hover,.ab-hero:hover .ab-photo,.ct-link:hover .ct-go,
   .xp-row:hover .xp-logo,.pj-row:hover .pj-logo,.xp-row:hover .xp-body,.pj-row:hover .pj-body,
   .tr-row.got:hover .tr-badge,.tr-row.got:hover .tr-tick,
   .pn-title:hover .ltr,.ab-name:hover .ltr,.pj-row:hover .pj-title .ltr,.xp-row:hover .xp-role .ltr{transform:none}
-  .xp-row::before,.pj-row::before{transition:opacity .15s ease-out;transform:none}
 }
