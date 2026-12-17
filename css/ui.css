@@ -589,6 +589,11 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 .pj-foot{margin:16px 12px 0;font-size:14.5px;line-height:22px;color:var(--ui-ink-soft);
   animation:pnRise .4s var(--motion-ease-out) .21s both}
 .pj-foot .pj-src{font-size:inherit;line-height:inherit;white-space:nowrap}
+/* a laptop 768px tall: the rows close up by 8px each, so the three rows and the foot line fit with no scroll */
+@media (max-height:800px) and (min-width:561px){
+  .pj-row{padding-block:12px}
+  .pj-foot{margin-top:12px}
+}
 /* text for screen readers only */
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
@@ -676,6 +681,9 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
     .pj-shot img{height:round(down,calc((100cqi - 18px) * .625),2px)}
   }
   .pj-needs{flex-basis:100%;margin-inline-start:0}
+  /* the pictures span the sheet, so the close button gets a strip of its own: no picture slides under it */
+  #panel[data-kind="projects"] #panelInner{margin-top:36px;padding-top:0}
+  #panel[data-kind="projects"] .panel-card::before{top:36px}
 }
 @media(max-width:430px){
   .ab-hero{flex-direction:column;align-items:flex-start;gap:14px}
