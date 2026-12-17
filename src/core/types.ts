@@ -148,6 +148,8 @@ export interface Owner {
   phoneDisplay: string;
   linkedin: string;
   instagram: string;
+  github: string;
+  resume: string;
 }
 
 export interface Fact {

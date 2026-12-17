@@ -9,7 +9,7 @@
    smallest of: a comfortable max, what the row layout leaves beside the
    300px panel, and what the viewport height allows at this aspect. */
 .pool-wrap.pl3d .pl-stage{position:relative;display:block;aspect-ratio:1.59;
-  width:min(900px,calc(96vw - 396px),calc((100vh - 170px)*1.59));
+  width:min(900px,calc(96vw - 396px),calc((var(--act-h) - 122px)*1.59));
   cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none;
   -webkit-tap-highlight-color:transparent;
   background:radial-gradient(ellipse at 50% 45%,#141a22 0%,#06080c 72%)}
@@ -57,7 +57,7 @@
    grid here (the 3D camera reads the stage's real size, so the picture is the
    same). Kept last so it wins over every variant above. */
 @supports (width:round(down,10px,2px)){
-  .pool-wrap.pl3d .pl-stage{--ar:1.59;--w:min(900px,calc(96vw - 396px),calc((100vh - 170px)*1.59))}
+  .pool-wrap.pl3d .pl-stage{--ar:1.59;--w:min(900px,calc(96vw - 396px),calc((var(--act-h) - 122px)*1.59))}
   @media(max-width:760px){
     .pool-wrap.pl3d .pl-stage{--w:min(calc(96vw - 58px),calc((100svh - 110px)*1.59))}
   }

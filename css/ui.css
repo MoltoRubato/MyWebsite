@@ -111,6 +111,8 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
    pixel type, and 97% of a pixel grid is a blur. */
 :where(button:not(:disabled)):active{transform:translateY(2px)}
 :where(button,a,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+/* no ring after a click or tap, whatever key comes next (src/main.ts) */
+.by-pointer :is(button,a,[tabindex],input[type=range]):focus-visible{outline:none!important}
 /* on the tan and cream fields gold has no contrast — use the dark ink there */
 .px-window,.px-card,.px-plate,.px-ornate,.panel-card,.dlg-main,.dlg-choices,.chess-wrap,.mz-wrap,.pool-wrap,.wk-wrap{--focus-ring:var(--ui-ink)}
 
@@ -150,7 +152,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   border-style:solid;border-color:transparent;border-width:8px 10px 10px 8px;border-radius:0;box-shadow:none;
   border-image:var(--kit-lcd) 8 10 10 8 fill;background:var(--kit-outline) padding-box;image-rendering:pixelated}
 /* Dark plate: hints and consoles. */
-.px-dark,#hint,.jk-deck,.wk-hint{
+.px-dark,#hint,#lookHint,.jk-deck,.wk-hint{
   border:8px solid transparent;border-radius:0;box-shadow:none;border-image:var(--kit-dark) 8 fill;
   background:var(--kit-brown) padding-box;image-rendering:pixelated;color:var(--cream)}
 /* Sign: room nameplates and the map's title. The posted frame of the result
@@ -200,6 +202,8 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   :is(.px-btn,.ctl-btn,.diff-btn,.col-btn,.cs-promo-btn,.pl-tk,.load-enter,.panel-close,.dlg-close,.chess-x,.ct-link):not(:disabled):hover{
     border-image-source:var(--b-hover)}
 }
+/* these two stand on the scene, where the ring is gold: Tab lights them instead */
+:is(.load-enter,#actBtn):focus-visible{outline:none;border-image-source:var(--b-hover)}
 /* latched: the chosen option sits half-down in gold */
 .px-btn.on,.col-btn.active,.pl-tk.active{border-width:6px 4px 8px;border-image:var(--kit-btn-gold-half) 6 4 8 4 fill}
 /* pressed (.pk-hit: poker flashes it for a key press) */
@@ -277,7 +281,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 .ic-question{--ic:24}.ic-up{--ic:25}.ic-minus{--ic:26}.ic-lock{--ic:27}.ic-ffwd{--ic:28}.ic-people{--ic:29}
 .ic-podium{--ic:30}.ic-sliders{--ic:31}.ic-stop{--ic:32}.ic-linkedin{--ic:33}.ic-instagram{--ic:34}.ic-phone{--ic:35}
 .ic-crown{--ic:36}.ic-paw{--ic:37}.ic-skull{--ic:38}.ic-note{--ic:39}.ic-map{--ic:40}.ic-star{--ic:41}
-.ic-sofa{--ic:42}.ic-dumbbell{--ic:43}.ic-gamepad{--ic:44}.ic-ext{--ic:45}
+.ic-sofa{--ic:42}.ic-dumbbell{--ic:43}.ic-gamepad{--ic:44}.ic-ext{--ic:45}.ic-github{--ic:46}.ic-resume{--ic:47}
 .px-ic.rust{--ic-row:1}.px-ic.light{--ic-row:2}
 /* colour sprites from the same atlas */
 .px-star,.px-star-s,.px-tick,.px-x{display:inline-block;flex:none;background:var(--kit-atlas) no-repeat;image-rendering:pixelated;font-size:0}
@@ -368,13 +372,14 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 }
 
 /* ---------------- Centered content modal ---------------- */
+/* Under the header, which stays lit: its links go from one window to the next. */
 /* Choreography (header.ts only toggles .in — everything here is CSS):
      scrim   fades with the card, same family, so they read as one surface
      card    LEAD — rises 26px on the spring; exit is a short 8px ease-out drop
      title   letters settle as the card lands
      rows    SUPPORT — rise 10px in a wave with shrinking gaps (see --sd below)
    Base rules are the exit; `.in` carries the enter. */
-#panelScrim{position:absolute;inset:0;z-index:34;background:rgba(8,7,5,.5);opacity:0;
+#panelScrim{position:absolute;inset:var(--hd-h) 0 0;z-index:39;background:rgba(8,7,5,.5);opacity:0;
   transition:opacity .17s ease-out;backdrop-filter:blur(3px)}
 #panelScrim.in{opacity:1;transition-duration:.26s}
 
@@ -382,16 +387,16 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
    9-slice frame parked on half a pixel is drawn soft, so the padding is rounded
    to the 2px art grid and takes up the odd pixel of an odd-sized viewport: what
    is left to share out around the card is always even. */
-#panel{--pp:clamp(14px,4vh,40px);position:absolute;inset:0;z-index:35;display:grid;place-items:center;padding:var(--pp);
+#panel{--pp:clamp(12px,2.6vh,28px);position:absolute;inset:var(--hd-h) 0 0;z-index:40;display:grid;place-items:center;padding:var(--pp);
   opacity:0;pointer-events:none;transition:opacity .15s ease-out}
 @supports (width:round(down,10px,2px)){
-  #panel{--pp:clamp(14px,round(down,4vh,2px),40px);
+  #panel{--pp:clamp(12px,round(down,2.6vh,2px),28px);
     padding:var(--pp) calc(var(--pp) + mod(100vw,2px)) calc(var(--pp) + mod(100dvh,2px)) var(--pp)}
 }
 #panel.in{opacity:1;pointer-events:auto;transition-duration:.2s}
 
-.panel-card{position:relative;width:min(620px,100%);min-width:0;max-height:min(840px,92dvh);
-  max-height:min(840px,round(down,92dvh,2px));
+.panel-card{position:relative;width:min(620px,100%);min-width:0;--max-h:calc(100dvh - var(--hd-h) - 2*var(--pp));max-height:min(840px,var(--max-h));
+  max-height:min(840px,round(down,var(--max-h),2px));
   display:flex;flex-direction:column;
   transform:translateY(8px) scale(.985);
   transition:transform .17s var(--motion-ease-out);
@@ -628,9 +633,9 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
      fits behind the dynamic toolbar); a fixed dvh height makes short pages
      (Contact) match tall ones (Experience). content scrolls inside #panelInner.
      safe-area insets keep the card clear of notches/home indicator. */
-  #panel{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
-                 max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
-  .panel-card{height:min(840px,92dvh);height:min(840px,round(down,92dvh,2px));max-height:92dvh}
+  #panel{--pb:max(12px,env(safe-area-inset-bottom));
+    padding:12px max(12px,env(safe-area-inset-right)) var(--pb) max(12px,env(safe-area-inset-left))}
+  .panel-card{--max-h:calc(100dvh - var(--hd-h) - 12px - var(--pb));height:min(840px,var(--max-h));height:min(840px,round(down,var(--max-h),2px))}
   #panelInner{padding:12px 8px 12px}
   .pn-title{font-size:27px;line-height:30px}
   .ab-photo{width:96px;height:96px}
@@ -657,7 +662,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
    so a tall window (e.g. the step sequencer) scrolls from the top instead of
    clipping. Applies on desktop AND mobile — no separate breakpoint needed.
    touch-action:pan-y re-enables vertical drag over the touch-action:none body. */
-#activity{position:absolute;inset:0;z-index:38;display:flex;flex-direction:column;align-items:center;
+#activity{position:absolute;inset:auto 0 0;height:var(--act-h);z-index:38;display:flex;flex-direction:column;align-items:center;
   overflow-y:auto;overflow-x:hidden;background:rgba(6,9,15,.72);backdrop-filter:blur(4px);
   opacity:0;transition:opacity .16s ease-out;padding:16px 0;
   touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
@@ -673,11 +678,15 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 #activityInner{margin:auto 0;flex:none;max-width:96vw;outline:none;
   transform:translateY(8px) scale(.985);transition:transform .17s var(--motion-ease-out)}
 #activity.in #activityInner{transform:translateY(0) scale(1);animation:actCard .54s var(--motion-spring) backwards}
+/* (a small screen: the game has all of it, over the header) */
+@media(max-width:760px),(max-height:599px){ #activity{z-index:44} }
+@media(min-width:761px){ #activity{padding-block:4px} }
 /* Whole pixels, as for the header windows: the window is centred, so its size
    and the room around it are kept even (2px art grid). Width is rounded on the
    holder (its one child fills it), height on the window itself. */
 @supports (width:round(down,10px,2px)){
-  #activity{padding:16px mod(100vw,2px) calc(16px + mod(100dvh,2px)) 0}
+  #activity{padding-inline-end:mod(100vw,2px);padding-bottom:calc(16px + mod(100dvh,2px))}
+  @media(min-width:761px){ #activity{padding-bottom:calc(4px + mod(100dvh,2px))} }
   #activityInner{max-width:round(down,96vw,2px)}
 }
 @supports (width:calc-size(auto,size)){
@@ -702,22 +711,27 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
    Position stays on `transform`/`animation` as style.css set it — the enter
    and exit ride on the independent `translate` / `scale` properties. */
 /* both are centred by layout (style.css), so the scale grows from their middle */
-#roomLabel,#hint{transform-origin:50% 50%}
+#roomLabel,#hint,#lookHint{transform-origin:50% 50%}
 #roomLabel{translate:0 -10px;scale:.94;transform:none;
   transition:opacity .18s ease-out,translate .2s var(--motion-ease-out),scale .2s var(--motion-ease-out)}
 #roomLabel.show{translate:0 0;scale:1;transform:none;
   transition:opacity .2s ease-out,translate .5s var(--motion-spring),scale .5s var(--motion-spring)}
 /* .hidden is display:none !important site-wide; the hint keeps its box so it
    can fade — visibility takes it out of the accessibility tree instead */
-#hint.hidden{display:flex !important;visibility:hidden;opacity:0;translate:0 8px;scale:.95;
+:is(#hint,#lookHint).hidden{display:flex !important;visibility:hidden;opacity:0;translate:0 8px;scale:.95;
   transition:opacity .13s ease-out,translate .14s var(--motion-ease-out),scale .14s var(--motion-ease-out),visibility 0s .14s}
-#hint{opacity:1;translate:0 0;scale:1;
+#hint,#lookHint{opacity:1;translate:0 0;scale:1;
   transition:opacity .16s ease-out,translate .42s var(--motion-spring),scale .42s var(--motion-spring)}
 /* the prompt is centred at its text's width: a whole, even width keeps its
    frame and key on whole pixels (the rounding, under 2px, trails the text) */
 @supports (width:calc-size(fit-content,size)){
-  #hint{width:calc-size(fit-content,round(up,size,2px))}
+  #hint,#lookHint{width:calc-size(fit-content,round(up,size,2px))}
 }
+
+/* one row above the prompt for what you stand next to, when both are up */
+body:not(.touch) #hint:not(.hidden)~#lookHint:not(.hidden){translate:0 -52px}
+/* by touch the left of the screen walks and the right of it turns the view: the hint is on the side it is about */
+body.touch #lookHint{left:auto;right:14px;bottom:132px}
 
 /* ---------------- Touch controls ---------------- */
 #touch{position:absolute;inset:0;z-index:10;pointer-events:none;display:none}
@@ -744,7 +758,7 @@ body.touch #touch{display:block}
   pointer-events:none;opacity:0;transition:opacity .12s ease}
 #joyZone.on #joystick{opacity:.94}
 #joyKnob{position:absolute;left:50%;top:50%;width:52px;height:48px;margin:-24px 0 0 -26px;
-  background:var(--kit-atlas) 0 -128px/1840px 184px no-repeat;image-rendering:pixelated;will-change:transform}
+  background:var(--kit-atlas) 0 -128px/1920px 184px no-repeat;image-rendering:pixelated;will-change:transform}
 #actBtn{position:absolute;right:24px;bottom:42px;width:72px;height:74px;padding:0;font-size:0;pointer-events:auto;touch-action:none}
 #actBtn::before{content:"";display:block;width:20px;height:20px;margin:0 auto;
   background:var(--kit-atlas) -60px 0 no-repeat;image-rendering:pixelated}
@@ -939,9 +953,11 @@ body.touch #toasts{bottom:150px} /* clear the action button */
   .xp-row,.pj-row,.ct-row,.tr-row,.tr-summary,.tr-bar span,.tr-row.got .tr-tick,.jr-sec,
   .pj-soon,.pj-dog,.pn-title .ltr,.ab-name .ltr,.pn-tag,.load-card,.load-enter{animation:none !important}
   .dlg-next,.dlg-next.show{transform:none}
-  #roomLabel,#roomLabel.show,#hint,#hint.hidden{translate:none;scale:none;
+  #roomLabel,#roomLabel.show,#hint,#hint.hidden,#lookHint,#lookHint.hidden{translate:none;scale:none;
     transition:opacity .15s ease-out,visibility 0s .15s}
-  #hint{transition:opacity .15s ease-out}
+  #hint,#lookHint{transition:opacity .15s ease-out}
+  #lookHint .hint-key{animation:none}
+  body:not(.touch) #hint:not(.hidden)~#lookHint:not(.hidden){bottom:86px}
   .toast,.toast.in{transform:none;transition:opacity .2s ease-out}
   .toast.in .toast-ic{animation:none}
   :where(button:not(:disabled)):active{transform:none}

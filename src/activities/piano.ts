@@ -16,7 +16,7 @@ import { pick } from "../core/util";
 import { asset } from "../asset";
 import * as MUSIC from "./music";
 import * as P from "../progress";
-import { openOverlay, closeOverlay, isOverlayOpen, startLoop, type LoopHandle } from "./base";
+import { openOverlay, closeOverlay, isOverlayOpen, overlayHeight, startLoop, type LoopHandle } from "./base";
 import { animate, prefersReducedMotion, EASE_OUT, SPRING } from "../fx";
 
 interface OpenOpts {
@@ -303,7 +303,7 @@ function fitKbd(): void {
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   const nat = kbdNativeW();
   const availW = wrap.clientWidth - 18; // the stage's bezel: 8px on the left, 10px on the right
-  const availH = Math.max(150, window.innerHeight * 0.4);
+  const availH = Math.max(150, overlayHeight() * 0.4);
   kscale = Math.max(1, Math.min(Math.floor((availW * dpr) / nat), Math.floor((availH * dpr) / KBD_H)));
   const size = (c: HTMLCanvasElement, h: number): void => {
     c.width = nat * kscale;
@@ -539,7 +539,7 @@ export function open(opts?: OpenOpts): void {
   ensureSamples();
   MUSIC.duckBg();
   MUSIC.setLive(true);
-  openOverlay(shell(touch));
+  openOverlay(shell(touch), close);
   kbd = document.getElementById("pnKbd") as HTMLCanvasElement;
   kctx = kbd.getContext("2d");
   roll = document.getElementById("pnRoll") as HTMLCanvasElement;

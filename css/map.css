@@ -11,7 +11,7 @@
 /* Centred by the grid. The padding takes up the odd pixel of an odd-sized
    viewport, so what is shared out around the window is even and its 9-slice
    frame lands on whole pixels (same trick as #panel). */
-#mapModal{--pp:8px;position:absolute;inset:0;z-index:40;display:grid;place-items:center;padding:var(--pp);
+#mapModal{--pp:8px;position:absolute;inset:var(--hd-h) 0 0;z-index:41;display:grid;place-items:center;padding:var(--pp);
   background:rgba(6,9,15,.62);backdrop-filter:blur(3px);
   opacity:0;pointer-events:none;transition:opacity .16s ease-out}
 @supports (width:round(down,10px,2px)){

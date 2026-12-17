@@ -549,7 +549,7 @@ export function openJukebox(opts?: OpenOpts): void {
   jkClose = opts?.onClose ?? null;
   ensureAC();
   preloadTracks(); // warm all tracks so picking one is instant
-  openOverlay(jukeboxShell());
+  openOverlay(jukeboxShell(), closeJukebox);
   buildJukeTracks();
   onChange = () => refreshJuke(false);
   (document.getElementById("jkClose") as HTMLElement).onclick = closeJukebox;
@@ -750,7 +750,7 @@ export function openBeatpad(opts?: OpenOpts): void {
   bpClose = opts?.onClose ?? null;
   ensureAC();
   loadDrums(); // lazy: kit samples fetch on first open only
-  openOverlay(beatpadShell());
+  openOverlay(beatpadShell(), closeBeatpad);
   duckForPad(); // fade the jukebox music out
   buildPad(true); // hydrate the auto-saved pattern
   wireBeat();

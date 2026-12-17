@@ -5,8 +5,9 @@
    ============================================================ */
 import { CONTENT as C } from "./content";
 import * as MAP from "./map";
-import { cheer } from "./fx";
+import { animate, cheer, EASE_OUT, prefersReducedMotion } from "./fx";
 import { trophiesHTML as trophiesPanelHTML, wireTrophies } from "./journal";
+import { dismissOverlay, holdOverlay, isOverlayOpen } from "./activities/base";
 import type { GameApi, PanelKey } from "./core/types";
 
 const header = document.getElementById("siteHeader") as HTMLElement;
@@ -29,6 +30,8 @@ const ICON: Record<string, string> = {
   phone: '<i class="px-ic ic-phone" aria-hidden="true"></i>',
   linkedin: '<i class="px-ic ic-linkedin" aria-hidden="true"></i>',
   instagram: '<i class="px-ic ic-instagram" aria-hidden="true"></i>',
+  github: '<i class="px-ic ic-github" aria-hidden="true"></i>',
+  resume: '<i class="px-ic ic-resume" aria-hidden="true"></i>',
 };
 
 // Split a (trusted, content.ts-authored) heading into per-letter spans so CSS
@@ -109,6 +112,8 @@ function contactHTML(): string {
     { ic: "mail", label: "Email", val: o.email, href: "mailto:" + o.email, pc: "#e7a33e" },
     { ic: "phone", label: "Phone", val: o.phoneDisplay, href: "tel:" + o.phoneIntl, pc: "#69b06a" },
     { ic: "linkedin", label: "LinkedIn", val: "kerui-huang", href: o.linkedin, ext: true, pc: "#3d7dc4" },
+    { ic: "github", label: "GitHub", val: "MoltoRubato", href: o.github, ext: true, pc: "#5b5f78" },
+    { ic: "resume", label: "Resume", val: "PDF, one page", href: o.resume, ext: true, pc: "#c9603c" },
     { ic: "instagram", label: "Instagram", val: "@itsryianx", href: o.instagram, ext: true, pc: "#d6449b" },
   ].map((r, i) => `
       <li class="ct-row" style="--d:${0.06 + i * 0.05}s;--pc:${r.pc}">
@@ -128,6 +133,18 @@ const RENDER: Record<PanelKey, () => string> = { about: aboutHTML, experience: e
 // The trophies panel has no Content entry, so kickers live here, not on C.
 const PANEL_KICKER: Record<PanelKey, string> = { about: "About", experience: "Experience", projects: "Projects", contact: "Contact", trophies: "Trophies" };
 let panelHideTimer: ReturnType<typeof setTimeout> | null = null;
+/** The window that is open, if any. */
+let openKind: PanelKey | null = null;
+let mapIsOpen = false;
+
+/** The header stays in view over every window: light the control of the one that is open. */
+function syncNav(): void {
+  header.querySelectorAll<HTMLElement>(".hd-link").forEach((b) => {
+    if (b.dataset.nav === openKind) b.setAttribute("aria-current", "true");
+    else b.removeAttribute("aria-current");
+  });
+  header.querySelector('[data-nav="map"]')?.setAttribute("aria-pressed", String(mapIsOpen));
+}
 
 // bottom-edge fade: shown only while there is more content below the fold
 function updatePanelFade(): void {
@@ -138,11 +155,18 @@ function updatePanelFade(): void {
 
 export function openPanel(kind: PanelKey): void {
   const render = RENDER[kind];
-  if (!render) return;
+  if (!render || kind === openKind) return;
   if (panelHideTimer) {
     clearTimeout(panelHideTimer);
     panelHideTimer = null;
   }
+  MAP.close();
+  // from one window straight to the next: the card stays where it is and only what is in it changes
+  const card = panel.querySelector<HTMLElement>(".panel-card")!;
+  const from = openKind ? card.offsetHeight : 0;
+  openKind = kind;
+  syncNav();
+  holdOverlay(true); // a game that is open waits behind the window
   panelInner.innerHTML = render();
   if (kind === "trophies") wireTrophies(panelInner, updatePanelFade);
   requestAnimationFrame(updatePanelFade);
@@ -156,12 +180,19 @@ export function openPanel(kind: PanelKey): void {
     panel.classList.add("in");
     scrim.classList.add("in");
   });
-  // confetti off the top corners once the card has landed
-  setTimeout(() => cheer(panel.querySelector(".panel-card")!), 250);
   game?.pause(true);
+  if (from) {
+    const to = card.offsetHeight;
+    if (from !== to && !prefersReducedMotion()) animate(card, [{ height: `${from}px` }, { height: `${to}px` }], { duration: 260, easing: EASE_OUT });
+    return;
+  }
+  // confetti off the top corners once the card has landed
+  setTimeout(() => cheer(card), 250);
 }
 export function closePanel(): void {
-  if (panel.classList.contains("hidden")) return;
+  if (!openKind) return;
+  openKind = null;
+  syncNav();
   panel.classList.remove("in");
   scrim.classList.remove("in");
   panel.setAttribute("aria-hidden", "true");
@@ -171,13 +202,15 @@ export function closePanel(): void {
     scrim.classList.add("hidden");
     panelHideTimer = null;
   }, 360);
-  game?.pause(false);
+  holdOverlay(false);
+  game?.pause(isOverlayOpen());
 }
 
 // ---------- map ----------
 // The map lives in map.ts. It is opened through the header because the nav
 // button is here and game.ts reaches it the same way (the M key).
 export function openMap(): void {
+  closePanel();
   MAP.open();
 }
 export function closeMap(): void {
@@ -204,8 +237,15 @@ export function init(g: GameApi): void {
     sp.innerHTML = lettersHTML(label);
   });
   panelInner.addEventListener("scroll", updatePanelFade, { passive: true });
+  // a click or tap leaves the keys with the game: a button that kept the focus would
+  // take the next Enter or Space. (Tab still reaches every button.)
+  header.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    const held = document.activeElement;
+    if (held instanceof HTMLElement && header.contains(held)) held.blur();
+  });
   document.querySelectorAll<HTMLElement>("[data-nav]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
+    btn.addEventListener("click", () => {
       const k = btn.getAttribute("data-nav");
       if (k === "menu") {
         setMenu(!header.classList.contains("nav-open"));
@@ -215,16 +255,20 @@ export function init(g: GameApi): void {
         openPanel(k);
         setMenu(false);
       } else if (k === "map") {
-        openMap();
+        if (mapIsOpen) closeMap();
+        else openMap();
         setMenu(false);
       } else if (k === "sound") {
         game?.toggleSound(btn);
       } else if (k === "mode") {
+        // (the change is in the room: not behind a window)
+        closePanel();
+        closeMap();
         game?.toggleViewMode();
-        // a click or tap hands the keys back to the game (so Space or Enter does not flip the view again);
-        // a keyboard press keeps its focus
-        if (e.detail > 0) btn.blur();
       } else if (k === "home") {
+        closePanel();
+        closeMap();
+        dismissOverlay();
         game?.travelTo("lounge");
         setMenu(false);
       }
@@ -235,7 +279,11 @@ export function init(g: GameApi): void {
   panel.addEventListener("click", (e) => {
     if (e.target === panel) closePanel();
   });
-  MAP.init(g);
+  MAP.init(g, (open) => {
+    mapIsOpen = open;
+    holdOverlay(open);
+    syncNav();
+  });
   // tapping anywhere outside the header dismisses the open mobile nav
   document.addEventListener("pointerdown", (e) => {
     if (header.classList.contains("nav-open") && !header.contains(e.target as Node)) setMenu(false);

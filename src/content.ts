@@ -14,6 +14,8 @@ export const CONTENT: Content = {
     phoneDisplay: "0481 971 130",
     linkedin: "https://www.linkedin.com/in/kerui-huang/",
     instagram: "https://www.instagram.com/itsryianx/",
+    github: "https://github.com/MoltoRubato",
+    resume: asset("assets/Ryan_Huang_Resume.pdf"),
   },
 
   // ---- Header panels ----

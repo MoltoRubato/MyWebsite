@@ -19,7 +19,7 @@ import * as P from "../progress";
 import * as EV from "../poker/eval";
 import type { Card, HandResult } from "../poker/eval";
 import * as SFX from "../sfx";
-import { openOverlay, closeOverlay, isOverlayOpen, startLoop, type LoopHandle } from "./base";
+import { openOverlay, closeOverlay, isOverlayOpen, overlayHeight, startLoop, type LoopHandle } from "./base";
 
 interface OpenOpts {
   onClose?: () => void;
@@ -738,7 +738,7 @@ const ROOMY_LW = 290; // below this the table is laid out tight (phones)
 function fit(force = false): void {
   if (!cnv) return;
   const dpr = Math.max(1, window.devicePixelRatio || 1);
-  const vw = window.innerWidth, vh = window.innerHeight;
+  const vw = window.innerWidth, vh = overlayHeight();
   const stacked = window.matchMedia("(max-width: 920px)").matches;
   // room the stylesheet leaves for the table (see the layout blocks in css/poker.css)
   const availW = stacked ? Math.min(760, Math.floor(vw * 0.96)) - 36 : Math.min(720, Math.floor(vw * 0.96) - 392);
@@ -1029,7 +1029,7 @@ function resetScene(): void {
 export function open(opts?: OpenOpts): void {
   onClose = opts?.onClose ?? null;
   gen++;
-  openOverlay(shell());
+  openOverlay(shell(), close);
   cnv = document.getElementById("pkTable") as HTMLCanvasElement;
   bctx = cnv.getContext("2d");
   RM = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

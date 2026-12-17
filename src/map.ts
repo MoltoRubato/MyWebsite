@@ -22,6 +22,7 @@ import * as YARD from "./yard";
 import * as L from "./yard/layout";
 import { FISH } from "./yard/fishing";
 import * as G from "./mapgeo";
+import { dismissOverlay, isOverlayOpen } from "./activities/base";
 import type { GameApi, RoomKey } from "./core/types";
 import type { Pt, View } from "./mapgeo";
 
@@ -54,6 +55,7 @@ const closeBtn = document.getElementById("mapClose") as HTMLElement;
 let over: HTMLElement;
 
 let game: GameApi | null = null;
+let onToggle: (open: boolean) => void = () => {};
 let isOpen = false;
 let hideTimer: ReturnType<typeof setTimeout> | null = null;
 let cameFrom: HTMLElement | null = null;
@@ -667,6 +669,7 @@ export function open(): void {
   win.focus({ preventScroll: true });
   document.addEventListener("keydown", onKey, true);
   game?.pause(true);
+  onToggle(true);
 }
 
 export function close(): void {
@@ -691,11 +694,13 @@ export function close(): void {
   if (cameFrom && cameFrom.isConnected) cameFrom.focus({ preventScroll: true });
   else (document.activeElement as HTMLElement | null)?.blur?.();
   cameFrom = null;
-  game?.pause(false);
+  game?.pause(isOverlayOpen());
+  onToggle(false);
 }
 
 function go(place: PlaceKey): void {
   close();
+  dismissOverlay(); // a game left waiting behind the map stays behind
   if (place === "island") game?.goOutside();
   else game?.travelTo(place);
 }
@@ -907,8 +912,10 @@ function snapNear(from?: number): void {
 }
 
 // ---------- wiring ----------
-export function init(g: GameApi): void {
+/** `toggled` hears of every opening and closing (the header lights its map button). */
+export function init(g: GameApi, toggled: (open: boolean) => void): void {
   game = g;
+  onToggle = toggled;
   // the overlay lives in the stage, over the world
   over = document.createElement("div");
   over.className = "wm-over";

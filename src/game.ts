@@ -35,6 +35,7 @@ const stage = document.getElementById("stage") as HTMLElement;
 const veil = document.getElementById("veil") as HTMLElement;
 const roomLabel = document.getElementById("roomLabel") as HTMLElement;
 const hintEl = document.getElementById("hint") as HTMLElement;
+const lookHintEl = document.getElementById("lookHint") as HTMLElement;
 const canvas3d = document.getElementById("game3d") as HTMLCanvasElement;
 const tvTag = document.getElementById("tvTag") as HTMLElement;
 
@@ -98,6 +99,19 @@ let view3dLoad: Promise<View3D | null> | null = null;
 let modeT = 0; // 0 = the 2D picture, 1 = fully in 3D (eased toward the mode)
 let modeFreeze = -1; // dev hook: hold the transition at this point
 const orbit = { yaw: 0, pitch: 0, drag: false };
+/**
+ * As 3D comes on the room swings one way, then the other, and settles: how long (s), how far round and how far
+ * down (radians). At rest the 3D room is the 2D picture, pixel for pixel, so without this the switch seemed to
+ * do nothing.
+ */
+const SWING = { s: 4, yaw: 0.34, pitch: -0.1 };
+let swingT = -1; // seconds into the swing (-1: none)
+/** Set once the visitor has turned the 3D view with a drag: the hint that says so is not shown again. */
+const LOOK_KEY = "ryanworld_looked";
+const LOOK_HINT_S = 12; // how long the hint stays up each time 3D comes on
+const LOOK_PX = 40; // a drag this long has turned the view
+let lookHintT = 0; // seconds of it left
+let lookedPx = saved(LOOK_KEY) ? LOOK_PX : 0;
 
 // ---------- the island outside the front door ----------
 // Both of its modes are drawn by the 3D view: 2D is the same scene as a flat pixel picture.
@@ -170,12 +184,7 @@ function bindInput(): void {
     const Rr = 52; // max knob travel (px) = full deflection
     let pid: number | null = null, ox = 0, oy = 0;
     // the "drag to move" plate shows until the player first walks with the stick, then never again
-    let used = false;
-    try {
-      used = localStorage.getItem(STICK_KEY) === "1";
-    } catch {
-      /* no storage: the plate shows until the first walk this visit */
-    }
+    let used = saved(STICK_KEY) === "1";
     if (used) zone.classList.add("used");
     const setKnob = (dx: number, dy: number): void => {
       knob.style.transform = "translate(" + dx + "px," + dy + "px)";
@@ -196,11 +205,7 @@ function bindInput(): void {
       if (!used && d > Rr * 0.35) {
         used = true;
         zone.classList.add("used");
-        try {
-          localStorage.setItem(STICK_KEY, "1");
-        } catch {
-          /* private mode: hidden for this visit only */
-        }
+        save(STICK_KEY, "1");
       }
     };
     const startJoy = (e: PointerEvent): void => {
@@ -1028,6 +1033,14 @@ function setHintText(txt: string): void {
   hintShown = txt;
   hintEl.querySelector(".hint-text")!.textContent = txt;
 }
+/** "Drag: look around", for anyone who has not yet, while there is a 3D view in front of them to turn. */
+function updateLookHint(dt: number): void {
+  const show =
+    mode === "3d" && modeT > 0.5 && lookedPx < LOOK_PX && lookHintT > 0 &&
+    !intro && !paused && !transitioning && !DIALOGUE.isOpen() && !anyOverlayOpen();
+  if (show) lookHintT -= dt;
+  lookHintEl.classList.toggle("hidden", !show);
+}
 function updateHint(): void {
   if (outside) {
     const txt = !paused && !transitioning && !anyOverlayOpen() ? YARD.hint(player) : null;
@@ -1107,16 +1120,23 @@ function warmView3d(): Promise<boolean> {
     });
   return view3dWarm;
 }
-function savedMode(): string | null {
+function saved(key: string): string | null {
   try {
-    return localStorage.getItem(MODE_KEY);
+    return localStorage.getItem(key);
   } catch {
     return null; // no storage
   }
 }
+function save(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* private mode: it holds for this visit only */
+  }
+}
 /** 3D is the saved choice (or the address asks for it) and this browser can draw it. */
 function wants3d(): boolean {
-  return (savedMode() === "3d" || /[?&]view=3d\b/.test(location.search)) && canRun3d();
+  return (saved(MODE_KEY) === "3d" || /[?&]view=3d\b/.test(location.search)) && canRun3d();
 }
 function loadView3d(): Promise<View3D | null> {
   if (!view3dLoad)
@@ -1158,6 +1178,7 @@ function setMode(m: ViewMode): void {
     if (!canRun3d()) return;
     if (showHitboxes) setHitboxes(false);
     mode = "3d";
+    lookHintT = LOOK_HINT_S;
     syncModeButtons(!view3dReady);
     void warmView3d().then((ok) => {
       if (!ok) mode = "2d"; // could not start: stay in 2D
@@ -1170,17 +1191,14 @@ function setMode(m: ViewMode): void {
     yardCam.yaw = Math.atan2(Math.sin(yardCam.yaw), Math.cos(yardCam.yaw));
     syncModeButtons();
   }
-  try {
-    localStorage.setItem(MODE_KEY, mode);
-  } catch {
-    /* private mode: the choice just does not persist */
-  }
+  save(MODE_KEY, mode);
 }
 /** Ease the 2D <-> 3D transition and cross-fade the two canvases. */
 function stepMode(dt: number): void {
   const want = mode === "3d" && view3d && view3dReady ? 1 : 0;
   if (modeFreeze >= 0 && view3d) modeT = modeFreeze;
   else if (modeT !== want) {
+    if (want && modeT === 0 && !outside && !REDUCED_MOTION && !anyOverlayOpen()) swingT = 0;
     const dur = REDUCED_MOTION ? 0.25 : want ? 1.5 : 0.9;
     modeT = want ? Math.min(1, modeT + dt / dur) : Math.max(0, modeT - dt / dur);
   }
@@ -1191,7 +1209,13 @@ function stepMode(dt: number): void {
   canvas3d.classList.toggle("on", modeT > 0);
   canvas.style.visibility = outside || modeT >= 1 ? "hidden" : "visible";
   stage.classList.toggle("is-3d", modeT >= 0.5);
-  if (!orbit.drag) {
+  if (swingT >= 0) {
+    swingT += dt;
+    const t = Math.min(1, swingT / SWING.s), u = t * t * (3 - 2 * t);
+    orbit.yaw = SWING.yaw * Math.sin(u * Math.PI * 2);
+    orbit.pitch = SWING.pitch * Math.sin(u * Math.PI);
+    if (t === 1 || mode !== "3d" || outside || transitioning) swingT = -1;
+  } else if (!orbit.drag) {
     const k = 1 - Math.exp(-6 * dt);
     orbit.yaw -= orbit.yaw * k;
     orbit.pitch -= orbit.pitch * k;
@@ -1250,7 +1274,7 @@ function bindView3d(): void {
     });
     return;
   }
-  // mouse: wheel zooms, drag peeks around (it springs back on release)
+  // the wheel zooms; a drag, with the mouse or a finger beside the stick, peeks around (it springs back on release)
   canvas3d.addEventListener(
     "wheel",
     (e) => {
@@ -1262,8 +1286,8 @@ function bindView3d(): void {
   );
   let px = 0, py = 0, pid: number | null = null;
   canvas3d.addEventListener("pointerdown", (e) => {
-    // indoors only the mouse peeks around; on the island a finger can turn the camera too
-    if (mode !== "3d" || (e.pointerType !== "mouse" && !outside)) return;
+    if (mode !== "3d") return;
+    swingT = -1; // the view is theirs now, from wherever the swing had it
     pid = e.pointerId;
     px = e.clientX;
     py = e.clientY;
@@ -1281,6 +1305,7 @@ function bindView3d(): void {
       orbit.yaw = Math.max(-0.42, Math.min(0.42, orbit.yaw - (e.clientX - px) * 0.004));
       orbit.pitch = Math.max(-0.2, Math.min(0.24, orbit.pitch + (e.clientY - py) * 0.003));
     }
+    if (lookedPx < LOOK_PX && (lookedPx += Math.abs(e.clientX - px)) >= LOOK_PX) save(LOOK_KEY, "1");
     px = e.clientX;
     py = e.clientY;
   });
@@ -1385,6 +1410,7 @@ function frame(ts: number): void {
       drawnModeT = modeT;
     }
     updateHint();
+    updateLookHint(dt);
     DIALOGUE.tick(ts);
   } catch (err) {
     console.error("frame error", err);

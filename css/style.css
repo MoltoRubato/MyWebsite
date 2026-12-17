@@ -12,8 +12,12 @@
   --night:#10131c;
   --shadow:0 8px 30px rgba(0,0,0,.45);
   --hd-h:60px;
+  /* the height a window has to itself: all of it, or (on a screen with the room for it) what is under the
+     header, which stays in view so that one press goes from any window to the next */
+  --act-h:100dvh;
   font-family:'Pixelify Sans','Courier New',monospace;
 }
+@media(min-width:761px) and (min-height:600px){ :root{--act-h:calc(100dvh - var(--hd-h))} }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;height:100%;background:var(--night);overflow:hidden;color:var(--cream)}
 body{-webkit-font-smoothing:none;touch-action:none;user-select:none;-webkit-user-select:none;
@@ -44,11 +48,16 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 #roomLabel.show{opacity:1;transform:translateY(0)}
 .rl-inner{display:inline-block;padding:0 4px 0 8px;font-size:18px;line-height:20px;font-weight:600;letter-spacing:2px;text-transform:uppercase}
 
-#hint{position:absolute;bottom:34px;left:0;right:0;margin-inline:auto;width:fit-content;z-index:6;
-  display:flex;align-items:center;gap:8px;padding:0 6px 0 0;
-  animation:hintBob 1.6s steps(5,jump-end) infinite}   /* bobs a whole pixel at a time, so the plate stays crisp */
+#hint,#lookHint{position:absolute;bottom:34px;left:0;right:0;margin-inline:auto;width:fit-content;z-index:6;
+  display:flex;align-items:center;gap:8px;padding:0 6px 0 0}
+#hint{animation:hintBob 1.6s steps(5,jump-end) infinite}   /* bobs a whole pixel at a time, so the plate stays crisp */
 @keyframes hintBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 .hint-key{padding:0 4px}
+/* the key cap is dragged to and fro, an art pixel at a time */
+#lookHint{padding:0 6px 0 14px;gap:18px;pointer-events:none}
+#lookHint .hint-key{animation:lookDrag 1.8s steps(1) infinite}
+@keyframes lookDrag{0%,28%,100%{transform:translateX(0)}4%,24%{transform:translateX(-4px)}8%,20%{transform:translateX(-8px)}12%,16%{transform:translateX(-10px)}
+  54%,74%{transform:translateX(4px)}58%,70%{transform:translateX(8px)}62%,66%{transform:translateX(10px)}50%,78%{transform:translateX(2px)}}
 .hint-text{font-size:17px;color:var(--cream)}
 
 #veil{position:absolute;inset:0;background:#0a0c12;opacity:0;pointer-events:none;z-index:30;transition:opacity .42s ease}
@@ -63,24 +72,25 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 
 /* ---------------- Header ---------------- */
 #siteHeader{height:var(--hd-h);flex:0 0 var(--hd-h);display:flex;align-items:center;gap:14px;
-  padding:0 18px;z-index:20;position:relative;
+  padding:0 18px;z-index:42;position:relative;
   background:#161a26 padding-box;
   border:0 solid transparent;border-bottom-width:10px;border-image:var(--kit-divider) 0 2 10 2;image-rendering:pixelated;
   transform:translateY(-100%);transition:transform .6s cubic-bezier(.22,1,.36,1)}
 #siteHeader.in{transform:translateY(0)}
+/* keyboard focus lights a control the way hover does: a ring drawn round it reads as a cheap box */
+#siteHeader button:focus-visible{outline:none}
 .hd-left{display:flex;align-items:center}
 /* the logo mark is a gold kit button: it lights on hover and presses with the logo */
-/* 40px tall like the links, so their focus rings are one height (the 38px mark sits 1px in) */
+/* 40px tall like the links (the 38px mark sits 1px in) */
 .hd-logo{display:flex;align-items:center;gap:10px;height:40px;padding:0 8px 0 0}
 .hd-logo:active{transform:none}
 .hd-logo-mark{box-sizing:border-box;width:38px;height:38px;display:grid;place-items:center;font-size:16px;line-height:16px;color:#33241f;letter-spacing:1px;
   border:solid transparent;border-width:4px 4px 10px;border-image:var(--kit-btn-gold) 4 4 10 4 fill;image-rendering:pixelated}
-.hd-logo:hover .hd-logo-mark{border-image-source:var(--kit-btn-gold-hover)}
+.hd-logo:is(:hover,:focus-visible) .hd-logo-mark{border-image-source:var(--kit-btn-gold-hover)}
 .hd-logo:active .hd-logo-mark{border-width:8px 4px 6px;border-image:var(--kit-btn-gold-down) 8 4 6 4 fill}
 .hd-logo-text{font-size:20px;letter-spacing:1px;color:var(--cream)}
 /* text sets these widths, and text is never a whole number of pixels wide: round
-   them up to the 2px art grid, so everything after them in the bar (the underline,
-   the next link's focus ring) starts on a whole pixel */
+   them up to the 2px art grid, so everything after them in the bar starts on a whole pixel */
 @supports (width:calc-size(max-content,size)){
   .hd-logo-text,.hd-link{width:calc-size(max-content,round(up,size,2px))}
 }
@@ -98,8 +108,8 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
   .hd-link::after{--ul:calc(round(down,100% - 26px,8px) - 2px);
     right:auto;width:var(--ul);left:calc(14px + round(down,(100% - 28px - var(--ul))/2,2px))}
 }
-.hd-link:hover{color:#fff}
-.hd-link:hover::after{clip-path:inset(0)}
+.hd-link:is(:hover,:focus-visible,[aria-current]){color:#fff}
+.hd-link:is(:hover,:focus-visible,[aria-current])::after{clip-path:inset(0)}
 .hd-link:active{transform:translateY(2px)}
 /* letters do a quick staggered hop, stepped so it reads as pixels not physics */
 .hd-link{--fx-color:var(--accent)}
@@ -122,16 +132,13 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 .hd-icon{box-sizing:border-box;width:40px;height:40px;padding:0;display:grid;place-items:center;
   border:solid transparent;border-width:6px 6px 10px;border-image:var(--kit-btn-dark) 14 12 10 12 fill / 14px 12px 10px 12px;image-rendering:pixelated;
   transition:opacity .15s ease-out}
-.hd-icon:hover{border-image-source:var(--kit-btn-dark-hover)}
-.hd-icon:active,#siteHeader.nav-open .hd-burger{border-width:10px 6px 6px;border-image:var(--kit-btn-dark-down) 18 12 6 12 fill / 18px 12px 6px 12px;transform:none}
+.hd-icon:is(:hover,:focus-visible){border-image-source:var(--kit-btn-dark-hover)}
+.hd-icon:active,.hd-icon[aria-pressed="true"],#siteHeader.nav-open .hd-burger{border-width:10px 6px 6px;border-image:var(--kit-btn-dark-down) 18 12 6 12 fill / 18px 12px 6px 12px;transform:none}
 /* 2D / 3D switch: a dark slot with a gold key that slides between the two sides */
 .hd-mode{position:relative;box-sizing:border-box;display:grid;grid-template-columns:1fr 1fr;align-items:center;height:40px;padding:0;
   border:8px solid transparent;border-image:var(--kit-slot) 8 fill;image-rendering:pixelated;
   font:13px 'Silkscreen',monospace;letter-spacing:1px;cursor:pointer}
 .hd-mode:active{transform:none}
-/* keyboard focus lights the key, as hover does (a ring drawn round the slot read as a cheap box) */
-.hd-mode:focus-visible{outline:none}
-.hd-mode:focus-visible .hm-thumb{border-image-source:var(--kit-btn-gold-hover)}
 .hd-mode[disabled]{opacity:.4;cursor:not-allowed}
 /* -4px: the labels sit on the key's face (the top 16px of the key sprite, under
    its 2px outline), with three pixels of gold above and below the letters */
@@ -139,7 +146,7 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 .hm-thumb{position:absolute;top:0;bottom:0;left:0;width:50%;box-sizing:border-box;
   border:solid transparent;border-width:4px 4px 10px;border-image:var(--kit-btn-gold) 4 4 10 4 fill;image-rendering:pixelated;
   transition:transform .32s cubic-bezier(.3,1.35,.5,1)}
-.hd-mode:hover .hm-thumb{border-image-source:var(--kit-btn-gold-hover)}
+.hd-mode:is(:hover,:focus-visible) .hm-thumb{border-image-source:var(--kit-btn-gold-hover)}
 /* pressed: the key goes down with its label, like every other kit button */
 .hd-mode:not([disabled]):active .hm-thumb{border-width:8px 4px 6px;border-image:var(--kit-btn-gold-down) 8 4 6 4 fill}
 .hd-mode:not(.is-3d):not([disabled]):active .hm-opt:nth-of-type(2),.hd-mode.is-3d:not([disabled]):active .hm-opt:nth-of-type(3){top:0}
@@ -159,7 +166,8 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 /* hamburger toggle — desktop hides it (full nav is inline); mobile shows it */
 .hd-burger{display:none}
 
-@media(max-width:760px){
+/* (the whole bar needs 1006px: any narrower and its last buttons were pushed off the edge) */
+@media(max-width:1010px){
   .hd-burger{display:grid}
   /* collapse the inline nav into a dropdown sheet under the header */
   .hd-nav{position:absolute;top:100%;left:0;right:0;margin:0;flex-direction:column;gap:3px;
@@ -170,7 +178,7 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
   #siteHeader.nav-open .hd-nav{opacity:1;transform:none;pointer-events:auto}
   .hd-link{width:100%;padding:14px 14px;font-size:18px}
   .hd-link::after{display:none}
-  .hd-link:active{background:rgba(231,163,62,.16)}
+  .hd-link:is(:active,:focus-visible,[aria-current]){background:rgba(231,163,62,.16)}
 }
 @media(max-width:430px){ .hd-logo-text{display:none} }
 
