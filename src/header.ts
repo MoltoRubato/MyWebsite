@@ -30,6 +30,8 @@ const ICON: Record<string, string> = {
   linkedin: '<i class="px-ic ic-linkedin" aria-hidden="true"></i>',
   instagram: '<i class="px-ic ic-instagram" aria-hidden="true"></i>',
 };
+  github: '<i class="px-ic ic-github" aria-hidden="true"></i>',
+  resume: '<i class="px-ic ic-resume" aria-hidden="true"></i>',
 
 // Split a (trusted, content.ts-authored) heading into per-letter spans so CSS
 // can stagger them. Screen readers get the plain string via aria-label.
@@ -110,6 +112,8 @@ function contactHTML(): string {
     { ic: "phone", label: "Phone", val: o.phoneDisplay, href: "tel:" + o.phoneIntl, pc: "#69b06a" },
     { ic: "linkedin", label: "LinkedIn", val: "kerui-huang", href: o.linkedin, ext: true, pc: "#3d7dc4" },
     { ic: "instagram", label: "Instagram", val: "@itsryianx", href: o.instagram, ext: true, pc: "#d6449b" },
+    { ic: "github", label: "GitHub", val: "MoltoRubato", href: o.github, ext: true, pc: "#5b5f78" },
+    { ic: "resume", label: "Resume", val: "PDF, one page", href: o.resume, ext: true, pc: "#c9603c" },
   ].map((r, i) => `
       <li class="ct-row" style="--d:${0.06 + i * 0.05}s;--pc:${r.pc}">
         <a class="ct-link" href="${r.href}" ${r.ext ? ext : ""}>

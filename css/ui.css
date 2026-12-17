@@ -277,7 +277,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 .ic-question{--ic:24}.ic-up{--ic:25}.ic-minus{--ic:26}.ic-lock{--ic:27}.ic-ffwd{--ic:28}.ic-people{--ic:29}
 .ic-podium{--ic:30}.ic-sliders{--ic:31}.ic-stop{--ic:32}.ic-linkedin{--ic:33}.ic-instagram{--ic:34}.ic-phone{--ic:35}
 .ic-crown{--ic:36}.ic-paw{--ic:37}.ic-skull{--ic:38}.ic-note{--ic:39}.ic-map{--ic:40}.ic-star{--ic:41}
-.ic-sofa{--ic:42}.ic-dumbbell{--ic:43}.ic-gamepad{--ic:44}.ic-ext{--ic:45}
+.ic-sofa{--ic:42}.ic-dumbbell{--ic:43}.ic-gamepad{--ic:44}.ic-ext{--ic:45}.ic-github{--ic:46}.ic-resume{--ic:47}
 .px-ic.rust{--ic-row:1}.px-ic.light{--ic-row:2}
 /* colour sprites from the same atlas */
 .px-star,.px-star-s,.px-tick,.px-x{display:inline-block;flex:none;background:var(--kit-atlas) no-repeat;image-rendering:pixelated;font-size:0}
@@ -744,7 +744,7 @@ body.touch #touch{display:block}
   pointer-events:none;opacity:0;transition:opacity .12s ease}
 #joyZone.on #joystick{opacity:.94}
 #joyKnob{position:absolute;left:50%;top:50%;width:52px;height:48px;margin:-24px 0 0 -26px;
-  background:var(--kit-atlas) 0 -128px/1840px 184px no-repeat;image-rendering:pixelated;will-change:transform}
+  background:var(--kit-atlas) 0 -128px/1920px 184px no-repeat;image-rendering:pixelated;will-change:transform}
 #actBtn{position:absolute;right:24px;bottom:42px;width:72px;height:74px;padding:0;font-size:0;pointer-events:auto;touch-action:none}
 #actBtn::before{content:"";display:block;width:20px;height:20px;margin:0 auto;
   background:var(--kit-atlas) -60px 0 no-repeat;image-rendering:pixelated}
