@@ -172,6 +172,8 @@ const PANEL_KICKER: Record<PanelKey, string> = { about: "About", experience: "Ex
 let panelHideTimer: ReturnType<typeof setTimeout> | null = null;
 /** The window that is open, if any. */
 let openKind: PanelKey | null = null;
+/** What had the keys when the first window opened: they go back to it when the window closes. */
+let opener: HTMLElement | null = null;
 let mapIsOpen = false;
 
 /** The header stays in view over every window: light the control of the one that is open. */
@@ -202,7 +204,12 @@ export function openPanel(kind: PanelKey, focus?: string): void {
   // from one window straight to the next: the card stays where it is and only what is in it changes
   const card = panel.querySelector<HTMLElement>(".panel-card")!;
   const from = openKind ? card.offsetHeight : 0;
+  if (!openKind) {
+    const held = document.activeElement;
+    opener = held instanceof HTMLElement && held !== document.body && !panel.contains(held) ? held : null;
+  }
   openKind = kind;
+  panel.dataset.kind = kind;
   syncNav();
   holdOverlay(true); // a game that is open waits behind the window
   panelInner.innerHTML = render();
@@ -213,7 +220,9 @@ export function openPanel(kind: PanelKey, focus?: string): void {
   panel.classList.remove("hidden");
   // only now: a hidden panel has no box, so scrolling it does nothing
   panelInner.scrollTop = 0;
+  // the keys go into the window: to the called row, or else to Close, the first stop in it
   if (kind === "projects" && focus) callProject(focus);
+  else panelClose.focus({ preventScroll: true });
   scrim.classList.remove("hidden");
   requestAnimationFrame(() => {
     panel.classList.add("in");
@@ -235,6 +244,13 @@ export function closePanel(): void {
   panel.classList.remove("in");
   scrim.classList.remove("in");
   panel.setAttribute("aria-hidden", "true");
+  const back = opener;
+  opener = null;
+  const held = document.activeElement;
+  if (held instanceof HTMLElement && panel.contains(held)) {
+    if (back?.isConnected && back.getClientRects().length) back.focus({ preventScroll: true });
+    else held.blur();
+  }
   if (panelHideTimer) clearTimeout(panelHideTimer);
   panelHideTimer = setTimeout(() => {
     panel.classList.add("hidden");
@@ -325,6 +341,18 @@ export function init(g: GameApi): void {
   scrim.addEventListener("click", closePanel);
   panel.addEventListener("click", (e) => {
     if (e.target === panel) closePanel();
+  });
+  // Tab goes round the window's own controls; what waits behind the scrim is out of reach until it closes
+  panel.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab" || !openKind) return;
+    const stops = [...panel.querySelectorAll<HTMLElement>("a[href],button:not(:disabled),input:not(:disabled),[tabindex]:not([tabindex='-1'])")]
+      .filter((el) => el.getClientRects().length);
+    const first = stops[0], last = stops[stops.length - 1];
+    if (!first || !last) return;
+    if (e.shiftKey && document.activeElement === first) last.focus();
+    else if (!e.shiftKey && document.activeElement === last) first.focus();
+    else return;
+    e.preventDefault();
   });
   MAP.init(g, (open) => {
     mapIsOpen = open;
