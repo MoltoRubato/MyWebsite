@@ -148,7 +148,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   border-image:var(--kit-lcd) 8 10 10 8 fill;background:var(--kit-outline) padding-box;image-rendering:pixelated}
 /* Stage: the same bezel around a game canvas (18px across, 18px down: the
    games' fit() budgets count on it). */
-.px-stage,.wk-left,.rk2 .rk-stage,.pn-stage{
+.px-stage,.wk-left,.rk2 .rk-stage,.pn-stage,.pj-shot{
   border-style:solid;border-color:transparent;border-width:8px 10px 10px 8px;border-radius:0;box-shadow:none;
   border-image:var(--kit-lcd) 8 10 10 8 fill;background:var(--kit-outline) padding-box;image-rendering:pixelated}
 /* Dark plate: hints and consoles. */
@@ -174,7 +174,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   .rl-inner{max-width:calc(100vw - 24px - 44px);font-size:16px;letter-spacing:1.5px;text-wrap:balance}   /* 44px: frame and padding */
 }
 /* Chip: a small label with a one-pixel edge. */
-.px-chip,.pn-tag,.xp-logo,.pj-logo{border:2px solid transparent;border-radius:0;box-shadow:none;
+.px-chip,.pn-tag,.xp-logo{border:2px solid transparent;border-radius:0;box-shadow:none;
   border-image:var(--kit-chip) 2 fill;background:var(--kit-cream) padding-box;image-rendering:pixelated}
 .px-chip.gold,.cs-mat{border:2px solid transparent;border-radius:0;box-shadow:none;
   border-image:var(--kit-chip-gold) 2 fill;background:var(--kit-gold) padding-box;image-rendering:pixelated;color:var(--ui-ink)}
@@ -537,7 +537,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 .xp-desc{margin:0;font-size:14.5px;line-height:22px;color:var(--ui-ink-soft);max-width:56ch}
 
 /* ===== Projects ===== */
-/* nothing listed yet: Mimi sits on the rule, breathing, wagging and blinking in the order of her room sequence
+/* nothing listed: Mimi sits on the rule, breathing, wagging and blinking in the order of her room sequence
    (PET.dog in sprites.ts, 0.2 s a tick), her sheet drawn at three times its size */
 .pj-soon{display:flex;justify-content:center;border-bottom:2px solid var(--ui-rule);
   animation:pnRise .4s var(--motion-ease-out) .14s both}
@@ -548,42 +548,50 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   45.833%{background-position-x:0px} 50%{background-position-x:-288px} 54.167%{background-position-x:-192px} 58.333%{background-position-x:-288px} 62.5%{background-position-x:-192px}
   66.667%{background-position-x:0px} 75%{background-position-x:-384px} 79.167%{background-position-x:0px} 83.333%{background-position-x:-192px}
 }
+/* A row: the screenshot in the stage bezel (226x148: a 208x130 picture and the 18px frame), and beside it
+   the name, what it needs, one line and the button. The button's box (::after) covers the whole row, so the
+   row opens the project; Source sits above it. The button's base lines up with the bezel's when the line is
+   short. On a phone the picture spans the row and the text runs under it. */
 .pj-list{list-style:none;margin:0;padding:0}
-.pj-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);--fx-color:var(--pc);
-  display:flex;gap:16px;padding:16px 12px;margin:0;
+/* --pc-ink is darker here than in Experience: the name is 18px regular, and on the lit tint it needs 4.5:1 */
+.pj-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.38) c h);--fx-color:var(--pc);
+  position:relative;container-type:inline-size;
+  display:grid;grid-template-columns:226px 1fr;column-gap:16px;padding:16px 12px;margin:0;
   border-top:2px solid var(--ui-rule);
   animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd)}
-.pj-num{flex:none;width:30px;padding-top:4px;font-family:'Silkscreen',monospace;font-size:13px;line-height:16px;
-  color:var(--ui-gold-ink);letter-spacing:.5px;font-variant-numeric:tabular-nums;
-  transition:color .2s ease}
-
-.pj-logo{flex:none;width:48px;height:48px;overflow:hidden;
-  display:flex;align-items:center;justify-content:center;
-  transition:transform .25s var(--motion-ease-out)}
-
-.pj-logo img{width:100%;height:100%;object-fit:contain;padding:6px;display:block}
-.pj-logo--glyph{font-family:'Silkscreen',monospace;font-size:20px;color:var(--ui-gold)}
-.pj-body{flex:1;min-width:0}
-.pj-title{margin:0 0 4px;font-size:18px;line-height:22px;color:var(--ui-ink)}
+.pj-shot{position:relative;display:block;align-self:start;overflow:hidden}
+.pj-shot img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover}
+/* a picture that did not load: the dark field keeps its place and shows the project's first letter */
+.pj-shot.is-missing img{visibility:hidden}
+.pj-shot.is-missing::after{content:attr(data-l);position:absolute;inset:0;display:grid;place-items:center;
+  font:400 28px/28px 'Silkscreen',monospace;color:var(--cream)}
+.pj-body{display:flex;flex-direction:column;min-width:0}
+.pj-head{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.pj-title{margin:0;font-size:18px;line-height:22px;font-weight:400;color:var(--ui-ink);text-wrap:balance}
+.pj-title .ltr-w{white-space:nowrap}
 .pj-title .ltr{display:inline-block;transition:transform .25s var(--motion-ease-out), color .2s ease;
   transition-delay:calc(var(--i)*16ms)}
-
-/* the name is one flex item and the arrow the other: with the letters as items
-   themselves the gap went between every two letters ("L y r i k s"). The name's
-   width is rounded up to the 2px grid so the arrow sprite lands on whole pixels. */
-.pj-link{color:inherit;text-decoration:none;display:inline-flex;align-items:baseline;gap:6px;
-  transition:color .2s ease}
-.pj-name{display:block}
+.pj-needs{margin-inline-start:auto;font-family:'Silkscreen',monospace;font-size:9.5px;line-height:12px;letter-spacing:.4px;
+  color:var(--ui-ink-soft);white-space:nowrap}
+.pj-desc{margin:8px 0 0;font-size:14.5px;line-height:22px;color:var(--ui-ink-soft);max-width:58ch;text-wrap:pretty}
+.pj-acts{display:flex;align-items:center;gap:16px;margin-top:auto;padding-top:12px}
+.pj-go{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px 0 8px;
+  font-size:15px;line-height:20px;font-weight:600;text-decoration:none;cursor:pointer}
 @supports (width:calc-size(max-content,size)){
-  .pj-name{width:calc-size(max-content,round(up,size,2px))}
+  .pj-go{width:calc-size(max-content,round(up,size,2px))}
 }
-.pj-link:focus-visible{outline:2px solid var(--ui-ink);outline-offset:2px}
-/* "opens in a new tab": the kit's little up-and-out arrow (the ↗ in the markup is not drawn) */
-.pj-ext{display:inline-block;vertical-align:middle;align-self:center;flex:none;width:20px;height:20px;margin:-4px 0;font-size:0;
-  background:var(--kit-atlas) -900px -20px no-repeat;image-rendering:pixelated;opacity:.7;
-  transition:opacity .2s ease, transform .2s steps(2,jump-end)}
-.pj-link:focus-visible .pj-ext{opacity:1;transform:translate(2px,-2px)}
-.pj-desc{margin:0;font-size:14.5px;line-height:22px;color:var(--ui-ink-soft);max-width:58ch}
+.pj-go::after{content:"";position:absolute;inset:0}
+/* the row draws the ring for its button (below), so the button draws none of its own */
+.pj-go:focus-visible{outline:none}
+.pj-src{position:relative;z-index:1;font-size:14px;line-height:20px;color:var(--ui-ink-soft);
+  text-decoration:underline 2px;text-underline-offset:3px;transition:color .2s ease}
+/* 44px tall to a finger, and clear of the button's box */
+.pj-src::before{content:"";position:absolute;inset:-12px -8px}
+.pj-foot{margin:16px 12px 0;font-size:14.5px;line-height:22px;color:var(--ui-ink-soft);
+  animation:pnRise .4s var(--motion-ease-out) .21s both}
+.pj-foot .pj-src{font-size:inherit;line-height:inherit;white-space:nowrap}
+/* text for screen readers only */
+.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
 /* ===== Contact ===== */
 /* each way to reach me is a wide tan button with its glyph in a well */
@@ -612,20 +620,35 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
    logo is a pixel frame, and a turned pixel frame gets ragged edges. Offsets are
    whole art pixels (2px). */
 .xp-row,.pj-row{--fill:var(--ui-row);background:var(--fill) padding-box;transition:--fill .2s ease}
-.xp-body,.pj-body,.pj-num{transition:transform .2s var(--motion-ease-out),color .2s ease-out}
+.xp-body{transition:transform .2s var(--motion-ease-out),color .2s ease-out}
 @media (hover:hover) and (pointer:fine){
   .pn-title:hover .ltr,.ab-name:hover .ltr{transform:translateY(-2px);color:var(--ui-gold)}
   /* asked of the hero, which stays put: a photo that lifts off the pointer drops, and lifts again */
   .ab-hero:hover .ab-photo{transform:translateY(-2px)}
-  .xp-row:hover,.pj-row:hover{--fill:color-mix(in srgb,var(--pc) 9%,var(--ui-hover))}
-  .xp-row:hover .xp-body,.pj-row:hover .pj-body{transform:translateX(2px)}
-  .xp-row:hover .xp-logo,.pj-row:hover .pj-logo{transform:translateY(-2px)}
-  .xp-row:hover .xp-role .ltr,.pj-row:hover .pj-title .ltr{transform:translateY(-2px);color:var(--pc-ink)}
-  .xp-row:hover .xp-company,.pj-row:hover .pj-num{color:var(--pc-ink)}
-  .pj-row:hover .pj-ext{opacity:1;transform:translate(2px,-2px)}
+  .xp-row:hover,.pj-row:has(.pj-go):hover{--fill:color-mix(in srgb,var(--pc) 9%,var(--ui-hover))}
+  .xp-row:hover .xp-body{transform:translateX(2px)}
+  .xp-row:hover .xp-logo{transform:translateY(-2px)}
+  .xp-row:hover .xp-role .ltr,.pj-row:has(.pj-go):hover .pj-title .ltr{transform:translateY(-2px);color:var(--pc-ink)}
+  .xp-row:hover .xp-company{color:var(--pc-ink)}
+  /* a project row: the button stays put under the pointer and only lights */
+  .pj-row:has(.pj-go):hover .pj-go{border-image-source:var(--b-hover)}
+  .pj-src:hover{color:var(--ui-gold-ink)}
+  /* while a row is called, the window can open under a still pointer: only the called row lights until it moves */
+  .pj-list:has(.is-called) .pj-row:not(.is-called):hover{--fill:var(--ui-row)}
+  .pj-list:has(.is-called) .pj-row:not(.is-called):hover .pj-title .ltr{transform:none;color:inherit}
+  .pj-list:has(.is-called) .pj-row:not(.is-called):hover .pj-go{border-image-source:var(--b-up)}
   .ct-link:hover .ct-label{color:var(--pc-ink)}
   .ct-link:hover .ct-go{opacity:1;transform:translateX(0)}
 }
+
+/* a row called by a character or a doorway, and a row whose button has the keys, look hovered;
+   a row pressed anywhere goes down with its button */
+.pj-row.is-called,.pj-row:has(.pj-go:focus-visible){--fill:color-mix(in srgb,var(--pc) 9%,var(--ui-hover))}
+:is(.pj-row.is-called,.pj-row:has(.pj-go:focus-visible)) .pj-title .ltr{color:var(--pc-ink)}
+:is(.pj-row.is-called,.pj-row:has(.pj-go:focus-visible)) .pj-go:not(:active){border-image-source:var(--b-hover)}
+.pj-row:has(.pj-go:focus-visible){outline:2px solid var(--ui-ink);outline-offset:-4px}
+.by-pointer .pj-row:has(.pj-go:focus-visible){outline:none}
+.pj-row:has(.pj-go:active){--fill:var(--kit-tan-m);transition:none}
 
 @media(max-width:560px){
   /* phones: a uniform sheet so About/Experience/Projects/Contact are all the
@@ -642,14 +665,15 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   .ab-name{font-size:22px;line-height:26px}
   .ab-tagline{font-size:18px;line-height:26px}
   .ab-fact{grid-template-columns:1fr;gap:3px}
-  .pj-row,.xp-row{gap:12px}
+  .xp-row{gap:12px}
   /* Mobile headings wrap between words, never between animated letters. */
   .pn-title .ltr,.ab-name .ltr,.xp-role .ltr,.pj-title .ltr{display:inline}
-  .pj-link,.pj-name{display:inline}
-  .pj-ext{margin-left:4px}
-  /* the whole row is the tap target on a phone, not just the title's 22px line */
-  .pj-row{position:relative}
-  .pj-link::after{content:"";position:absolute;inset:0}
+  /* the picture spans the row; its height is rounded down to the 2px grid so the bezel stays sharp */
+  .pj-row{grid-template-columns:1fr;row-gap:12px}
+  @supports (height:round(down,1px,2px)){
+    .pj-shot img{height:round(down,calc((100cqi - 18px) * .625),2px)}
+  }
+  .pj-needs{flex-basis:100%;margin-inline-start:0}
 }
 @media(max-width:430px){
   .ab-hero{flex-direction:column;align-items:flex-start;gap:14px}
@@ -951,7 +975,7 @@ body.touch #toasts{bottom:150px} /* clear the action button */
   .dlg-portrait.bump,.dlg-portrait.bump #dlgPortrait,.dlg-next.show,.dlg-choices,.dlg-choice,
   .pn-title,.pn-lead,.ab-hero,.ab-tagline,.ab-bio,.ab-facts,.ab-skills,
   .xp-row,.pj-row,.ct-row,.tr-row,.tr-summary,.tr-bar span,.tr-row.got .tr-tick,.jr-sec,
-  .pj-soon,.pj-dog,.pn-title .ltr,.ab-name .ltr,.pn-tag,.load-card,.load-enter{animation:none !important}
+  .pj-soon,.pj-dog,.pj-foot,.pn-title .ltr,.ab-name .ltr,.pn-tag,.load-card,.load-enter{animation:none !important}
   .dlg-next,.dlg-next.show{transform:none}
   #roomLabel,#roomLabel.show,#hint,#hint.hidden,#lookHint,#lookHint.hidden{translate:none;scale:none;
     transition:opacity .15s ease-out,visibility 0s .15s}
@@ -963,7 +987,7 @@ body.touch #toasts{bottom:150px} /* clear the action button */
   :where(button:not(:disabled)):active{transform:none}
   .dlg-choice,.dlg-choice:hover,.dlg-choice.kb,.dlg-choice::before,
   .pn-tag:hover,.ab-hero:hover .ab-photo,.ct-link:hover .ct-go,
-  .xp-row:hover .xp-logo,.pj-row:hover .pj-logo,.xp-row:hover .xp-body,.pj-row:hover .pj-body,
+  .xp-row:hover .xp-logo,.xp-row:hover .xp-body,
   .tr-row.got:hover .tr-badge,.tr-row.got:hover .tr-tick,
   .pn-title:hover .ltr,.ab-name:hover .ltr,.pj-row:hover .pj-title .ltr,.xp-row:hover .xp-role .ltr{transform:none}
 }

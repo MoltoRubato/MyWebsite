@@ -36,8 +36,8 @@ const ICON: Record<string, string> = {
 
 // Split a (trusted, content.ts-authored) heading into per-letter spans so CSS
 // can stagger them. Screen readers get the plain string via aria-label.
-// Spaces become their own span (white-space:pre) — flex parents like .pj-link
-// drop whitespace-only text nodes, which would glue the words together.
+// Spaces become their own span (white-space:pre): a flex parent drops
+// whitespace-only text nodes, which would glue the words together.
 function lettersHTML(text: string): string {
   return [...text]
     .map((ch, i) => (ch === " " ? `<span class="ltr-sp"> </span>` : `<span class="ltr" style="--i:${i}">${ch}</span>`))
@@ -84,25 +84,62 @@ function experienceHTML(): string {
   return panelHead(e.title) + `<ol class="xp-list">${rows}</ol>`;
 }
 
+// The same letters, each word kept whole: a project's name wraps between its words, never inside one.
+function wordLettersHTML(text: string): string {
+  let i = 0;
+  return text.split(" ")
+    .map((w) => `<span class="ltr-w">${[...w].map((ch) => `<span class="ltr" style="--i:${i++}">${ch}</span>`).join("")}</span>`)
+    .join(" ");
+}
+
+// One row a project: its screenshot, name, what it needs, one line, and a way to open it. The button's
+// box is stretched over the whole row, so a click anywhere on the row opens the project; Source sits above it.
 function projectsHTML(): string {
   const p = C.projects;
-  if (!p.items.length) return panelHead(p.title, p.lead) + `<div class="pj-soon" aria-hidden="true"><i class="pj-dog"></i></div>`;
+  if (!p.items.length) return panelHead(p.title, p.lead || "New projects are on the way.") + `<div class="pj-soon" aria-hidden="true"><i class="pj-dog"></i></div>`;
   const ext = 'target="_blank" rel="noopener"';
-  const rows = p.items.map((it, i) => {
-    const title = it.link
-      ? `<h3 class="pj-title"><a class="pj-link" href="${it.link}" ${ext} aria-label="${it.h}"><span class="pj-name">${lettersHTML(it.h)}</span><span class="pj-ext" aria-hidden="true">↗</span></a></h3>`
-      : `<h3 class="pj-title" aria-label="${it.h}">${lettersHTML(it.h)}</h3>`;
-    const mark = it.logo
-      ? `<span class="pj-logo"><img src="${it.logo}" alt="" loading="lazy" draggable="false"></span>`
-      : `<span class="pj-logo pj-logo--glyph" aria-hidden="true">${it.h.charAt(0)}</span>`;
+  const rows = p.items.map((it) => {
+    const cta = it.cta || "Play";
+    // screen readers hear "Play Rumple, opens in a new tab"; a label that names the project already ("Get Lyriks") is not followed by the name again
+    const play = it.link
+      ? `<a class="pj-go px-btn" href="${it.link}" ${ext}><i class="px-ic ic-play" aria-hidden="true"></i>${cta}<span class="vh">${cta.includes(it.h) ? "" : ` ${it.h}`}, opens in a new tab</span></a>`
+      : "";
+    const src = it.source
+      ? `<a class="pj-src" href="${it.source}" ${ext}>Source<span class="vh"> code for ${it.h}, opens in a new tab</span></a>`
+      : "";
     return `
-      <li class="pj-row" style="--d:${0.06 + i * 0.045}s${it.accent ? `;--pc:${it.accent}` : ""}">
-        <span class="pj-num">${String(i + 1).padStart(2, "0")}</span>
-        ${mark}
-        <div class="pj-body">${title}<p class="pj-desc">${it.p}</p></div>
+      <li class="pj-row" data-id="${it.id}"${it.accent ? ` style="--pc:${it.accent}"` : ""}>
+        <span class="pj-shot" data-l="${it.h.charAt(0)}"><img src="${it.shot}" alt="${it.shotAlt}" width="208" height="130" decoding="async" draggable="false"></span>
+        <div class="pj-body">
+          <div class="pj-head"><h3 class="pj-title" aria-label="${it.h}">${wordLettersHTML(it.h)}</h3><span class="pj-needs">${it.link ? it.needs : "In progress"}</span></div>
+          <p class="pj-desc">${it.p}</p>
+          ${play || src ? `<div class="pj-acts">${play}${src}</div>` : ""}
+        </div>
       </li>`;
   }).join("");
-  return panelHead(p.title, p.lead) + `<ol class="pj-list">${rows}</ol>`;
+  const site = `<p class="pj-foot">${p.site.text} <a class="pj-src" href="${p.site.link}" ${ext}>${p.site.label}<span class="vh">, opens in a new tab</span></a></p>`;
+  return panelHead(p.title, p.lead) + `<ul class="pj-list">${rows}</ul>` + site;
+}
+
+/**
+ * Call one project's row: it takes the hover tint and its button the focus, so a visitor sent here by a
+ * character or a doorway lands on the right one. The tint goes at the first move of the pointer or key.
+ */
+function callProject(id: string): void {
+  const row = panelInner.querySelector<HTMLElement>(`.pj-row[data-id="${id}"]`);
+  if (!row) return;
+  row.classList.add("is-called");
+  const clear = (): void => {
+    row.classList.remove("is-called");
+    panel.removeEventListener("pointermove", clear);
+    panel.removeEventListener("keydown", clear);
+  };
+  panel.addEventListener("pointermove", clear);
+  panel.addEventListener("keydown", clear);
+  requestAnimationFrame(() => {
+    row.querySelector<HTMLElement>(".pj-go")?.focus({ preventScroll: true });
+    row.scrollIntoView({ block: "nearest" });
+  });
 }
 
 function contactHTML(): string {
@@ -153,7 +190,8 @@ function updatePanelFade(): void {
   panel.classList.toggle("has-more", more);
 }
 
-export function openPanel(kind: PanelKey): void {
+/** Open a window. `focus` names a project row to call when the window is "projects". */
+export function openPanel(kind: PanelKey, focus?: string): void {
   const render = RENDER[kind];
   if (!render || kind === openKind) return;
   if (panelHideTimer) {
@@ -175,6 +213,7 @@ export function openPanel(kind: PanelKey): void {
   panel.classList.remove("hidden");
   // only now: a hidden panel has no box, so scrolling it does nothing
   panelInner.scrollTop = 0;
+  if (kind === "projects" && focus) callProject(focus);
   scrim.classList.remove("hidden");
   requestAnimationFrame(() => {
     panel.classList.add("in");
@@ -237,6 +276,14 @@ export function init(g: GameApi): void {
     sp.innerHTML = lettersHTML(label);
   });
   panelInner.addEventListener("scroll", updatePanelFade, { passive: true });
+  // a project screenshot that fails to load leaves its frame with the project's first letter in it
+  panelInner.addEventListener("error", (e) => {
+    if (e.target instanceof HTMLImageElement) e.target.closest(".pj-shot")?.classList.add("is-missing");
+  }, true);
+  // fetch the screenshots while the visitor looks around, so the projects window opens with them in place
+  const warm = (): void => C.projects.items.forEach((it) => { new Image().src = it.shot; });
+  if ("requestIdleCallback" in window) requestIdleCallback(warm, { timeout: 4000 });
+  else setTimeout(warm, 2000);
   // a click or tap leaves the keys with the game: a button that kept the focus would
   // take the next Enter or Space. (Tab still reaches every button.)
   header.addEventListener("mousedown", (e) => {

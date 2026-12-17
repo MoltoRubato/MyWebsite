@@ -5,6 +5,18 @@
 import type { Content } from "./core/types";
 import { asset } from "./asset";
 
+/**
+ * Where each project lives: the one place to change an address. `play` is the button in its row,
+ * `source` the small link beside it. Leave `source` out until the repo is public.
+ */
+type Links = { play?: string; source?: string };
+const PROJECT_LINKS: { rumple: Links; lampblack: Links; lyriks: Links; site: { source: string } } = {
+  rumple: { play: "https://rumple.ryanhuang.work" },
+  lampblack: { play: "https://lampblack.ryanhuang.work" },
+  lyriks: { play: "https://moltorubato.github.io/Lyriks/", source: "https://github.com/MoltoRubato/Lyriks" },
+  site: { source: "https://github.com/MoltoRubato/MyWebsite" },
+};
+
 export const CONTENT: Content = {
   owner: {
     name: "Kerui (Ryan) Huang",
@@ -54,10 +66,23 @@ export const CONTENT: Content = {
   },
   projects: {
     kicker: "Projects",
-    title: "In the Works",
-    lead: "I'm reworking this section, and new projects are on the way. Coming soon!",
-    // none listed while the section is reworked: the window shows the lead and the dog on guard (header.ts)
-    items: [],
+    title: "What I've built",
+    // Every address is in PROJECT_LINKS below. With no items the window shows one line and the dog on guard (header.ts).
+    items: [
+      { id: "rumple", h: "Rumple", needs: "Phone + computer", accent: "#64b63b",
+        p: "Putt across a cloth thrown over the floor. Your phone is the putter.",
+        shot: asset("assets/projects/rumple.webp"), shotAlt: "A golf ball on a green cloth, the putter behind it and the hole ahead",
+        link: PROJECT_LINKS.rumple.play, source: PROJECT_LINKS.rumple.source },
+      { id: "lampblack", h: "Lampblack", needs: "Webcam", accent: "#cb2a2a",
+        p: "Box a shadow on a lamp-lit sheet. Your webcam reads your real punches.",
+        shot: asset("assets/projects/lampblack.webp"), shotAlt: "Two boxers as shadows on a lamp-lit sheet, a jab landing",
+        link: PROJECT_LINKS.lampblack.play, source: PROJECT_LINKS.lampblack.source },
+      { id: "lyriks", h: "Lyriks", needs: "macOS + Windows", accent: "#21a78c", cta: "Get Lyriks",
+        p: "Live lyrics that follow supported music players in a click-through desktop overlay.",
+        shot: asset("assets/projects/lyriks.webp"), shotAlt: "Lyric lines, the current one in mint, over a code editor",
+        link: PROJECT_LINKS.lyriks.play, source: PROJECT_LINKS.lyriks.source },
+    ],
+    site: { text: "This site is the fourth project.", label: "Source on GitHub", link: PROJECT_LINKS.site.source },
   },
   contact: {
     kicker: "Contact",

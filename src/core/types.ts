@@ -185,18 +185,32 @@ export interface Experience {
 }
 
 export interface ProjectItem {
+  /** One lowercase word: the row's handle for a character or a doorway that opens the window on it. */
+  id: string;
   h: string;
-  link?: string;
+  /** One sentence: what the visitor does or sees. */
   p: string;
-  logo?: string; // square-ish mark shown beside the entry; rows without one get a glyph tile
+  /** What it needs to run, such as "Webcam". */
+  needs: string;
+  /** A 640x400 screenshot of the real thing, and what it shows. */
+  shot: string;
+  shotAlt: string;
+  /** Where it runs. A row without one has no button and says it is in progress. */
+  link?: string;
+  /** The button's label (default "Play"). */
+  cta?: string;
+  /** Its public repo, if there is one. */
+  source?: string;
   accent?: string; // per-project hue: drives the row's hover tint, letter wave, and particles
 }
 
 export interface Projects {
   kicker: string;
   title: string;
-  lead: string;
+  lead?: string;
   items: ProjectItem[];
+  /** The line under the list about this site itself, with a link to its source. */
+  site: { text: string; label: string; link: string };
 }
 
 export interface Contact {
