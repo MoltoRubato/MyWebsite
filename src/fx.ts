@@ -19,12 +19,12 @@ const GOLD = "#e7a33e", GOLD_D = "#d59a37", CREAM = "#efe2c2";
 const MAX_LIVE = 170; // hard cap on particles in flight
 const HOVER_COOLDOWN = 650; // ms per element
 
-// hover sparkles are reserved for identity elements (titles, rows, nav) —
-// plain prose stays quiet, and the emission is a whisper, not a spray
+// hover sparkles are reserved for identity elements (titles, nav). Plain prose
+// stays quiet, and so do rows: running the pointer down a list would set off a
+// spark on every one, which reads as flicker
 const HOVER_SEL = [
   ".pn-title", ".ab-name",
   ".hd-link", ".hd-logo", ".load-enter",
-  ".pj-row", ".xp-row", ".ct-link", ".tr-row.got",
   ".ab-photo", ".gb-tab", ".dlg-choice",
 ].join(",");
 const CLICK_SEL = "button,a";

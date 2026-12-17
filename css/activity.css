@@ -142,8 +142,7 @@
 .jk-lead{position:relative;flex:none;width:22px;height:16px}
 .jk-num{position:absolute;inset:0;display:grid;place-items:center;font-family:'Silkscreen',monospace;font-size:10px;
   color:var(--ui-ink-soft);transition:opacity .14s ease-out}
-.mz-tn{font-size:16px;color:var(--ui-ink);font-weight:500;
-  position:relative;left:0;transition:left var(--motion-nudge),color .14s ease-out}
+.mz-tn{font-size:16px;color:var(--ui-ink);font-weight:500;transition:color .14s ease-out}
 /* equaliser on the playing row: four hard-edged bars stepping in 2px jumps */
 .mz-eq{position:absolute;inset:0;display:flex;gap:2px;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .14s ease-out}
 .mz-eq i{width:3px;height:14px;background:var(--ui-ink);transform:scaleY(.29);transform-origin:50% 100%}
@@ -157,7 +156,6 @@
 @keyframes jkEq{from{transform:scaleY(.143)}to{transform:scaleY(1)}}
 @media (hover:hover) and (pointer:fine){
   .jk-track:not(.on):hover{background-color:var(--kit-tan)}
-  .jk-track:hover .mz-tn{left:2px}
 }
 .jk-foot{font-size:12.5px;color:var(--ui-ink-soft);text-align:center;letter-spacing:.2px}
 @media(max-width:760px){
@@ -572,6 +570,5 @@ body:not(.touch) .wk-dpad{display:none}
   .jk-arm i,.jk-glide,.bp-playhead,.jk-rail i{transition:opacity .15s ease-out}
   .jk-stop,.jk-stop.show{transform:none;transition:opacity .15s ease-out,visibility 0s}
   .jk-spk.thump,.pad-cell:active,.jk-track:active{transform:none}
-  .jk-track:hover .mz-tn{left:0}
   .gb-row.signed::before{animation-duration:.6s}
 }

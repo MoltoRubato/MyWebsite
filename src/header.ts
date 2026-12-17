@@ -73,7 +73,7 @@ function experienceHTML(): string {
       <li class="xp-row" style="--d:${0.06 + i * 0.05}s${it.accent ? `;--pc:${it.accent}` : ""}">
         <span class="xp-logo"><img src="${it.logo}" alt="${it.company} logo" loading="lazy" draggable="false"></span>
         <div class="xp-body">
-          <div class="xp-line"><h3 class="xp-role" aria-label="${it.role}">${lettersHTML(it.role)}</h3><span class="xp-period">${it.period}</span></div>
+          <div class="xp-line"><h3 class="xp-role">${it.role}</h3><span class="xp-period">${it.period}</span></div>
           <div class="xp-company">${it.company}</div>
           <p class="xp-desc">${it.p}</p>
         </div>
@@ -87,8 +87,8 @@ function projectsHTML(): string {
   const ext = 'target="_blank" rel="noopener"';
   const rows = p.items.map((it, i) => {
     const title = it.link
-      ? `<h3 class="pj-title"><a class="pj-link" href="${it.link}" ${ext} aria-label="${it.h}"><span class="pj-name">${lettersHTML(it.h)}</span><span class="pj-ext" aria-hidden="true">↗</span></a></h3>`
-      : `<h3 class="pj-title" aria-label="${it.h}">${lettersHTML(it.h)}</h3>`;
+      ? `<h3 class="pj-title"><a class="pj-link" href="${it.link}" ${ext} aria-label="${it.h}"><span class="pj-name">${it.h}</span><span class="pj-ext" aria-hidden="true">↗</span></a></h3>`
+      : `<h3 class="pj-title">${it.h}</h3>`;
     const mark = it.logo
       ? `<span class="pj-logo"><img src="${it.logo}" alt="" loading="lazy" draggable="false"></span>`
       : `<span class="pj-logo pj-logo--glyph" aria-hidden="true">${it.h.charAt(0)}</span>`;
