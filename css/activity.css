@@ -135,14 +135,14 @@
   transition:transform .3s var(--motion-ease-in-out),opacity .16s ease-out}
 .jk-glide.show{opacity:1}
 .jk-track{position:relative;z-index:1;display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 10px;
-  text-align:left;background:none;transition:background-color .14s ease-out,transform .12s ease-out}
+  text-align:left;background:var(--fill);transition:--fill .14s ease-out,transform .12s ease-out}
 .jk-track:active{transform:translateY(2px)}
 /* the list scrolls (overflow clips anything outside it): draw the focus ring inside the row */
 .jk-track:focus-visible{outline-offset:-2px}
 .jk-lead{position:relative;flex:none;width:22px;height:16px}
 .jk-num{position:absolute;inset:0;display:grid;place-items:center;font-family:'Silkscreen',monospace;font-size:10px;
   color:var(--ui-ink-soft);transition:opacity .14s ease-out}
-.mz-tn{font-size:16px;color:var(--ui-ink);font-weight:500;transition:color .14s ease-out}
+.mz-tn{font-size:16px;color:var(--ui-ink);font-weight:500;transition:transform .16s var(--motion-ease-out),color .14s ease-out}
 /* equaliser on the playing row: four hard-edged bars stepping in 2px jumps */
 .mz-eq{position:absolute;inset:0;display:flex;gap:2px;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .14s ease-out}
 .mz-eq i{width:3px;height:14px;background:var(--ui-ink);transform:scaleY(.29);transform-origin:50% 100%}
@@ -155,7 +155,8 @@
 .jk-track.on .mz-eq i:nth-child(4){animation-duration:.53s;animation-delay:-.1s}
 @keyframes jkEq{from{transform:scaleY(.143)}to{transform:scaleY(1)}}
 @media (hover:hover) and (pointer:fine){
-  .jk-track:not(.on):hover{background-color:var(--kit-tan)}
+  .jk-track:not(.on):hover{--fill:var(--kit-tan)}
+  .jk-track:hover .mz-tn{transform:translateX(2px)}
 }
 .jk-foot{font-size:12.5px;color:var(--ui-ink-soft);text-align:center;letter-spacing:.2px}
 @media(max-width:760px){
@@ -340,8 +341,8 @@ body:not(.touch) .wk-dpad{display:none}
 .pn-octlbl{font-family:'Silkscreen',monospace;font-size:12px;line-height:16px;letter-spacing:1px;color:var(--ui-ink)}
 /* one pip per octave position — the lit one walks as you shift */
 .pn-pips{display:flex;gap:4px}
-.pn-pips i{width:8px;height:4px;background:var(--kit-tan-d);transition:background-color .16s ease-out,transform .2s var(--motion-ease-out)}
-.pn-pips i.on{background:var(--ui-gold);transform:scaleY(1.5)}
+.pn-pips i{width:8px;height:4px;--fill:var(--kit-tan-d);background:var(--fill);transition:--fill .16s ease-out,transform .2s var(--motion-ease-out)}
+.pn-pips i.on{--fill:var(--ui-gold);transform:scaleY(1.5)}
 .pn-kbdwrap{display:flex;justify-content:center;padding:4px 0 2px}
 /* the note roll and the keys share one screen bezel, so bars visibly rise out of the keys */
 .pn-stage{display:flex;flex-direction:column;overflow:hidden}
@@ -569,6 +570,6 @@ body:not(.touch) .wk-dpad{display:none}
   .jk-track.on .mz-eq i:nth-child(even){transform:scaleY(1)}
   .jk-arm i,.jk-glide,.bp-playhead,.jk-rail i{transition:opacity .15s ease-out}
   .jk-stop,.jk-stop.show{transform:none;transition:opacity .15s ease-out,visibility 0s}
-  .jk-spk.thump,.pad-cell:active,.jk-track:active{transform:none}
+  .jk-spk.thump,.pad-cell:active,.jk-track:active,.jk-track:hover .mz-tn{transform:none}
   .gb-row.signed::before{animation-duration:.6s}
 }

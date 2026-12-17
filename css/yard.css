@@ -52,8 +52,8 @@ body.touch .yh-tip kbd{display:none}
 .yh-run-sub{margin-top:4px;font-size:13px;color:rgba(239,226,194,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* one square lamp per buoy */
 .yh-run-pips{display:grid;grid-template-columns:repeat(3,8px);gap:6px;padding:2px}
-.yh-run-pips i{width:8px;height:8px;background:#4c3a3c;box-shadow:0 0 0 2px var(--kit-outline);transition:background .15s}
-.yh-run-pips i.on{background:var(--kit-gold-ll)}
+.yh-run-pips i{width:8px;height:8px;--fill:#4c3a3c;background:var(--fill);box-shadow:0 0 0 2px var(--kit-outline);transition:--fill .15s}
+.yh-run-pips i.on{--fill:var(--kit-gold-ll)}
 
 /* ---- marshmallow meter: white, golden, burnt ---- */
 .yh-roast.warn{animation:yhWarn .22s steps(2) infinite}
