@@ -41,7 +41,7 @@ let mockMode = false;
 export function open(opts?: OpenOpts): void {
   onClose = opts?.onClose ?? null;
   mockMode = false;
-  openOverlay(shell());
+  openOverlay(shell(), close);
   view = "read";
   SFX.preload(["ui-page-1", "ui-page-2", "ui-page-3", "ui-pen", "ui-stamp", "ui-book-close"]);
   (document.getElementById("gbClose") as HTMLElement).onclick = close;

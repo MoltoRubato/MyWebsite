@@ -128,7 +128,7 @@
 /* the record sleeve list: rows on a paper card; the playing row is a gold
    button held down, and it glides from row to row */
 .jk-tracks{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;align-content:start;
-  max-height:min(400px,max(170px,calc(100dvh - 440px)));overflow-y:auto;overscroll-behavior:contain;
+  max-height:min(400px,max(170px,calc(var(--act-h) - 330px)));overflow-y:auto;overscroll-behavior:contain;
   padding:2px}   /* its scroll bar is the kit's (css/ui.css, Scroll bars) */
 .jk-glide{position:absolute;left:0;top:0;z-index:0;box-sizing:border-box;pointer-events:none;opacity:0;
   border:solid transparent;border-width:8px 4px 6px;border-image:var(--kit-btn-gold-down) 8 4 6 4 fill;image-rendering:pixelated;
@@ -474,7 +474,7 @@ body:not(.touch) .wk-dpad{display:none}
 .pl-over-card .ctl-btn+.ctl-btn{margin-top:0}
 
 /* ---- guestbook (lounge side table) ---- */
-.gb-wrap{width:min(600px,94vw);width:min(600px,round(down,94vw,2px));max-height:min(680px,94dvh);gap:14px}
+.gb-wrap{width:min(600px,94vw);width:min(600px,round(down,94vw,2px));max-height:min(680px,calc(var(--act-h) - 24px));gap:14px}
 .gb-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;position:relative;z-index:2;padding-right:0}
 .gb-sub{font-size:14px;line-height:18px;color:var(--ui-ink-soft)}
 /* Read / Sign are index tabs stuck to the top edge of the page. The open one

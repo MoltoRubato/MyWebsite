@@ -20,7 +20,7 @@ import { pick } from "../core/util";
 import * as P from "../progress";
 import * as SFX from "../sfx";
 import { createNoise2D } from "simplex-noise";
-import { openOverlay, closeOverlay, isOverlayOpen, startLoop, type LoopHandle } from "./base";
+import { openOverlay, closeOverlay, isOverlayOpen, overlayHeight, startLoop, type LoopHandle } from "./base";
 
 interface OpenOpts {
   onClose?: () => void;
@@ -155,7 +155,7 @@ const el = (id: string): HTMLElement | null => document.getElementById(id);
 
 export function open(opts?: OpenOpts): void {
   onClose = opts?.onClose ?? null;
-  openOverlay(shell());
+  openOverlay(shell(), close);
   (el("rkClose") as HTMLElement).onclick = close;
   document.querySelectorAll<HTMLElement>("#rkSizes .diff-btn").forEach((b) => {
     b.onclick = () => start(+b.getAttribute("data-n")!);
@@ -214,7 +214,7 @@ export function isOpen(): boolean {
 /** Largest integer scale that fits; narrow screens crop the side margins instead of scaling. */
 function fit(): void {
   if (!canvas) return;
-  const vw = window.innerWidth, vh = window.innerHeight;
+  const vw = window.innerWidth, vh = overlayHeight();
   const stacked = vw <= 760;
   // window chrome (see css/rack.css): padding + border, then the stage frame
   const availW = Math.min(620, vw * 0.94) - (stacked ? 36 : 60) - 18;

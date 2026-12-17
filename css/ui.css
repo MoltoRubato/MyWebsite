@@ -368,13 +368,14 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 }
 
 /* ---------------- Centered content modal ---------------- */
+/* Under the header, which stays lit: its links go from one window to the next. */
 /* Choreography (header.ts only toggles .in — everything here is CSS):
      scrim   fades with the card, same family, so they read as one surface
      card    LEAD — rises 26px on the spring; exit is a short 8px ease-out drop
      title   letters settle as the card lands
      rows    SUPPORT — rise 10px in a wave with shrinking gaps (see --sd below)
    Base rules are the exit; `.in` carries the enter. */
-#panelScrim{position:absolute;inset:0;z-index:34;background:rgba(8,7,5,.5);opacity:0;
+#panelScrim{position:absolute;inset:var(--hd-h) 0 0;z-index:39;background:rgba(8,7,5,.5);opacity:0;
   transition:opacity .17s ease-out;backdrop-filter:blur(3px)}
 #panelScrim.in{opacity:1;transition-duration:.26s}
 
@@ -382,16 +383,16 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
    9-slice frame parked on half a pixel is drawn soft, so the padding is rounded
    to the 2px art grid and takes up the odd pixel of an odd-sized viewport: what
    is left to share out around the card is always even. */
-#panel{--pp:clamp(14px,4vh,40px);position:absolute;inset:0;z-index:35;display:grid;place-items:center;padding:var(--pp);
+#panel{--pp:clamp(12px,2.6vh,28px);position:absolute;inset:var(--hd-h) 0 0;z-index:40;display:grid;place-items:center;padding:var(--pp);
   opacity:0;pointer-events:none;transition:opacity .15s ease-out}
 @supports (width:round(down,10px,2px)){
-  #panel{--pp:clamp(14px,round(down,4vh,2px),40px);
+  #panel{--pp:clamp(12px,round(down,2.6vh,2px),28px);
     padding:var(--pp) calc(var(--pp) + mod(100vw,2px)) calc(var(--pp) + mod(100dvh,2px)) var(--pp)}
 }
 #panel.in{opacity:1;pointer-events:auto;transition-duration:.2s}
 
-.panel-card{position:relative;width:min(620px,100%);min-width:0;max-height:min(840px,92dvh);
-  max-height:min(840px,round(down,92dvh,2px));
+.panel-card{position:relative;width:min(620px,100%);min-width:0;--max-h:calc(100dvh - var(--hd-h) - 2*var(--pp));max-height:min(840px,var(--max-h));
+  max-height:min(840px,round(down,var(--max-h),2px));
   display:flex;flex-direction:column;
   transform:translateY(8px) scale(.985);
   transition:transform .17s var(--motion-ease-out);
@@ -628,9 +629,9 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
      fits behind the dynamic toolbar); a fixed dvh height makes short pages
      (Contact) match tall ones (Experience). content scrolls inside #panelInner.
      safe-area insets keep the card clear of notches/home indicator. */
-  #panel{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
-                 max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
-  .panel-card{height:min(840px,92dvh);height:min(840px,round(down,92dvh,2px));max-height:92dvh}
+  #panel{--pb:max(12px,env(safe-area-inset-bottom));
+    padding:12px max(12px,env(safe-area-inset-right)) var(--pb) max(12px,env(safe-area-inset-left))}
+  .panel-card{--max-h:calc(100dvh - var(--hd-h) - 12px - var(--pb));height:min(840px,var(--max-h));height:min(840px,round(down,var(--max-h),2px))}
   #panelInner{padding:12px 8px 12px}
   .pn-title{font-size:27px;line-height:30px}
   .ab-photo{width:96px;height:96px}
@@ -657,7 +658,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
    so a tall window (e.g. the step sequencer) scrolls from the top instead of
    clipping. Applies on desktop AND mobile — no separate breakpoint needed.
    touch-action:pan-y re-enables vertical drag over the touch-action:none body. */
-#activity{position:absolute;inset:0;z-index:38;display:flex;flex-direction:column;align-items:center;
+#activity{position:absolute;inset:auto 0 0;height:var(--act-h);z-index:38;display:flex;flex-direction:column;align-items:center;
   overflow-y:auto;overflow-x:hidden;background:rgba(6,9,15,.72);backdrop-filter:blur(4px);
   opacity:0;transition:opacity .16s ease-out;padding:16px 0;
   touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
@@ -673,11 +674,15 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 #activityInner{margin:auto 0;flex:none;max-width:96vw;outline:none;
   transform:translateY(8px) scale(.985);transition:transform .17s var(--motion-ease-out)}
 #activity.in #activityInner{transform:translateY(0) scale(1);animation:actCard .54s var(--motion-spring) backwards}
+/* (a small screen: the game has all of it, over the header) */
+@media(max-width:760px),(max-height:599px){ #activity{z-index:44} }
+@media(min-width:761px){ #activity{padding-block:4px} }
 /* Whole pixels, as for the header windows: the window is centred, so its size
    and the room around it are kept even (2px art grid). Width is rounded on the
    holder (its one child fills it), height on the window itself. */
 @supports (width:round(down,10px,2px)){
-  #activity{padding:16px mod(100vw,2px) calc(16px + mod(100dvh,2px)) 0}
+  #activity{padding-inline-end:mod(100vw,2px);padding-bottom:calc(16px + mod(100dvh,2px))}
+  @media(min-width:761px){ #activity{padding-bottom:calc(4px + mod(100dvh,2px))} }
   #activityInner{max-width:round(down,96vw,2px)}
 }
 @supports (width:calc-size(auto,size)){
@@ -719,16 +724,16 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   #hint,#lookHint{width:calc-size(fit-content,round(up,size,2px))}
 }
 
-/* ---------------- Touch controls ---------------- */
-#touch{position:absolute;inset:0;z-index:10;pointer-events:none;display:none}
-body.touch #touch{display:block}
-/* Fallback: real touch phones (coarse pointer, no hover) get the controls even
-   if the JS touch-detection class somehow isn't applied. */
 /* one row above the prompt for what you stand next to, when both are up */
 body:not(.touch) #hint:not(.hidden)~#lookHint:not(.hidden){translate:0 -52px}
 /* by touch the left of the screen walks and the right of it turns the view: the hint is on the side it is about */
 body.touch #lookHint{left:auto;right:14px;bottom:132px}
 
+/* ---------------- Touch controls ---------------- */
+#touch{position:absolute;inset:0;z-index:10;pointer-events:none;display:none}
+body.touch #touch{display:block}
+/* Fallback: real touch phones (coarse pointer, no hover) get the controls even
+   if the JS touch-detection class somehow isn't applied. */
 @media (hover:none) and (pointer:coarse){ #touch{display:block} }
 
 /* analog joystick — press anywhere in the left zone; the stick spawns under

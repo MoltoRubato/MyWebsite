@@ -12,8 +12,12 @@
   --night:#10131c;
   --shadow:0 8px 30px rgba(0,0,0,.45);
   --hd-h:60px;
+  /* the height a window has to itself: all of it, or (on a screen with the room for it) what is under the
+     header, which stays in view so that one press goes from any window to the next */
+  --act-h:100dvh;
   font-family:'Pixelify Sans','Courier New',monospace;
 }
+@media(min-width:761px) and (min-height:600px){ :root{--act-h:calc(100dvh - var(--hd-h))} }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;height:100%;background:var(--night);overflow:hidden;color:var(--cream)}
 body{-webkit-font-smoothing:none;touch-action:none;user-select:none;-webkit-user-select:none;
@@ -49,15 +53,15 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 #hint{animation:hintBob 1.6s steps(5,jump-end) infinite}   /* bobs a whole pixel at a time, so the plate stays crisp */
 @keyframes hintBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 .hint-key{padding:0 4px}
-.hint-text{font-size:17px;color:var(--cream)}
-
-#veil{position:absolute;inset:0;background:#0a0c12;opacity:0;pointer-events:none;z-index:30;transition:opacity .42s ease}
-#veil.show{opacity:1}
 /* the key cap is dragged to and fro, an art pixel at a time */
 #lookHint{padding:0 6px 0 14px;gap:18px;pointer-events:none}
 #lookHint .hint-key{animation:lookDrag 1.8s steps(1) infinite}
 @keyframes lookDrag{0%,28%,100%{transform:translateX(0)}4%,24%{transform:translateX(-4px)}8%,20%{transform:translateX(-8px)}12%,16%{transform:translateX(-10px)}
   54%,74%{transform:translateX(4px)}58%,70%{transform:translateX(8px)}62%,66%{transform:translateX(10px)}50%,78%{transform:translateX(2px)}}
+.hint-text{font-size:17px;color:var(--cream)}
+
+#veil{position:absolute;inset:0;background:#0a0c12;opacity:0;pointer-events:none;z-index:30;transition:opacity .42s ease}
+#veil.show{opacity:1}
 /* DO NOT PRESS — emergency-light flicker. Separate class from .show so room
    transitions keep sole ownership of the fade. */
 #veil.flicker{animation:veilFlick .9s steps(2,end)}
@@ -68,7 +72,7 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 
 /* ---------------- Header ---------------- */
 #siteHeader{height:var(--hd-h);flex:0 0 var(--hd-h);display:flex;align-items:center;gap:14px;
-  padding:0 18px;z-index:20;position:relative;
+  padding:0 18px;z-index:42;position:relative;
   background:#161a26 padding-box;
   border:0 solid transparent;border-bottom-width:10px;border-image:var(--kit-divider) 0 2 10 2;image-rendering:pixelated;
   transform:translateY(-100%);transition:transform .6s cubic-bezier(.22,1,.36,1)}
@@ -103,8 +107,8 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
   .hd-link::after{--ul:calc(round(down,100% - 26px,8px) - 2px);
     right:auto;width:var(--ul);left:calc(14px + round(down,(100% - 28px - var(--ul))/2,2px))}
 }
-.hd-link:hover{color:#fff}
-.hd-link:hover::after{clip-path:inset(0)}
+.hd-link:hover,.hd-link[aria-current]{color:#fff}
+.hd-link:hover::after,.hd-link[aria-current]::after{clip-path:inset(0)}
 .hd-link:active{transform:translateY(2px)}
 /* letters do a quick staggered hop, stepped so it reads as pixels not physics */
 .hd-link{--fx-color:var(--accent)}
@@ -128,7 +132,7 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
   border:solid transparent;border-width:6px 6px 10px;border-image:var(--kit-btn-dark) 14 12 10 12 fill / 14px 12px 10px 12px;image-rendering:pixelated;
   transition:opacity .15s ease-out}
 .hd-icon:hover{border-image-source:var(--kit-btn-dark-hover)}
-.hd-icon:active,#siteHeader.nav-open .hd-burger{border-width:10px 6px 6px;border-image:var(--kit-btn-dark-down) 18 12 6 12 fill / 18px 12px 6px 12px;transform:none}
+.hd-icon:active,.hd-icon[aria-pressed="true"],#siteHeader.nav-open .hd-burger{border-width:10px 6px 6px;border-image:var(--kit-btn-dark-down) 18 12 6 12 fill / 18px 12px 6px 12px;transform:none}
 /* 2D / 3D switch: a dark slot with a gold key that slides between the two sides */
 .hd-mode{position:relative;box-sizing:border-box;display:grid;grid-template-columns:1fr 1fr;align-items:center;height:40px;padding:0;
   border:8px solid transparent;border-image:var(--kit-slot) 8 fill;image-rendering:pixelated;
@@ -164,7 +168,8 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 /* hamburger toggle — desktop hides it (full nav is inline); mobile shows it */
 .hd-burger{display:none}
 
-@media(max-width:760px){
+/* (the whole bar needs 1006px: any narrower and its last buttons were pushed off the edge) */
+@media(max-width:1010px){
   .hd-burger{display:grid}
   /* collapse the inline nav into a dropdown sheet under the header */
   .hd-nav{position:absolute;top:100%;left:0;right:0;margin:0;flex-direction:column;gap:3px;
@@ -175,7 +180,7 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
   #siteHeader.nav-open .hd-nav{opacity:1;transform:none;pointer-events:auto}
   .hd-link{width:100%;padding:14px 14px;font-size:18px}
   .hd-link::after{display:none}
-  .hd-link:active{background:rgba(231,163,62,.16)}
+  .hd-link:active,.hd-link[aria-current]{background:rgba(231,163,62,.16)}
 }
 @media(max-width:430px){ .hd-logo-text{display:none} }
 

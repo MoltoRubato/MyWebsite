@@ -308,7 +308,7 @@ function sfxTray(): void {
 /* ====================== open / close ====================== */
 export function open(opts?: OpenOpts): void {
   onClose = opts?.onClose ?? null;
-  openOverlay(shell());
+  openOverlay(shell(), close);
   stage = document.getElementById("plStage");
   cnv = null;
   bctx = null;

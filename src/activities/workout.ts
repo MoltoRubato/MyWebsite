@@ -16,7 +16,7 @@ import { drawPortraitFrame } from "../sprites";
 import { pick } from "../core/util";
 import { KEY_DIR } from "../core/constants";
 import type { Dir } from "../core/types";
-import { openOverlay, closeOverlay, isOverlayOpen, startLoop, type LoopHandle } from "./base";
+import { openOverlay, closeOverlay, isOverlayOpen, overlayHeight, startLoop, type LoopHandle } from "./base";
 import * as P from "../progress";
 import * as SFX from "../sfx";
 import { createNoise2D } from "simplex-noise";
@@ -150,7 +150,7 @@ const el = (id: string): HTMLElement | null => document.getElementById(id);
 
 export function open(opts?: OpenOpts): void {
   onClose = opts?.onClose ?? null;
-  openOverlay(shell());
+  openOverlay(shell(), close);
   (el("wkClose") as HTMLElement).onclick = close;
   (el("wkStart") as HTMLElement).onclick = start;
   canvas = el("wkBag") as HTMLCanvasElement;
@@ -190,7 +190,7 @@ export function isOpen(): boolean {
 /** Largest integer scale that fits; the view crops the stage around the bag instead of scaling it. */
 function fit(): void {
   if (!canvas) return;
-  const vw = window.innerWidth, vh = window.innerHeight;
+  const vw = window.innerWidth, vh = overlayHeight();
   const stacked = vw <= 760;
   const wrapW = Math.min(stacked ? 720 : 900, vw * 0.94);
   // window chrome (see css/workout.css): padding + border, the side panel, the stage frame

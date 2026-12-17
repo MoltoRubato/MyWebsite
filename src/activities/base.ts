@@ -38,6 +38,10 @@ let returnFocus: HTMLElement | null = null;
 // A window can name its own open/close samples on its root element
 // (data-open-sfx / data-close-sfx) — the guestbook opens like a book.
 let closeSfx = "";
+// How to close the activity that is open (its own close(), so it tidies up after itself).
+let dismiss: (() => void) | null = null;
+// A header window or the map stands in front of the activity: it waits, as it was left.
+let held = false;
 
 host.setAttribute("role", "dialog");
 host.setAttribute("aria-modal", "true");
@@ -57,7 +61,14 @@ function focusables(): HTMLElement[] {
 // as when focus sat on <body> — so the browser's scroll default is dropped.
 const SCROLL_KEYS = new Set([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"]);
 
-// Keep Tab inside the open window (the header and the world sit behind it).
+// While it waits its keys do nothing. The games listen on the window, so stopping a key at the document
+// keeps it from them, and still lets it reach the header and the map (Escape closes what is in front).
+// (a key let go still gets through, so a piano note held down does not hang)
+document.addEventListener("keydown", (e) => {
+  if (held) e.stopPropagation();
+});
+
+// Keep Tab inside the open window.
 host.addEventListener("keydown", (e) => {
   if (host.classList.contains("hidden")) return;
   if (e.target === inner && SCROLL_KEYS.has(e.key)) e.preventDefault();
@@ -78,8 +89,9 @@ host.addEventListener("keydown", (e) => {
   }
 });
 
-/** Mount `html` into the activity host and play the open transition. */
-export function openOverlay(html: string): void {
+/** Mount `html` into the activity host and play the open transition. `close` is how to end this activity from outside it. */
+export function openOverlay(html: string, close: () => void): void {
+  dismiss = close;
   const reopening = closeTimer !== null;
   if (closeTimer !== null) {
     clearTimeout(closeTimer);
@@ -117,6 +129,8 @@ export function openOverlay(html: string): void {
 
 /** Play the close transition, then hide and clear the host. */
 export function closeOverlay(): void {
+  dismiss = null;
+  holdOverlay(false);
   if (closeTimer !== null) clearTimeout(closeTimer);
   if (inFrame) {
     cancelAnimationFrame(inFrame);
@@ -148,6 +162,24 @@ export function isOverlayOpen(): boolean {
   return !host.classList.contains("hidden");
 }
 
+/** End the open activity, if there is one (leaving for another room). */
+export function dismissOverlay(): void {
+  dismiss?.();
+}
+
+/** Make the open activity wait behind another window, or carry on from where it was. */
+export function holdOverlay(on: boolean): void {
+  if (held === on || (on && !dismiss)) return;
+  held = on;
+  host.inert = on;
+  if (!on && dismiss) inner.focus({ preventScroll: true });
+}
+
+/** How much height a window has to itself: the screen, less the header when that stays in view (css/ui.css, --act-h). */
+export function overlayHeight(): number {
+  return host.clientHeight || window.innerHeight;
+}
+
 /** The activity content element, for querying freshly-mounted shell nodes. */
 export function overlayInner(): HTMLElement {
   return inner;
@@ -169,7 +201,7 @@ export function startLoop(step: (dt: number) => void): LoopHandle {
     if (!lastT) lastT = now;
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
-    step(dt);
+    if (!held) step(dt);
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);

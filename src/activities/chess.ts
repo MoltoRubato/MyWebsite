@@ -19,7 +19,7 @@ import { drawPortraitFrame } from "../sprites";
 import { pick } from "../core/util";
 import * as P from "../progress";
 import * as SFX from "../sfx";
-import { openOverlay, closeOverlay, isOverlayOpen, overlayInner, startLoop, type LoopHandle } from "./base";
+import { openOverlay, closeOverlay, isOverlayOpen, overlayHeight, overlayInner, startLoop, type LoopHandle } from "./base";
 
 /* ---- board art geometry, in art pixels (drawn at SC screen px each) ---- */
 const CELL = 16; // one square
@@ -208,7 +208,7 @@ const clamp01 = (t: number): number => (t < 0 ? 0 : t > 1 ? 1 : t);
 
 export function open(opts?: OpenOpts): void {
   onClose = opts?.onClose ?? null;
-  openOverlay(shell());
+  openOverlay(shell(), close);
   canvas = document.getElementById("cbBoard") as HTMLCanvasElement;
   bctx = canvas.getContext("2d");
   fit();
@@ -251,11 +251,11 @@ export function isOpen(): boolean {
 /** Pick the largest integer scale that fits, so the pixel art never lands on fractional pixels. */
 function fit(): void {
   if (!canvas) return;
-  const vw = window.innerWidth, vh = window.innerHeight;
+  const vw = window.innerWidth, vh = overlayHeight();
   const stacked = vw <= 760;
-  // room left by the window chrome (see css/chess.css): padding + border, the side panel, the status line
+  // room left by the window chrome (see css/chess.css): padding + border, the side panel, the status line (94 down, and 4 px clear at each end)
   const availW = stacked ? vw * 0.96 - 36 : vw * 0.96 - 60 - 288 - 20;
-  const availH = stacked ? vh : vh - 60 - 38 - 28;
+  const availH = stacked ? vh : vh - 102;
   SC = Math.max(2, Math.min(4, Math.floor(Math.min(availW / BW, availH / BH))));
   SQ = CELL * SC;
   canvas.width = BW * SC;
