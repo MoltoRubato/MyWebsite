@@ -161,6 +161,8 @@ function bindInput(): void {
   window.addEventListener("keydown", (e) => {
     const tag = (e.target as HTMLElement | null)?.tagName || "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement)?.isContentEditable) return;
+    // keys inside an open window are its own: Space presses its buttons and the arrows scroll it
+    if ((e.target as Element | null)?.closest?.("#panel")) return;
     const k = e.key.toLowerCase();
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
     if (intro) return; // opening cinematic owns input until it finishes
