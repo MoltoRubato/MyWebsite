@@ -199,6 +199,8 @@ export interface ProjectItem {
   link?: string;
   /** The button's label (default "Play"). */
   cta?: string;
+  /** The kit glyph before that label (default "play"): "ext" for a page to visit, not a game to run. */
+  icon?: "play" | "ext";
   /** Its public repo, if there is one. */
   source?: string;
   accent?: string; // per-project hue: drives the row's hover tint, letter wave, and particles
@@ -208,6 +210,8 @@ export interface Projects {
   kicker: string;
   title: string;
   lead?: string;
+  /** The one line the window shows while it lists nothing. */
+  empty: string;
   items: ProjectItem[];
   /** The line under the list about this site itself, with a link to its source. */
   site: { text: string; label: string; link: string };

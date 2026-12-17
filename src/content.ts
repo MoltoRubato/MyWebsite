@@ -67,7 +67,8 @@ export const CONTENT: Content = {
   projects: {
     kicker: "Projects",
     title: "What I've built",
-    // Every address is in PROJECT_LINKS below. With no items the window shows one line and the dog on guard (header.ts).
+    // Every address is in PROJECT_LINKS above. With no items the window shows `empty` and the dog on guard (header.ts).
+    empty: "New projects are on the way.",
     items: [
       { id: "rumple", h: "Rumple", needs: "Phone + computer", accent: "#64b63b",
         p: "Putt across a cloth thrown over the floor. Your phone is the putter.",
@@ -77,7 +78,7 @@ export const CONTENT: Content = {
         p: "Box a shadow on a lamp-lit sheet. Your webcam reads your real punches.",
         shot: asset("assets/projects/lampblack.webp"), shotAlt: "Two boxers as shadows on a lamp-lit sheet, a punch landing",
         link: PROJECT_LINKS.lampblack.play, source: PROJECT_LINKS.lampblack.source },
-      { id: "lyriks", h: "Lyriks", needs: "macOS + Windows", accent: "#21a78c", cta: "Get Lyriks",
+      { id: "lyriks", h: "Lyriks", needs: "macOS + Windows", accent: "#21a78c", cta: "Get Lyriks", icon: "ext",
         p: "Live lyrics that follow supported music players in a click-through desktop overlay.",
         shot: asset("assets/projects/lyriks.webp"), shotAlt: "Lyric lines, the current one in mint, over a code editor",
         link: PROJECT_LINKS.lyriks.play, source: PROJECT_LINKS.lyriks.source },

@@ -46,6 +46,10 @@ describe("projects window", () => {
     }
   });
 
+  it("shows the play glyph only on a button that plays", () => {
+    for (const it of P.items) expect(it.icon ?? "play", it.id).toBe(/^play\b/i.test(it.cta ?? "Play") ? "play" : "ext");
+  });
+
   it("opens each project, its source and this site's source over https", () => {
     for (const it of P.items) {
       expect(it.link, it.id).toMatch(/^https:\/\/[^\s"]+$/);

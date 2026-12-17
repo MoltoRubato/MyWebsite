@@ -96,13 +96,13 @@ function wordLettersHTML(text: string): string {
 // box is stretched over the whole row, so a click anywhere on the row opens the project; Source sits above it.
 function projectsHTML(): string {
   const p = C.projects;
-  if (!p.items.length) return panelHead(p.title, p.lead || "New projects are on the way.") + `<div class="pj-soon" aria-hidden="true"><i class="pj-dog"></i></div>`;
+  if (!p.items.length) return panelHead(p.title, p.empty) + `<div class="pj-soon" aria-hidden="true"><i class="pj-dog"></i></div>`;
   const ext = 'target="_blank" rel="noopener"';
   const rows = p.items.map((it) => {
     const cta = it.cta || "Play";
     // screen readers hear "Play Rumple, opens in a new tab"; a label that names the project already ("Get Lyriks") is not followed by the name again
     const play = it.link
-      ? `<a class="pj-go px-btn" href="${it.link}" ${ext}><i class="px-ic ic-play" aria-hidden="true"></i>${cta}<span class="vh">${cta.includes(it.h) ? "" : ` ${it.h}`}, opens in a new tab</span></a>`
+      ? `<a class="pj-go px-btn" href="${it.link}" ${ext}><i class="px-ic ic-${it.icon || "play"}" aria-hidden="true"></i>${cta}<span class="vh">${cta.includes(it.h) ? "" : ` ${it.h}`}, opens in a new tab</span></a>`
       : "";
     const src = it.source
       ? `<a class="pj-src" href="${it.source}" ${ext}>Source<span class="vh"> code for ${it.h}, opens in a new tab</span></a>`
