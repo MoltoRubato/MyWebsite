@@ -2,7 +2,7 @@
    "needs" label beside it, one line under it and a 640x400 screenshot. These are the limits
    that layout depends on, and the links a visitor follows from it. */
 import { describe, expect, it } from "vitest";
-import { CONTENT as C } from "./content";
+import { CONTENT as C, PROJECT_LINKS } from "./content";
 
 // (the project has no Node types: the little of node:fs used here, typed by hand)
 type Bytes = { length: number; toString(enc: "ascii", a: number, b: number): string; readUInt16LE(o: number): number; readUIntLE(o: number, n: number): number; readUInt32LE(o: number): number };
@@ -50,11 +50,17 @@ describe("projects window", () => {
     for (const it of P.items) expect(it.icon ?? "play", it.id).toBe(/^play\b/i.test(it.cta ?? "Play") ? "play" : "ext");
   });
 
-  it("opens each project, its source and this site's source over https", () => {
+  it("keeps every address on https and opens a row only at a live address", () => {
+    for (const [key, links] of Object.entries(PROJECT_LINKS))
+      for (const addr of Object.values(links)) expect(addr, key).toMatch(/^https:\/\/[^\s"]+$/);
     for (const it of P.items) {
-      expect(it.link, it.id).toMatch(/^https:\/\/[^\s"]+$/);
+      // a planned address is not live yet: its row shows "In progress", never a button to a dead page
+      const links = (PROJECT_LINKS as Record<string, { play?: string } | undefined>)[it.id];
+      expect(links, it.id).toBeDefined();
+      expect(it.link, it.id).toBe(links?.play);
       if (it.source) expect(it.source, it.id).toMatch(/^https:\/\/github\.com\/[^\s"]+$/);
     }
+    expect(P.items.some((it) => it.link), "at least one row opens").toBe(true);
     expect(P.site.link).toMatch(/^https:\/\/github\.com\/[^\s"]+$/);
     expect(P.site.text).toBe("This site is the fourth project.");
   });

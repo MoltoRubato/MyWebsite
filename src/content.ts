@@ -7,13 +7,16 @@ import { asset } from "./asset";
 
 /**
  * Where each project lives: the one place to change an address. `play` is the button in its row,
- * `source` the small link beside it. Leave `source` out until the repo is public.
+ * `source` the small link beside it. `planned` is an address that is not live yet: a row with no
+ * `play` shows "In progress" and no button. When it goes live, rename `planned` to `play`.
+ * Leave `source` out until the repo is public.
  */
-type Links = { play?: string; source?: string };
-const PROJECT_LINKS: { rumple: Links; lampblack: Links; lyriks: Links; site: { source: string } } = {
-  rumple: { play: "https://rumple.ryanhuang.work" },
-  lampblack: { play: "https://lampblack.ryanhuang.work" },
-  lyriks: { play: "https://moltorubato.github.io/Lyriks/", source: "https://github.com/MoltoRubato/Lyriks" },
+type Links = { play?: string; planned?: string; source?: string };
+export const PROJECT_LINKS: { rumple: Links; lampblack: Links; lyriks: Links; site: { source: string } } = {
+  rumple: { planned: "https://rumple.ryanhuang.work" },
+  lampblack: { planned: "https://lampblack.ryanhuang.work" },
+  lyriks: { play: "https://github.com/MoltoRubato/Lyriks/releases/latest", planned: "https://moltorubato.github.io/Lyriks/",
+    source: "https://github.com/MoltoRubato/Lyriks" },
   site: { source: "https://github.com/MoltoRubato/MyWebsite" },
 };
 
