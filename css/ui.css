@@ -75,6 +75,9 @@
   --motion-ease-in-out:cubic-bezier(.77,0,.175,1);
   --motion-ease-drawer:cubic-bezier(.32,.72,0,1);
   --motion-spring:cubic-bezier(.34,1.36,.64,1);
+  /* a 2px lift under the pointer, for `top` and `left`: half a pixel at a time, which
+     is one whole pixel of a 2x screen, so it glides and the text stays sharp */
+  --motion-nudge:.16s steps(4,jump-end);
   --focus-ring:var(--accent);
 }
 @supports (transition-timing-function:linear(0,1)){
@@ -580,29 +583,25 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 
 /* ===== Window hover + press feedback =====
    Hover only where a pointer can actually hover — on touch a tap would leave
-   these stuck on. Rows answer with three things at once: a tint, an accent
-   bar that grows from the row's own colour, and the logo leaning in.
+   these stuck on. A row answers with a tint of its own colour, while its logo
+   and the letters of its title lift by one art pixel (2px), the letters one
+   after another (--hop apart).
    Never transition `transform` on text here. The browser lifts moving text onto
    a layer of its own and redraws it when the layer goes, which shows as a flash.
-   Text steps by one art pixel instead: letters through `top`, one after another
-   (--hop apart), and the rest at once. */
-/* The highlight of an entry is one band: it starts under the entry's rule and
-   ends on the next one, in every row. The accent bar is the band's left edge,
-   4px wide and the band's full height: both are the row's background, painted on
-   its padding box, which is exactly the band. Nothing in a row is rotated or
-   scaled: the logo is a pixel frame, and a turned pixel frame gets ragged edges.
-   Offsets are whole art pixels (2px). */
-.xp-row,.pj-row{background:linear-gradient(var(--pc),var(--pc)) 0 50%/4px 0 no-repeat padding-box;
-  transition:background-color .2s ease,background-size .18s var(--motion-ease-out)}
+   Move it with `top` or `left` and --motion-nudge. */
+/* The tint of an entry is one band: it starts under the entry's rule and ends on
+   the next one, in every row. Nothing in a row is rotated or scaled: the logo is
+   a pixel frame, and a turned pixel frame gets ragged edges. */
+.xp-row,.pj-row{background-clip:padding-box;transition:background-color .2s ease}
+.xp-logo,.pj-logo,.ab-photo{position:relative;top:0;transition:top var(--motion-nudge)}
 :is(.pn-title,.ab-name,.xp-role,.pj-title) .ltr{position:relative;top:0;display:inline-block;
-  transition:top 0s,color .2s ease;transition-delay:calc(var(--i)*var(--hop,16ms))}
+  transition:top var(--motion-nudge),color .2s ease;transition-delay:calc(var(--i)*var(--hop,16ms))}
 @media (hover:hover) and (pointer:fine){
   .pn-title:hover .ltr,.ab-name:hover .ltr{top:-2px;color:var(--ui-gold)}
   /* asked of the hero, which stays put: a photo that lifts off the pointer drops, and lifts again */
-  .ab-hero:hover .ab-photo{transform:translateY(-2px)}
-  .xp-row:hover,.pj-row:hover{background-color:color-mix(in srgb,var(--pc) 9%,var(--ui-hover));background-size:4px 100%}
-  .xp-row:hover .xp-body,.pj-row:hover .pj-body{transform:translateX(2px)}
-  .xp-row:hover .xp-logo,.pj-row:hover .pj-logo{transform:translateY(-2px)}
+  .ab-hero:hover .ab-photo{top:-2px}
+  .xp-row:hover,.pj-row:hover{background-color:color-mix(in srgb,var(--pc) 9%,var(--ui-hover))}
+  .xp-row:hover .xp-logo,.pj-row:hover .pj-logo{top:-2px}
   .xp-row:hover .xp-role .ltr,.pj-row:hover .pj-title .ltr{top:-2px;color:var(--pc-ink)}
   .xp-row:hover .xp-company,.pj-row:hover .pj-num{color:var(--pc-ink)}
   .pj-row:hover .pj-ext{opacity:1;transform:translate(2px,-2px)}
@@ -934,9 +933,8 @@ body.touch #toasts{bottom:150px} /* clear the action button */
   .toast.in .toast-ic{animation:none}
   :where(button:not(:disabled)):active{transform:none}
   .dlg-choice,.dlg-choice:hover,.dlg-choice.kb,.dlg-choice::before,
-  .pn-tag:hover,.ab-hero:hover .ab-photo,.ct-link:hover .ct-go,
-  .xp-row:hover .xp-logo,.pj-row:hover .pj-logo,.xp-row:hover .xp-body,.pj-row:hover .pj-body,
+  .pn-tag:hover,.ct-link:hover .ct-go,
   .tr-row.got:hover .tr-badge,.tr-row.got:hover .tr-tick{transform:none}
+  .ab-hero:hover .ab-photo,.xp-row:hover .xp-logo,.pj-row:hover .pj-logo,
   .pn-title:hover .ltr,.ab-name:hover .ltr,.pj-row:hover .pj-title .ltr,.xp-row:hover .xp-role .ltr{top:0}
-  .xp-row,.pj-row{transition:background-color .2s ease}
 }
