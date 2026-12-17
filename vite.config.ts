@@ -27,6 +27,7 @@ export default defineConfig({
     target: "es2020",
     outDir: "dist",
     assetsDir: "bundle",
+    rollupOptions: { output: { assetFileNames: "bundle/style-[hash][extname]" } },
     sourcemap: false,
     // three.js is one ~620 kB chunk; it only loads with the 3D view, never before the first room
     chunkSizeWarningLimit: 700,
