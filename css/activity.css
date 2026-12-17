@@ -142,7 +142,7 @@
 .jk-lead{position:relative;flex:none;width:22px;height:16px}
 .jk-num{position:absolute;inset:0;display:grid;place-items:center;font-family:'Silkscreen',monospace;font-size:10px;
   color:var(--ui-ink-soft);transition:opacity .14s ease-out}
-.mz-tn{font-size:16px;color:var(--ui-ink);font-weight:500;transition:transform .16s var(--motion-ease-out),color .14s ease-out}
+.mz-tn{font-size:16px;color:var(--ui-ink);font-weight:500;transition:color .14s ease-out}
 /* equaliser on the playing row: four hard-edged bars stepping in 2px jumps */
 .mz-eq{position:absolute;inset:0;display:flex;gap:2px;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .14s ease-out}
 .mz-eq i{width:3px;height:14px;background:var(--ui-ink);transform:scaleY(.29);transform-origin:50% 100%}

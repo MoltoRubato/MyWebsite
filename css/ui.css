@@ -22,6 +22,9 @@
   --ui-frame:var(--kit-wood); --ui-frame-d:var(--kit-rust); --ui-outline:var(--kit-outline);
   --ui-rule:var(--kit-tan-d);              /* 2px separators between rows */
   --ui-shade:rgba(16,19,28,.46);           /* flat dim behind cards that sit on a game view */
+  /* the fill of a hovered row, a hair see-through: once a fading fill turns solid,
+     the browser smooths the text on it another way, and the text jumps */
+  --ui-hover:color-mix(in srgb,var(--kit-cream) 98%,transparent);
 
   /* sprites */
   --kit-atlas:url("/assets/ui/kit/atlas.png");
@@ -345,13 +348,13 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   background:var(--kit-atlas) 0 -20px no-repeat;image-rendering:pixelated;
   opacity:0;transform:translateX(-6px);transition:opacity .1s ease-out,transform .15s var(--motion-ease-out)}
 /* the chosen row: its band stays put (same inset both sides) and the words step 2px right */
-.dlg-choice.kb{color:var(--ui-gold);background:var(--kit-cream);padding-left:32px;padding-right:10px}
+.dlg-choice.kb{color:var(--ui-gold);background:var(--ui-hover);padding-left:32px;padding-right:10px}
 .dlg-choice.kb .dlg-ci{color:var(--ui-gold)}
 .dlg-choice.kb::before{opacity:1;transform:none}
 .dlg-choice:active{padding-left:32px;padding-right:10px;background:var(--kit-tan-m)}
 .dlg-choice .em{color:var(--ui-gold);font-weight:700}
 @media (hover:hover) and (pointer:fine){
-  .dlg-choice:hover{color:var(--ui-gold);background:var(--kit-cream);padding-left:32px;padding-right:10px}
+  .dlg-choice:hover{color:var(--ui-gold);background:var(--ui-hover);padding-left:32px;padding-right:10px}
   .dlg-choice:hover .dlg-ci{color:var(--ui-gold)}
   .dlg-choice:hover::before{opacity:1;transform:none}
   .dlg-choice:hover:active{background:var(--kit-tan-m)}
@@ -441,9 +444,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
    fill-mode backwards (not both) so the animation releases the transform
    once done and the hover wave below can take over. */
 .pn-title .ltr{display:inline-block;animation:ltrIn .38s var(--motion-ease-out) backwards;
-  animation-delay:calc(.05s + var(--i)*16ms);
-  transition:transform .25s var(--motion-ease-out), color .2s ease;
-  transition-delay:calc(var(--i)*18ms)}
+  animation-delay:calc(.05s + var(--i)*16ms);--hop:18ms}
 @keyframes ltrIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
 
 
@@ -456,20 +457,18 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 }
 @media (hover:hover) and (pointer:fine){
   .pn-tag:hover{transform:translateY(-2px);border-image-source:var(--kit-chip-gold);background-color:var(--kit-gold)}
+  /* the strip the tag lifts off still counts as the tag, or it drops and lifts under a still pointer */
+  .pn-tag:hover::after{content:"";position:absolute;left:-2px;right:-2px;top:100%;height:4px}
 }
 
 /* ===== About ===== */
 .ab-hero{display:flex;align-items:center;gap:20px;margin-bottom:22px;animation:pnRise .42s var(--motion-ease-out) .04s both}
 /* the photo sits in the same card frame as every portrait in the house */
 .ab-photo{flex:none;width:120px;height:120px;overflow:hidden}
-.ab-photo{transition:transform .3s var(--motion-ease-out)}
-
 .ab-photo img{width:100%;height:100%;object-fit:cover;display:block}
 .ab-name{font-size:26px;line-height:30px;margin:0 0 4px;padding-inline-end:36px;color:var(--ui-ink);letter-spacing:.2px}
 .ab-name .ltr{display:inline-block;animation:ltrIn .38s var(--motion-ease-out) backwards;
-  animation-delay:calc(.05s + var(--i)*14ms);
-  transition:transform .25s var(--motion-ease-out), color .2s ease;
-  transition-delay:calc(var(--i)*14ms)}
+  animation-delay:calc(.05s + var(--i)*14ms);--hop:14ms}
 
 .ab-role{margin:0;font-size:15.5px;line-height:20px;font-weight:600;color:var(--ui-gold-ink)}
 .ab-loc{margin:4px 0 0;font-size:13.5px;line-height:18px;color:var(--ui-ink-soft);display:flex;align-items:center;gap:8px}
@@ -497,26 +496,22 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
    untouched — blue stays blue, purple stays purple, at full strength. */
 .xp-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);--fx-color:var(--pc);
   display:flex;gap:16px;padding:16px 12px;margin:0;
-  border-top:2px solid var(--ui-rule);background-clip:padding-box;
-  animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd);
-  transition:background-color .2s ease}
+  border-top:2px solid var(--ui-rule);
+  animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd)}
 /* Every entry is the same: a 2px rule, 16px, the content, 16px. The list is
    closed by one more rule, so the first and the last entry are framed like the
    ones between them. */
 .xp-row:last-child,.pj-row:last-child{border-bottom:2px solid var(--ui-rule)}
-.xp-logo{flex:none;width:48px;height:48px;overflow:hidden;
-  transition:transform .25s var(--motion-ease-out)}
+.xp-logo{flex:none;width:48px;height:48px;overflow:hidden}
 
 .xp-logo img{width:100%;height:100%;object-fit:cover;display:block}
 .xp-body{flex:1;min-width:0}
 .xp-line{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .xp-role{margin:0;font-size:18px;line-height:22px;color:var(--ui-ink)}
-.xp-role .ltr{display:inline-block;transition:transform .25s var(--motion-ease-out), color .2s ease;
-  transition-delay:calc(var(--i)*16ms)}
-
 .xp-period{margin-left:auto;font-family:'Silkscreen',monospace;font-size:9.5px;line-height:12px;letter-spacing:.4px;
   color:var(--ui-ink-soft);white-space:nowrap}
-.xp-company{font-size:14px;line-height:18px;font-weight:600;color:var(--ui-gold-ink);margin:2px 0 6px}
+.xp-company{font-size:14px;line-height:18px;font-weight:600;color:var(--ui-gold-ink);margin:2px 0 6px;
+  transition:color .2s ease}
 .xp-desc{margin:0;font-size:14.5px;line-height:22px;color:var(--ui-ink-soft);max-width:56ch}
 
 /* ===== Projects ===== */
@@ -534,23 +529,19 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 .pj-list{list-style:none;margin:0;padding:0}
 .pj-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);--fx-color:var(--pc);
   display:flex;gap:16px;padding:16px 12px;margin:0;
-  border-top:2px solid var(--ui-rule);background-clip:padding-box;
-  animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd);
-  transition:background-color .2s ease}
+  border-top:2px solid var(--ui-rule);
+  animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd)}
 .pj-num{flex:none;width:30px;padding-top:4px;font-family:'Silkscreen',monospace;font-size:13px;line-height:16px;
   color:var(--ui-gold-ink);letter-spacing:.5px;font-variant-numeric:tabular-nums;
   transition:color .2s ease}
 
 .pj-logo{flex:none;width:48px;height:48px;overflow:hidden;
-  display:flex;align-items:center;justify-content:center;
-  transition:transform .25s var(--motion-ease-out)}
+  display:flex;align-items:center;justify-content:center}
 
 .pj-logo img{width:100%;height:100%;object-fit:contain;padding:6px;display:block}
 .pj-logo--glyph{font-family:'Silkscreen',monospace;font-size:20px;color:var(--ui-gold)}
 .pj-body{flex:1;min-width:0}
 .pj-title{margin:0 0 4px;font-size:18px;line-height:22px;color:var(--ui-ink)}
-.pj-title .ltr{display:inline-block;transition:transform .25s var(--motion-ease-out), color .2s ease;
-  transition-delay:calc(var(--i)*16ms)}
 
 /* the name is one flex item and the arrow the other: with the letters as items
    themselves the gap went between every two letters ("L y r i k s"). The name's
@@ -590,26 +581,29 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 /* ===== Window hover + press feedback =====
    Hover only where a pointer can actually hover — on touch a tap would leave
    these stuck on. Rows answer with three things at once: a tint, an accent
-   bar that grows from the row's own colour, and the logo leaning in. */
+   bar that grows from the row's own colour, and the logo leaning in.
+   Never transition `transform` on text here. The browser lifts moving text onto
+   a layer of its own and redraws it when the layer goes, which shows as a flash.
+   Text steps by one art pixel instead: letters through `top`, one after another
+   (--hop apart), and the rest at once. */
 /* The highlight of an entry is one band: it starts under the entry's rule and
-   ends on the next one, in every row. The accent bar is the band's left edge —
-   4px wide, the band's full height (it is positioned on the row's padding box,
-   which is exactly the band). Nothing in a row is rotated or scaled: the logo is
-   a pixel frame, and a turned pixel frame gets ragged edges. Offsets are whole
-   art pixels (2px). */
-.xp-row,.pj-row{position:relative}
-.xp-row::before,.pj-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;
-  background:var(--pc);transform:scaleY(0);opacity:0;
-  transition:transform .18s var(--motion-ease-out),opacity .14s ease-out}
-.xp-body,.pj-body,.pj-num{transition:transform .2s var(--motion-ease-out),color .2s ease-out}
+   ends on the next one, in every row. The accent bar is the band's left edge,
+   4px wide and the band's full height: both are the row's background, painted on
+   its padding box, which is exactly the band. Nothing in a row is rotated or
+   scaled: the logo is a pixel frame, and a turned pixel frame gets ragged edges.
+   Offsets are whole art pixels (2px). */
+.xp-row,.pj-row{background:linear-gradient(var(--pc),var(--pc)) 0 50%/4px 0 no-repeat padding-box;
+  transition:background-color .2s ease,background-size .18s var(--motion-ease-out)}
+:is(.pn-title,.ab-name,.xp-role,.pj-title) .ltr{position:relative;top:0;display:inline-block;
+  transition:top 0s,color .2s ease;transition-delay:calc(var(--i)*var(--hop,16ms))}
 @media (hover:hover) and (pointer:fine){
-  .pn-title:hover .ltr,.ab-name:hover .ltr{transform:translateY(-2px);color:var(--ui-gold)}
-  .ab-photo:hover{transform:translateY(-2px)}
-  .xp-row:hover,.pj-row:hover{background-color:color-mix(in srgb, var(--pc) 9%, var(--kit-cream))}
-  .xp-row:hover::before,.pj-row:hover::before{transform:scaleY(1);opacity:1}
+  .pn-title:hover .ltr,.ab-name:hover .ltr{top:-2px;color:var(--ui-gold)}
+  /* asked of the hero, which stays put: a photo that lifts off the pointer drops, and lifts again */
+  .ab-hero:hover .ab-photo{transform:translateY(-2px)}
+  .xp-row:hover,.pj-row:hover{background-color:color-mix(in srgb,var(--pc) 9%,var(--ui-hover));background-size:4px 100%}
   .xp-row:hover .xp-body,.pj-row:hover .pj-body{transform:translateX(2px)}
   .xp-row:hover .xp-logo,.pj-row:hover .pj-logo{transform:translateY(-2px)}
-  .xp-row:hover .xp-role .ltr,.pj-row:hover .pj-title .ltr{transform:translateY(-2px);color:var(--pc-ink)}
+  .xp-row:hover .xp-role .ltr,.pj-row:hover .pj-title .ltr{top:-2px;color:var(--pc-ink)}
   .xp-row:hover .xp-company,.pj-row:hover .pj-num{color:var(--pc-ink)}
   .pj-row:hover .pj-ext{opacity:1;transform:translate(2px,-2px)}
   .ct-link:hover .ct-label{color:var(--pc-ink)}
@@ -940,9 +934,9 @@ body.touch #toasts{bottom:150px} /* clear the action button */
   .toast.in .toast-ic{animation:none}
   :where(button:not(:disabled)):active{transform:none}
   .dlg-choice,.dlg-choice:hover,.dlg-choice.kb,.dlg-choice::before,
-  .pn-tag:hover,.ab-photo:hover,.ct-link:hover .ct-go,
+  .pn-tag:hover,.ab-hero:hover .ab-photo,.ct-link:hover .ct-go,
   .xp-row:hover .xp-logo,.pj-row:hover .pj-logo,.xp-row:hover .xp-body,.pj-row:hover .pj-body,
-  .tr-row.got:hover .tr-badge,.tr-row.got:hover .tr-tick,
-  .pn-title:hover .ltr,.ab-name:hover .ltr,.pj-row:hover .pj-title .ltr,.xp-row:hover .xp-role .ltr{transform:none}
-  .xp-row::before,.pj-row::before{transition:opacity .15s ease-out;transform:none}
+  .tr-row.got:hover .tr-badge,.tr-row.got:hover .tr-tick{transform:none}
+  .pn-title:hover .ltr,.ab-name:hover .ltr,.pj-row:hover .pj-title .ltr,.xp-row:hover .xp-role .ltr{top:0}
+  .xp-row,.pj-row{transition:background-color .2s ease}
 }
