@@ -237,8 +237,15 @@ export function init(g: GameApi): void {
     sp.innerHTML = lettersHTML(label);
   });
   panelInner.addEventListener("scroll", updatePanelFade, { passive: true });
+  // a click or tap leaves the keys with the game: a button that kept the focus would
+  // take the next Enter or Space. (Tab still reaches every button.)
+  header.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    const held = document.activeElement;
+    if (held instanceof HTMLElement && header.contains(held)) held.blur();
+  });
   document.querySelectorAll<HTMLElement>("[data-nav]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
+    btn.addEventListener("click", () => {
       const k = btn.getAttribute("data-nav");
       if (k === "menu") {
         setMenu(!header.classList.contains("nav-open"));
@@ -258,9 +265,6 @@ export function init(g: GameApi): void {
         closePanel();
         closeMap();
         game?.toggleViewMode();
-        // a click or tap hands the keys back to the game (so Space or Enter does not flip the view again);
-        // a keyboard press keeps its focus
-        if (e.detail > 0) btn.blur();
       } else if (k === "home") {
         closePanel();
         closeMap();

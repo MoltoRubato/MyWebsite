@@ -111,6 +111,8 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
    pixel type, and 97% of a pixel grid is a blur. */
 :where(button:not(:disabled)):active{transform:translateY(2px)}
 :where(button,a,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+/* no ring after a click or tap, whatever key comes next (src/main.ts) */
+.by-pointer :is(button,a,[tabindex],input[type=range]):focus-visible{outline:none!important}
 /* on the tan and cream fields gold has no contrast — use the dark ink there */
 .px-window,.px-card,.px-plate,.px-ornate,.panel-card,.dlg-main,.dlg-choices,.chess-wrap,.mz-wrap,.pool-wrap,.wk-wrap{--focus-ring:var(--ui-ink)}
 
@@ -200,6 +202,8 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   :is(.px-btn,.ctl-btn,.diff-btn,.col-btn,.cs-promo-btn,.pl-tk,.load-enter,.panel-close,.dlg-close,.chess-x,.ct-link):not(:disabled):hover{
     border-image-source:var(--b-hover)}
 }
+/* these two stand on the scene, where the ring is gold: Tab lights them instead */
+:is(.load-enter,#actBtn):focus-visible{outline:none;border-image-source:var(--b-hover)}
 /* latched: the chosen option sits half-down in gold */
 .px-btn.on,.col-btn.active,.pl-tk.active{border-width:6px 4px 8px;border-image:var(--kit-btn-gold-half) 6 4 8 4 fill}
 /* pressed (.pk-hit: poker flashes it for a key press) */

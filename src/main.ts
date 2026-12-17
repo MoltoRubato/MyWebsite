@@ -21,6 +21,14 @@ import { initFX } from "./fx";
 
 initFX(); // pixel-particle layer: hover sparkles + click bursts, site-wide
 
+// Focus rings are for a visitor who moves with Tab. The browser also draws one when a
+// clicked button is still focused as a walk key goes down (css/ui.css, .by-pointer).
+const byPointer = (on: boolean): void => void document.documentElement.classList.toggle("by-pointer", on);
+document.addEventListener("pointerdown", () => byPointer(true), true);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Tab") byPointer(false);
+}, true);
+
 const loader = document.getElementById("loader") as HTMLElement;
 const lc = document.getElementById("loadCanvas") as HTMLCanvasElement;
 const lctx = lc.getContext("2d")!;
