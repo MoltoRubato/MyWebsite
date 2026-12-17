@@ -569,8 +569,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 .pj-head{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
 .pj-title{margin:0;font-size:18px;line-height:22px;font-weight:400;color:var(--ui-ink);text-wrap:balance}
 .pj-title .ltr-w{white-space:nowrap}
-.pj-title .ltr{display:inline-block;transition:transform .25s var(--motion-ease-out), color .2s ease;
-  transition-delay:calc(var(--i)*16ms)}
+.pj-title .ltr{display:inline-block;transition:color .2s ease;transition-delay:calc(var(--i)*16ms)}
 .pj-needs{margin-inline-start:auto;font-family:'Silkscreen',monospace;font-size:9.5px;line-height:12px;letter-spacing:.4px;
   color:var(--ui-ink-soft);white-space:nowrap}
 .pj-desc{margin:8px 0 0;font-size:14.5px;line-height:22px;color:var(--ui-ink-soft);max-width:58ch;text-wrap:pretty}
@@ -628,15 +627,18 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   .xp-row:hover,.pj-row:has(.pj-go):hover{--fill:color-mix(in srgb,var(--pc) 9%,var(--ui-hover))}
   .xp-row:hover .xp-body{transform:translateX(2px)}
   .xp-row:hover .xp-logo{transform:translateY(-2px)}
-  .xp-row:hover .xp-role .ltr,.pj-row:has(.pj-go):hover .pj-title .ltr{transform:translateY(-2px);color:var(--pc-ink)}
+  .xp-row:hover .xp-role .ltr{transform:translateY(-2px);color:var(--pc-ink)}
+  /* a project row only changes colour: nothing in it moves */
+  .pj-row:has(.pj-go):hover .pj-title .ltr{color:var(--pc-ink)}
   .xp-row:hover .xp-company{color:var(--pc-ink)}
   /* a project row: the button stays put under the pointer and only lights */
   .pj-row:has(.pj-go):hover .pj-go{border-image-source:var(--b-hover)}
   .pj-src:hover{color:var(--ui-gold-ink)}
-  /* while a row is called, the window can open under a still pointer: only the called row lights until it moves */
-  .pj-list:has(.is-called) .pj-row:not(.is-called):hover{--fill:var(--ui-row)}
-  .pj-list:has(.is-called) .pj-row:not(.is-called):hover .pj-title .ltr{transform:none;color:inherit}
-  .pj-list:has(.is-called) .pj-row:not(.is-called):hover .pj-go{border-image-source:var(--b-up)}
+  /* one row lights at a time: while a row is called (the window can open under a still pointer) or its button
+     has the keys, a row under the pointer stays at rest */
+  .pj-list:is(:has(.is-called),:has(.pj-go:focus-visible)) .pj-row:not(.is-called,:has(.pj-go:focus-visible)):hover{--fill:var(--ui-row)}
+  .pj-list:is(:has(.is-called),:has(.pj-go:focus-visible)) .pj-row:not(.is-called,:has(.pj-go:focus-visible)):hover .pj-title .ltr{color:inherit}
+  .pj-list:is(:has(.is-called),:has(.pj-go:focus-visible)) .pj-row:not(.is-called,:has(.pj-go:focus-visible)):hover .pj-go{border-image-source:var(--b-up)}
   .ct-link:hover .ct-label{color:var(--pc-ink)}
   .ct-link:hover .ct-go{opacity:1;transform:translateX(0)}
 }
@@ -989,5 +991,5 @@ body.touch #toasts{bottom:150px} /* clear the action button */
   .pn-tag:hover,.ab-hero:hover .ab-photo,.ct-link:hover .ct-go,
   .xp-row:hover .xp-logo,.xp-row:hover .xp-body,
   .tr-row.got:hover .tr-badge,.tr-row.got:hover .tr-tick,
-  .pn-title:hover .ltr,.ab-name:hover .ltr,.pj-row:hover .pj-title .ltr,.xp-row:hover .xp-role .ltr{transform:none}
+  .pn-title:hover .ltr,.ab-name:hover .ltr,.xp-row:hover .xp-role .ltr{transform:none}
 }
