@@ -75,11 +75,11 @@ export const CONTENT: Content = {
     items: [
       { id: "rumple", h: "Rumple", needs: "Phone + computer", accent: "#64b63b",
         p: "Putt across a cloth thrown over the floor. Your phone is the putter.",
-        shot: asset("assets/projects/rumple.webp"), shotAlt: "A golf ball on a green cloth, next to the hole and its flag",
+        shot: asset("assets/projects/rumple.webp"), shotAlt: "A putter set behind the ball, its aim line running to the hole",
         link: PROJECT_LINKS.rumple.play, source: PROJECT_LINKS.rumple.source },
       { id: "lampblack", h: "Lampblack", needs: "Webcam", accent: "#cb2a2a",
         p: "Box a shadow on a lamp-lit sheet. Your webcam reads your real punches.",
-        shot: asset("assets/projects/lampblack.webp"), shotAlt: "Two boxers as shadows on a lamp-lit sheet, a punch landing",
+        shot: asset("assets/projects/lampblack.webp"), shotAlt: "A shadow boxer swings a red hook, and the game calls Duck",
         link: PROJECT_LINKS.lampblack.play, source: PROJECT_LINKS.lampblack.source },
       { id: "lyriks", h: "Lyriks", needs: "macOS + Windows", accent: "#21a78c", cta: "Get Lyriks", icon: "ext",
         p: "Live lyrics that follow supported music players in a click-through desktop overlay.",
