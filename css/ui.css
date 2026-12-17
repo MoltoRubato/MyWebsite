@@ -150,7 +150,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   border-style:solid;border-color:transparent;border-width:8px 10px 10px 8px;border-radius:0;box-shadow:none;
   border-image:var(--kit-lcd) 8 10 10 8 fill;background:var(--kit-outline) padding-box;image-rendering:pixelated}
 /* Dark plate: hints and consoles. */
-.px-dark,#hint,.jk-deck,.wk-hint{
+.px-dark,#hint,#lookHint,.jk-deck,.wk-hint{
   border:8px solid transparent;border-radius:0;box-shadow:none;border-image:var(--kit-dark) 8 fill;
   background:var(--kit-brown) padding-box;image-rendering:pixelated;color:var(--cream)}
 /* Sign: room nameplates and the map's title. The posted frame of the result
@@ -702,21 +702,21 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
    Position stays on `transform`/`animation` as style.css set it — the enter
    and exit ride on the independent `translate` / `scale` properties. */
 /* both are centred by layout (style.css), so the scale grows from their middle */
-#roomLabel,#hint{transform-origin:50% 50%}
+#roomLabel,#hint,#lookHint{transform-origin:50% 50%}
 #roomLabel{translate:0 -10px;scale:.94;transform:none;
   transition:opacity .18s ease-out,translate .2s var(--motion-ease-out),scale .2s var(--motion-ease-out)}
 #roomLabel.show{translate:0 0;scale:1;transform:none;
   transition:opacity .2s ease-out,translate .5s var(--motion-spring),scale .5s var(--motion-spring)}
 /* .hidden is display:none !important site-wide; the hint keeps its box so it
    can fade — visibility takes it out of the accessibility tree instead */
-#hint.hidden{display:flex !important;visibility:hidden;opacity:0;translate:0 8px;scale:.95;
+:is(#hint,#lookHint).hidden{display:flex !important;visibility:hidden;opacity:0;translate:0 8px;scale:.95;
   transition:opacity .13s ease-out,translate .14s var(--motion-ease-out),scale .14s var(--motion-ease-out),visibility 0s .14s}
-#hint{opacity:1;translate:0 0;scale:1;
+#hint,#lookHint{opacity:1;translate:0 0;scale:1;
   transition:opacity .16s ease-out,translate .42s var(--motion-spring),scale .42s var(--motion-spring)}
 /* the prompt is centred at its text's width: a whole, even width keeps its
    frame and key on whole pixels (the rounding, under 2px, trails the text) */
 @supports (width:calc-size(fit-content,size)){
-  #hint{width:calc-size(fit-content,round(up,size,2px))}
+  #hint,#lookHint{width:calc-size(fit-content,round(up,size,2px))}
 }
 
 /* ---------------- Touch controls ---------------- */
@@ -724,6 +724,11 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 body.touch #touch{display:block}
 /* Fallback: real touch phones (coarse pointer, no hover) get the controls even
    if the JS touch-detection class somehow isn't applied. */
+/* one row above the prompt for what you stand next to, when both are up */
+body:not(.touch) #hint:not(.hidden)~#lookHint:not(.hidden){translate:0 -52px}
+/* by touch the left of the screen walks and the right of it turns the view: the hint is on the side it is about */
+body.touch #lookHint{left:auto;right:14px;bottom:132px}
+
 @media (hover:none) and (pointer:coarse){ #touch{display:block} }
 
 /* analog joystick — press anywhere in the left zone; the stick spawns under
@@ -939,9 +944,11 @@ body.touch #toasts{bottom:150px} /* clear the action button */
   .xp-row,.pj-row,.ct-row,.tr-row,.tr-summary,.tr-bar span,.tr-row.got .tr-tick,.jr-sec,
   .pj-soon,.pj-dog,.pn-title .ltr,.ab-name .ltr,.pn-tag,.load-card,.load-enter{animation:none !important}
   .dlg-next,.dlg-next.show{transform:none}
-  #roomLabel,#roomLabel.show,#hint,#hint.hidden{translate:none;scale:none;
+  #roomLabel,#roomLabel.show,#hint,#hint.hidden,#lookHint,#lookHint.hidden{translate:none;scale:none;
     transition:opacity .15s ease-out,visibility 0s .15s}
-  #hint{transition:opacity .15s ease-out}
+  #hint,#lookHint{transition:opacity .15s ease-out}
+  #lookHint .hint-key{animation:none}
+  body:not(.touch) #hint:not(.hidden)~#lookHint:not(.hidden){bottom:86px}
   .toast,.toast.in{transform:none;transition:opacity .2s ease-out}
   .toast.in .toast-ic{animation:none}
   :where(button:not(:disabled)):active{transform:none}

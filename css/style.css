@@ -44,15 +44,20 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 #roomLabel.show{opacity:1;transform:translateY(0)}
 .rl-inner{display:inline-block;padding:0 4px 0 8px;font-size:18px;line-height:20px;font-weight:600;letter-spacing:2px;text-transform:uppercase}
 
-#hint{position:absolute;bottom:34px;left:0;right:0;margin-inline:auto;width:fit-content;z-index:6;
-  display:flex;align-items:center;gap:8px;padding:0 6px 0 0;
-  animation:hintBob 1.6s steps(5,jump-end) infinite}   /* bobs a whole pixel at a time, so the plate stays crisp */
+#hint,#lookHint{position:absolute;bottom:34px;left:0;right:0;margin-inline:auto;width:fit-content;z-index:6;
+  display:flex;align-items:center;gap:8px;padding:0 6px 0 0}
+#hint{animation:hintBob 1.6s steps(5,jump-end) infinite}   /* bobs a whole pixel at a time, so the plate stays crisp */
 @keyframes hintBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 .hint-key{padding:0 4px}
 .hint-text{font-size:17px;color:var(--cream)}
 
 #veil{position:absolute;inset:0;background:#0a0c12;opacity:0;pointer-events:none;z-index:30;transition:opacity .42s ease}
 #veil.show{opacity:1}
+/* the key cap is dragged to and fro, an art pixel at a time */
+#lookHint{padding:0 6px 0 14px;gap:18px;pointer-events:none}
+#lookHint .hint-key{animation:lookDrag 1.8s steps(1) infinite}
+@keyframes lookDrag{0%,28%,100%{transform:translateX(0)}4%,24%{transform:translateX(-4px)}8%,20%{transform:translateX(-8px)}12%,16%{transform:translateX(-10px)}
+  54%,74%{transform:translateX(4px)}58%,70%{transform:translateX(8px)}62%,66%{transform:translateX(10px)}50%,78%{transform:translateX(2px)}}
 /* DO NOT PRESS — emergency-light flicker. Separate class from .show so room
    transitions keep sole ownership of the fade. */
 #veil.flicker{animation:veilFlick .9s steps(2,end)}
