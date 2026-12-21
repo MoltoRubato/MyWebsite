@@ -46,7 +46,8 @@ body.touch .yh-tip kbd{display:none}
 .yh-run{position:absolute;left:0;right:0;top:112px;margin-inline:auto;display:flex;align-items:center;gap:12px;width:min(380px,calc(100% - 40px));
   padding:2px 6px 2px 2px;animation:yhRise .28s var(--motion-spring) both}
 .yh-run.ping{animation:yhPing .3s ease-out}
-.yh-run-ico{flex:0 0 34px;width:34px;height:34px;object-fit:contain;image-rendering:auto}
+/* the island's card pictures are pixel art in cells of fixed size (scripts/build_yard_icons.py), shown 2x */
+.yh-run-ico{flex:0 0 34px;width:34px;height:34px;image-rendering:pixelated}
 .yh-run-main{flex:1;min-width:0}
 .yh-run-clock{font-family:'Silkscreen',monospace;font-size:22px;line-height:1;letter-spacing:1px;color:#fff3d6;font-variant-numeric:tabular-nums}
 .yh-run-sub{margin-top:4px;font-size:13px;color:rgba(239,226,194,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -94,7 +95,7 @@ body.touch .yh-tip kbd{display:none}
 /* a note out of a bottle: wider, and the words are the point */
 .yh-card-note{width:min(476px,calc(100% - 24px));align-items:flex-start}
 .yh-art-plain{flex-basis:68px;height:80px;background-color:var(--kit-tan-m)}
-.yh-art-plain img{max-width:48px;max-height:60px;animation:yhSway 2.6s ease-in-out infinite}
+.yh-art-plain img{width:52px;height:64px;animation:yhBob 2.6s steps(1,end) infinite}
 .yh-tag{border-image-source:var(--kit-chip);background-color:var(--kit-cream);white-space:nowrap}
 .yh-note{font-size:15px;line-height:1.36;color:var(--ui-ink)}
 /* a score: the figure sits where the picture would */
@@ -127,7 +128,8 @@ body.touch .yh-tip kbd{display:none}
 @keyframes yhShake{0%{transform:translateY(-1px)}100%{transform:translateY(1px)}}
 @keyframes yhCard{from{opacity:0;transform:translateY(18px) scale(.94)}to{opacity:1;transform:none}}
 @keyframes yhFlop{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(6deg) translateY(-2px)}}
-@keyframes yhSway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(5deg)}}
+/* (whole art pixels, in steps: turned or between pixels, pixel art goes soft) */
+@keyframes yhBob{0%,100%{transform:none}50%{transform:translateY(-2px)}}
 @keyframes yhPing{0%{transform:scale(1.05)}100%{transform:none}}
 @keyframes yhPop{0%{transform:scale(1.2)}100%{transform:none}}
 @keyframes yhWarn{0%{filter:none}100%{filter:brightness(1.25) saturate(1.3)}}
