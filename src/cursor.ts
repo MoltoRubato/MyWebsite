@@ -2,26 +2,23 @@
    CURSOR — the mouse pointer is pixel art from the same LimeZu
    pack as the windows and buttons (cut by scripts/build_cursor.py).
 
-   It is an arrow, and a hand over anything that takes a click. The
-   hand lifts as it arrives and a few gold rays light its fingertip.
-   A press tips the pointer forward (the pack's own second frame) and
-   throws the rays off. An open hand marks what can be dragged (the
-   3D room, the map) and closes while it is held. Pool shows an aim
-   mark. Text fields keep the system's text cursor.
+   It behaves like the system pointer it replaces. It is an arrow, and
+   a hand over anything that takes a click (the hand lifts one art pixel
+   as it arrives). A press does not change its shape. An open hand marks
+   what can be dragged (the 3D room, the map) and closes while it is
+   held. Pool shows an aim mark. Text fields keep the system's text cursor.
 
    Mouse only: a touch screen or a pen never shows it, and it waits
    for its picture, so a visitor is never left without a pointer.
-   Under reduced motion the frames change and nothing moves.
+   Under reduced motion the shapes change and nothing moves.
    ============================================================ */
 import { asset } from "./asset";
 import { animate, prefersReducedMotion } from "./fx";
 
 type Kind = "arrow" | "point" | "open" | "aim" | "text";
 /** Cells of assets/ui/kit/cursor.png, in the order build_cursor.py writes them. */
-const FRAME = { arrow: 0, "arrow-down": 1, point: 2, "point-down": 3, open: 4, fist: 5, aim: 6 } as const;
+const FRAME = { arrow: 0, point: 1, open: 2, fist: 3, aim: 4 } as const;
 const CELL = 40; // css px
-/** The rays round the fingertip (css/ui.css draws them in this order): up, up and left, left. */
-const RAY_DIR = [[0, -1], [-1, -1], [-1, 0]];
 
 // What the pointer is over. Kept with the css that sets these cursors: a new
 // clickable that is not a button or a link needs its selector here.
@@ -49,7 +46,6 @@ function kindOf(el: Element | null): Kind {
 
 let root: HTMLElement;
 let art: HTMLElement;
-let rays: HTMLElement;
 let kind: Kind = "arrow";
 let down = false;
 let shown = false;
@@ -58,17 +54,16 @@ let y = 0;
 let target: Element | null = null;
 
 function frameOf(): number {
-  if (kind === "point") return down ? FRAME["point-down"] : FRAME.point;
   if (kind === "open") return down ? FRAME.fist : FRAME.open;
+  if (kind === "point") return FRAME.point;
   if (kind === "aim") return FRAME.aim;
-  return down ? FRAME["arrow-down"] : FRAME.arrow;
+  return FRAME.arrow;
 }
 
 function draw(): void {
   art.style.backgroundPosition = `${-frameOf() * CELL}px 0`;
   root.classList.toggle("is-mid", kind === "open" || kind === "aim");
   root.classList.toggle("is-hidden", !shown || kind === "text");
-  rays.classList.toggle("on", kind === "point" && !down);
 }
 
 function setKind(next: Kind): void {
@@ -76,28 +71,10 @@ function setKind(next: Kind): void {
   const was = kind;
   kind = next;
   draw();
-  // the hand lifts one art pixel as it arrives, and its rays step out from the fingertip
+  // the hand lifts one art pixel as it arrives
   if (next === "point" && was !== "text" && !prefersReducedMotion()) {
     animate(art, [{ transform: "translateY(-2px)" }, { transform: "none" }], { duration: 140, easing: "steps(2, jump-none)" });
-    moveRays(rays, -2, 0, 140);
   }
-}
-
-/** Slide each ray along its own direction, in whole art pixels. */
-function moveRays(group: HTMLElement, from: number, to: number, ms: number, fade = false): Animation | null {
-  let last: Animation | null = null;
-  group.querySelectorAll("b").forEach((b, i) => {
-    const [dx, dy] = RAY_DIR[i];
-    last = animate(
-      b,
-      [
-        { transform: `translate(${dx * from}px,${dy * from}px)`, opacity: 1 },
-        { transform: `translate(${dx * to}px,${dy * to}px)`, opacity: fade ? 0 : 1 },
-      ],
-      { duration: ms, easing: fade ? "steps(2, jump-end)" : "steps(2, jump-none)" },
-    );
-  });
-  return last;
 }
 
 function place(): void {
@@ -127,9 +104,9 @@ export function initCursor(): void {
   root.id = "pxCursor";
   root.className = "is-hidden";
   root.setAttribute("aria-hidden", "true");
-  root.innerHTML = '<i class="pc-art"></i><i class="pc-rays"><b></b><b></b><b></b></i>';
-  art = root.firstElementChild as HTMLElement;
-  rays = root.lastElementChild as HTMLElement;
+  art = document.createElement("i");
+  art.className = "pc-art";
+  root.appendChild(art);
 
   // switch over only once the picture is here (a failed load keeps the system pointer)
   const img = new Image();
@@ -169,14 +146,6 @@ function wire(): void {
     }
     if (e.button !== 0) return;
     down = true;
-    // the press throws the rays off (a copy flies, the hand's own go dark until it lifts)
-    if (kind === "point" && !prefersReducedMotion()) {
-      const flying = rays.cloneNode(true) as HTMLElement;
-      root.appendChild(flying);
-      const a = moveRays(flying, 0, 4, 160, true);
-      if (a) a.onfinish = () => flying.remove();
-      else flying.remove();
-    }
     draw();
   }, { passive: true, capture: true });
 

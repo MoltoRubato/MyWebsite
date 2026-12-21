@@ -27,9 +27,7 @@ N = sheet.resize((sheet.width // 2, sheet.height // 2), Image.NEAREST)
 # name, native box (x0, y0, x1, y1), hot spot rule
 FRAMES = [
     ("arrow", (161, 337, 174, 351), "tip"),
-    ("arrow-down", (162, 322, 174, 334), "tip"),  # the pack's tipped-forward arrow: the press
     ("point", (179, 336, 191, 352), "tip"),
-    ("point-down", (177, 322, 192, 336), "tip"),
     ("open", (193, 324, 208, 336), "mid"),  # the tilted pair: the thumb folds in as the hand closes
     ("fist", (211, 324, 224, 336), "mid"),
     ("aim", (139, 298, 149, 310), "mid"),

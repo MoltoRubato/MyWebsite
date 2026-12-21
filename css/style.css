@@ -122,16 +122,8 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 #pxCursor.is-hidden{visibility:hidden}
 /* each 40px cell of the sheet has its hot spot at (4,4), or at the centre for a hand and the aim mark */
 .pc-art{position:absolute;left:-4px;top:-4px;width:40px;height:40px;
-  background:url("/assets/ui/kit/cursor.png") 0 0/280px 40px no-repeat;image-rendering:pixelated}
+  background:url("/assets/ui/kit/cursor.png") 0 0/200px 40px no-repeat;image-rendering:pixelated}
 #pxCursor.is-mid .pc-art{left:-20px;top:-20px}
-/* three gold rays off the fingertip (at 4,4), one art pixel wide and three long, six pixels out:
-   up, up and left (three steps), left. A lighter gold than the accent, so they read on the tan windows. */
-.pc-rays{position:absolute;left:-4px;top:-4px;display:none;--ray:#f3b54a}
-.pc-rays.on{display:block}
-.pc-rays b{position:absolute;width:2px;height:2px;background:var(--ray)}
-.pc-rays b:nth-child(1){left:4px;top:-8px;height:6px}
-.pc-rays b:nth-child(2){left:-4px;top:-4px;box-shadow:2px 2px 0 var(--ray),-2px -2px 0 var(--ray)}
-.pc-rays b:nth-child(3){left:-8px;top:6px;width:6px}
 /* the system pointer gives way to it, except for the text cursor in a field */
 html.px-cursor,html.px-cursor *{cursor:none!important}
 html.px-cursor :is(input:not([type]),input[type=text],input[type=email],input[type=search],input[type=url],input[type=number],input[type=password],textarea,[contenteditable]){cursor:text!important}
