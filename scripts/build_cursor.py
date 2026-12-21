@@ -1,4 +1,6 @@
 # Cut the site's mouse cursor from LimeZu "Modern User Interface" (Style 1, 32x32 sheet).
+# The pack has no open hand, so the grab pair (open, fist) is drawn below in the
+# pack's own palette and shading (light from the upper right, soft left outline).
 #
 #   python scripts/build_cursor.py <Modern_UI_Style_1_32x32.png> public/assets/ui/kit [preview.png]
 #
@@ -24,12 +26,58 @@ ANCHOR_MID = (10, 10)
 sheet = Image.open(SRC).convert("RGBA")
 N = sheet.resize((sheet.width // 2, sheet.height // 2), Image.NEAREST)
 
-# name, native box (x0, y0, x1, y1), hot spot rule
+# the pack's palette, by letter
+PAL = {
+    "A": "#3a3a50", "E": "#46465e", "H": "#565972", "B": "#6c6e85", "G": "#7d7f99", "J": "#8b8bab",
+    "K": "#989ebe", "F": "#b2aecb", "I": "#c6bdd5", "L": "#d8d0e0", "D": "#ebe4f2", "C": "#f8f8f8",
+}
+# The fist is the open hand with its fingers curled: the palm, the thumb and the wrist
+# stay on the same pixels, so the hand closes in place.
+OPEN = [
+    ".......EA.......",
+    "...EA.EDCAAA....",
+    "..ELCAADCALCA...",
+    "..ELCAADCALCA.A.",
+    "...ELCADCALCAACA",
+    "...ELCADCALCALCA",
+    ".EAEJDCCCCCDALCA",
+    "ELCJKDCCCCCCCDCA",
+    "EILDJCCCCCCCCDA.",
+    ".EILDCCCCCCCDLA.",
+    "..EIDCCCCCCCDLA.",
+    "..EILDCCCCCDLA..",
+    "...EILDCCCDLIA..",
+    "....EIILLLIIA...",
+    ".....EKIIIIKA...",
+    ".....EAAAAAAA...",
+]
+FIST = [
+    "................",
+    "................",
+    "................",
+    "................",
+    "....EA.EA.EA....",
+    "...ELCJLCJLCAEA.",
+    ".EAELCLDCLDCALCA",
+] + OPEN[7:]
+
+
+def drawn(rows):
+    im = Image.new("RGBA", (len(rows[0]), len(rows)), (0, 0, 0, 0))
+    for y, row in enumerate(rows):
+        assert len(row) == im.width, (y, row)
+        for x, ch in enumerate(row):
+            if ch != ".":
+                im.putpixel((x, y), Image.new("RGB", (1, 1), PAL[ch]).getpixel((0, 0)) + (255,))
+    return im
+
+
+# name, the sprite (a native box on the sheet, or drawn rows), hot spot rule
 FRAMES = [
     ("arrow", (161, 337, 174, 351), "tip"),
     ("point", (179, 336, 191, 352), "tip"),
-    ("open", (193, 324, 208, 336), "mid"),  # the tilted pair: the thumb folds in as the hand closes
-    ("fist", (211, 324, 224, 336), "mid"),
+    ("open", OPEN, "mid"),
+    ("fist", FIST, "mid"),
     ("aim", (139, 298, 149, 310), "mid"),
 ]
 
@@ -48,7 +96,7 @@ def hot_spot(im, rule):
 
 strip = Image.new("RGBA", (CELL * len(FRAMES), CELL), (0, 0, 0, 0))
 for i, (name, box, rule) in enumerate(FRAMES):
-    im = N.crop(box)
+    im = drawn(box) if isinstance(box, list) else N.crop(box)
     hx, hy = hot_spot(im, rule)
     ax, ay = ANCHOR_TIP if rule == "tip" else ANCHOR_MID
     x, y = ax - hx, ay - hy

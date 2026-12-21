@@ -1,24 +1,49 @@
 /* ============================================================
    CURSOR — the mouse pointer is pixel art from the same LimeZu
-   pack as the windows and buttons (cut by scripts/build_cursor.py).
+   pack as the windows and buttons (scripts/build_cursor.py cuts it,
+   and draws the open and closed hands in the pack's palette).
 
-   It behaves like the system pointer it replaces. It is an arrow, and
-   a hand over anything that takes a click (the hand lifts one art pixel
-   as it arrives). A press does not change its shape. An open hand marks
-   what can be dragged (the 3D room, the map) and closes while it is
-   held. Pool shows an aim mark. Text fields keep the system's text cursor.
+   It acts like the system pointer it replaces: an arrow, a hand over
+   anything that takes a click, an open hand over what can be dragged
+   (the 3D room, the map) that closes while it is held, an aim mark in
+   pool, and the system's text cursor in a field. A press never changes
+   its shape.
 
-   Mouse only: a touch screen or a pen never shows it, and it waits
-   for its picture, so a visitor is never left without a pointer.
-   Under reduced motion the shapes change and nothing moves.
+   It is drawn on a canvas as a small pixel object with depth. It leans
+   with the mouse's speed and settles when the mouse stops, pops when it
+   reaches something to click, sinks while the button is down, and a
+   click throws a few pixel sparks. Springs drive all of it.
+
+   At rest each art pixel is a whole number of screen pixels, at any
+   zoom, so it is never blurred or cut. Mouse only: a touch screen or a
+   pen never shows it, and it waits for its picture, so a visitor is
+   never left without a pointer. Under reduced motion the shapes change
+   and nothing moves.
    ============================================================ */
 import { asset } from "./asset";
-import { animate, prefersReducedMotion } from "./fx";
+import { prefersReducedMotion } from "./fx";
 
 type Kind = "arrow" | "point" | "open" | "aim" | "text";
-/** Cells of assets/ui/kit/cursor.png, in the order build_cursor.py writes them. */
-const FRAME = { arrow: 0, point: 1, open: 2, fist: 3, aim: 4 } as const;
-const CELL = 40; // css px
+type Shape = "arrow" | "point" | "open" | "fist" | "aim";
+/** Cells of assets/ui/kit/cursor.png, in the order build_cursor.py writes them: 20 art px each, drawn at 2x. */
+const CELLS: Shape[] = ["arrow", "point", "open", "fist", "aim"];
+const CELL = 20;
+/** The point that clicks, in its cell: the tip of the arrow or the finger, or the middle of a hand or the aim mark. */
+const HOT: Record<Shape, number> = { arrow: 2, point: 2, open: 10, fist: 10, aim: 10 };
+
+/** The pointer's canvas in art px, and the hot spot's place on it: room for a lean, a pop and the depth. */
+const BOX = 56;
+const ORIGIN = 18;
+/** The sparks' canvas in art px, centred on the click. */
+const SPARK_BOX = 32;
+const SPARK_MS = 380;
+
+const WHITE = "#f8f8f8";
+const OUTLINE = "#3a3a50"; // the pack's outline: the back edge, one art pixel below and right of the face
+const SIDE = "#9a9cbb"; // the sides, seen as it leans
+const THICK = 3; // art px from the face to the back
+const LEAN = 0.0008; // radians of lean per px/s of mouse speed
+const MAX_LEAN = 0.6;
 
 // What the pointer is over. Kept with the css that sets these cursors: a new
 // clickable that is not a button or a link needs its selector here.
@@ -44,41 +69,193 @@ function kindOf(el: Element | null): Kind {
   return "arrow";
 }
 
-let root: HTMLElement;
-let art: HTMLElement;
+/** A damped spring. A little under critical damping: it settles with one small swing, never a wobble. */
+class Spring {
+  v = 0;
+  to: number;
+  constructor(
+    public x: number,
+    private k: number,
+    private zeta: number,
+  ) {
+    this.to = x;
+  }
+  advance(dt: number): void {
+    const c = 2 * this.zeta * Math.sqrt(this.k);
+    for (let left = dt; left > 0; left -= 1 / 120) {
+      const h = Math.min(left, 1 / 120);
+      this.v += (this.k * (this.to - this.x) - c * this.v) * h;
+      this.x += this.v * h;
+    }
+    if (this.still) this.settle();
+  }
+  get still(): boolean {
+    return Math.abs(this.to - this.x) < 5e-4 && Math.abs(this.v) < 5e-3;
+  }
+  settle(): void {
+    this.x = this.to;
+    this.v = 0;
+  }
+}
+const leanX = new Spring(0, 170, 0.5); // about the horizontal axis: from up and down speed
+const leanY = new Spring(0, 170, 0.5); // about the vertical axis: from left and right speed
+const scale = new Spring(1, 380, 0.45);
+const depth = new Spring(1, 300, 0.7); // 1 at rest, 0 pressed flat
+const SPRINGS = [leanX, leanY, scale, depth];
+
+let cv: HTMLCanvasElement;
+let ctx: CanvasRenderingContext2D;
+let sp: HTMLCanvasElement;
+let sctx: CanvasRenderingContext2D;
+let face: HTMLCanvasElement; // the strip at one canvas px per art px
+let side: HTMLCanvasElement; // its shape in SIDE
+let back: HTMLCanvasElement; // its shape in OUTLINE
+let artPx = 2; // device px per art px
+let sizedFor = 0; // the devicePixelRatio the canvases are sized for
+
 let kind: Kind = "arrow";
 let down = false;
 let shown = false;
 let x = 0;
 let y = 0;
 let target: Element | null = null;
+// the speed the lean follows, and where the last frame saw the pointer
+let vx = 0;
+let vy = 0;
+let seenX = 0;
+let seenY = 0;
+let lastT = 0;
+let raf = 0;
+// where and when the button went down: a click (not a drag) ends in sparks
+let pressX = 0;
+let pressY = 0;
+let pressT = 0;
 
-function frameOf(): number {
-  if (kind === "open") return down ? FRAME.fist : FRAME.open;
-  if (kind === "point") return FRAME.point;
-  if (kind === "aim") return FRAME.aim;
-  return FRAME.arrow;
+function shapeOf(): Shape {
+  if (kind === "open") return down ? "fist" : "open";
+  if (kind === "point" || kind === "aim") return kind;
+  return "arrow";
+}
+
+function size(): void {
+  const dpr = window.devicePixelRatio || 1;
+  sizedFor = dpr;
+  artPx = Math.max(1, Math.round(2 * dpr));
+  for (const [c, box] of [[cv, BOX], [sp, SPARK_BOX]] as const) {
+    c.width = c.height = box * artPx;
+    c.style.width = c.style.height = `${(box * artPx) / dpr}px`;
+  }
+  ctx.imageSmoothingEnabled = false;
+  sctx.imageSmoothingEnabled = false;
+  place();
+}
+
+/** Put the canvas so the hot spot is on the pointer, on whole device pixels. */
+function place(): void {
+  const o = (ORIGIN * artPx) / sizedFor;
+  cv.style.transform = `translate3d(${Math.round(x * sizedFor) / sizedFor - o}px,${Math.round(y * sizedFor) / sizedFor - o}px,0)`;
 }
 
 function draw(): void {
-  art.style.backgroundPosition = `${-frameOf() * CELL}px 0`;
-  root.classList.toggle("is-mid", kind === "open" || kind === "aim");
-  root.classList.toggle("is-hidden", !shown || kind === "text");
+  if ((window.devicePixelRatio || 1) !== sizedFor) size();
+  cv.classList.toggle("is-hidden", !shown || kind === "text");
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const shape = shapeOf();
+  const h = HOT[shape];
+  const src = CELLS.indexOf(shape) * CELL;
+  // the face, turned by the lean and scaled about the hot spot (at rest: exactly artPx per art px)
+  const s = scale.x * artPx;
+  const cy = Math.cos(leanY.x), sy = Math.sin(leanY.x), cx = Math.cos(leanX.x), sx = Math.sin(leanX.x);
+  const a = s * cy, b = s * sy * sx, d = s * cx;
+  const e = ORIGIN * artPx - a * h, f = ORIGIN * artPx - (b + d) * h;
+  // the back, seen past the face as it turns, and its edge one art pixel down and right
+  const zx = -sy * THICK * s * depth.x, zy = cy * sx * THICK * s * depth.x;
+  const edge = artPx * depth.x;
+  const put = (img: HTMLCanvasElement, dx: number, dy: number): void => {
+    ctx.setTransform(a, b, 0, d, e + dx, f + dy);
+    ctx.drawImage(img, src, 0, CELL, CELL, 0, 0, CELL, CELL);
+  };
+  put(back, zx + edge, zy + edge);
+  const layers = Math.ceil(Math.hypot(zx, zy));
+  for (let i = layers; i >= 1; i--) put(side, (zx * i) / layers, (zy * i) / layers);
+  put(face, 0, 0);
+}
+
+function tick(now: number): void {
+  raf = 0;
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000));
+  lastT = now;
+  const calm = prefersReducedMotion();
+  const k = 1 - Math.exp(-dt / 0.07);
+  vx += ((x - seenX) / dt - vx) * k;
+  vy += ((y - seenY) / dt - vy) * k;
+  seenX = x;
+  seenY = y;
+  if (Math.abs(vx) < 4) vx = 0;
+  if (Math.abs(vy) < 4) vy = 0;
+  const clamp = (v: number): number => Math.max(-MAX_LEAN, Math.min(MAX_LEAN, v));
+  leanY.to = calm ? 0 : clamp(vx * LEAN);
+  leanX.to = calm ? 0 : clamp(-vy * LEAN);
+  scale.to = down && !calm ? (kind === "open" ? 0.96 : 0.86) : 1;
+  depth.to = down && !calm ? 0 : 1;
+  for (const s of SPRINGS) {
+    if (calm) s.settle();
+    else s.advance(dt);
+  }
+  draw();
+  if (vx || vy || SPRINGS.some((s) => !s.still)) raf = requestAnimationFrame(tick);
+}
+
+function wake(): void {
+  if (raf) return;
+  lastT = performance.now();
+  raf = requestAnimationFrame(tick);
 }
 
 function setKind(next: Kind): void {
   if (next === kind) return;
   const was = kind;
   kind = next;
-  draw();
-  // the hand lifts one art pixel as it arrives
-  if (next === "point" && was !== "text" && !prefersReducedMotion()) {
-    animate(art, [{ transform: "translateY(-2px)" }, { transform: "none" }], { duration: 140, easing: "steps(2, jump-none)" });
-  }
+  // it pops as it reaches something new: most for a thing to click
+  if (shown && next !== "text" && was !== "text" && !prefersReducedMotion()) scale.v = Math.min(6, scale.v + (next === "point" ? 4.5 : 2.5));
+  wake();
 }
 
-function place(): void {
-  root.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0)`;
+/** A click throws eight pixel sparks out from the point that clicked, and they fade as they slow. */
+let sparkT0 = 0;
+let sparkRaf = 0;
+function spark(): void {
+  if (prefersReducedMotion()) return;
+  sparkT0 = performance.now();
+  const o = ((SPARK_BOX / 2) * artPx) / sizedFor;
+  sp.style.transform = `translate3d(${Math.round(x * sizedFor) / sizedFor - o}px,${Math.round(y * sizedFor) / sizedFor - o}px,0)`;
+  sp.classList.remove("is-hidden");
+  if (!sparkRaf) sparkRaf = requestAnimationFrame(drawSparks);
+}
+function drawSparks(now: number): void {
+  sparkRaf = 0;
+  const A = artPx;
+  const t = (now - sparkT0) / SPARK_MS;
+  sctx.clearRect(0, 0, sp.width, sp.height);
+  if (t >= 1) {
+    sp.classList.add("is-hidden");
+    return;
+  }
+  const out = 1 - (1 - t) ** 3;
+  const c = SPARK_BOX / 2;
+  for (let i = 0; i < 8; i++) {
+    const ang = ((i + 0.5) / 8) * Math.PI * 2;
+    const r = 3 + (i % 2 ? 6 : 9) * out;
+    const gx = c + Math.round(Math.cos(ang) * r), gy = c + Math.round(Math.sin(ang) * r);
+    if (t < 0.55) {
+      sctx.fillStyle = OUTLINE;
+      sctx.fillRect((gx - 1) * A, (gy - 1) * A, 3 * A, 3 * A);
+    }
+    sctx.fillStyle = WHITE;
+    sctx.fillRect(gx * A, gy * A, A, A);
+  }
+  sparkRaf = requestAnimationFrame(drawSparks);
 }
 
 /** Look again at what is under a pointer that has not moved (a window opened or closed under it). */
@@ -95,24 +272,52 @@ function recheck(): void {
 function hide(): void {
   shown = false;
   down = false;
+  vx = vy = 0;
+  for (const s of SPRINGS) {
+    s.to = s === scale || s === depth ? 1 : 0;
+    s.settle();
+  }
   draw();
+}
+
+function canvas(id: string): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement("canvas");
+  c.id = id;
+  c.className = "is-hidden";
+  c.setAttribute("aria-hidden", "true");
+  return [c, c.getContext("2d")!];
+}
+
+/** The same shape filled with one colour. */
+function tinted(img: HTMLCanvasElement, color: string): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = img.width;
+  c.height = img.height;
+  const g = c.getContext("2d")!;
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = "source-in";
+  g.fillStyle = color;
+  g.fillRect(0, 0, c.width, c.height);
+  return c;
 }
 
 export function initCursor(): void {
   if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-  root = document.createElement("div");
-  root.id = "pxCursor";
-  root.className = "is-hidden";
-  root.setAttribute("aria-hidden", "true");
-  art = document.createElement("i");
-  art.className = "pc-art";
-  root.appendChild(art);
-
   // switch over only once the picture is here (a failed load keeps the system pointer)
   const img = new Image();
   img.onload = () => {
-    document.body.appendChild(root);
-    draw();
+    face = document.createElement("canvas");
+    face.width = img.naturalWidth / 2;
+    face.height = img.naturalHeight / 2;
+    const g = face.getContext("2d")!;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(img, 0, 0, face.width, face.height);
+    side = tinted(face, SIDE);
+    back = tinted(face, OUTLINE);
+    [sp, sctx] = canvas("pxSpark");
+    [cv, ctx] = canvas("pxCursor");
+    document.body.append(sp, cv);
+    size();
     wire();
   };
   img.src = asset("assets/ui/kit/cursor.png");
@@ -129,14 +334,16 @@ function wire(): void {
     place();
     if (!shown) {
       shown = true;
+      seenX = x; // it appears where it is, without a lean from where it was last seen
+      seenY = y;
       html.classList.add("px-cursor");
-      draw();
     }
     // a canvas can change its own cursor as the pointer crosses it
     if (e.target !== target || e.target instanceof HTMLCanvasElement) {
       target = e.target as Element;
       setKind(kindOf(target));
     }
+    wake();
   }, { passive: true, capture: true });
 
   document.addEventListener("pointerdown", (e) => {
@@ -146,19 +353,26 @@ function wire(): void {
     }
     if (e.button !== 0) return;
     down = true;
-    draw();
+    pressX = x;
+    pressY = y;
+    pressT = performance.now();
+    draw(); // the closed hand shows on this frame
+    wake();
   }, { passive: true, capture: true });
 
-  const lift = (): void => {
+  const release = (e: Event): void => {
     if (!down) return;
     down = false;
+    const click = e.type === "pointerup" && Math.hypot(x - pressX, y - pressY) < 6 && performance.now() - pressT < 600;
+    if (click && shown && kind !== "text") spark();
     draw();
+    wake();
     recheck();
   };
-  document.addEventListener("pointerup", lift, { passive: true, capture: true });
-  document.addEventListener("pointercancel", lift, { passive: true, capture: true });
-  window.addEventListener("blur", () => {
-    lift();
+  document.addEventListener("pointerup", release, { passive: true, capture: true });
+  document.addEventListener("pointercancel", release, { passive: true, capture: true });
+  window.addEventListener("blur", (e) => {
+    release(e);
     hide(); // another window has the mouse now; the next move brings it back
   });
 

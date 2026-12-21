@@ -117,13 +117,11 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 @keyframes ltrHop{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
 
 /* ---------------- pixel cursor (src/cursor.ts) ---------------- */
-/* above everything, the loader too, and it never takes a click */
-#pxCursor{position:fixed;left:0;top:0;z-index:2147483000;width:0;height:0;pointer-events:none;will-change:transform}
-#pxCursor.is-hidden{visibility:hidden}
-/* each 40px cell of the sheet has its hot spot at (4,4), or at the centre for a hand and the aim mark */
-.pc-art{position:absolute;left:-4px;top:-4px;width:40px;height:40px;
-  background:url("/assets/ui/kit/cursor.png") 0 0/200px 40px no-repeat;image-rendering:pixelated}
-#pxCursor.is-mid .pc-art{left:-20px;top:-20px}
+/* above everything, the loader too, and they never take a click; a click's sparks sit just under the pointer */
+#pxCursor,#pxSpark{position:fixed;left:0;top:0;pointer-events:none;will-change:transform}
+#pxCursor{z-index:2147483000}
+#pxSpark{z-index:2147482990}
+:is(#pxCursor,#pxSpark).is-hidden{visibility:hidden}
 /* the system pointer gives way to it, except for the text cursor in a field */
 html.px-cursor,html.px-cursor *{cursor:none!important}
 html.px-cursor :is(input:not([type]),input[type=text],input[type=email],input[type=search],input[type=url],input[type=number],input[type=password],textarea,[contenteditable]){cursor:text!important}
