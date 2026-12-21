@@ -782,7 +782,7 @@ body.touch #touch{display:block}
 @keyframes enterPulse{0%,100%{translate:0 0}50%{translate:0 -2px}}
 .load-controls{margin-top:26px;font-size:14px;letter-spacing:1px;color:#6f7d94}
 #loader.out{opacity:0;transition:opacity .6s ease;pointer-events:none}
-/* entering the world: the title fades, then the room picture breaks into blocks (src/main.ts) */
+/* entering the world: the title fades, then the room picture breaks into blocks (src/opening.ts) */
 #loader.opening{background:transparent;pointer-events:none}
 #loader.opening .load-overlay{opacity:0;transition:opacity .16s var(--motion-ease-out)}
 /* phones: the one-line title is wider than the screen at 48px, which pushed the

@@ -129,7 +129,6 @@ interface Intro {
   ty: number;
   dur: number;
   t: number;
-  motes: { x: number; y: number; vx: number; vy: number; r: number; ph: number }[];
 }
 type NearTarget =
   | { kind: "npc"; ref: NPC; x: number; y: number }
@@ -710,16 +709,8 @@ function startIntro(): void {
   // in through the front door: from the doorway up into the lounge
   player.x = EN.INTRO_WALK.x;
   player.y = EN.INTRO_WALK.from;
-  intro = { sx: player.x, sy: player.y, ty: EN.INTRO_WALK.to, dur: 2.8, t: 0, motes: [] };
-  for (let i = 0; i < 16; i++)
-    intro.motes.push({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      vx: (Math.random() - 0.5) * 16,
-      vy: -10 - Math.random() * 18,
-      r: 1.1 + Math.random() * 2.6,
-      ph: Math.random() * 6.283,
-    });
+  // (the room's light comes up around him as he walks: opening.ts, over both views)
+  intro = { sx: player.x, sy: player.y, ty: EN.INTRO_WALK.to, dur: 2.8, t: 0 };
   player.dir = "up";
   player.moving = true;
 }
@@ -735,48 +726,22 @@ function stepIntro(dt: number): void {
   player.y = intro.sy + (intro.ty - intro.sy) * e;
   player.dir = "up"; // walked in through the door: keep facing the way he came in
   player.moving = w < 1;
-  for (const m of intro.motes) {
-    m.x += m.vx * dt;
-    m.y += m.vy * dt;
-    if (m.y < -6) {
-      m.y = canvas.height + 6;
-      m.x = Math.random() * canvas.width;
-    }
-  }
   if (p >= 1) {
     player.moving = false;
     intro = null;
   }
 }
-function drawIntro(): void {
-  if (!intro) return;
+/** How far the walk in has got, and the player's middle on screen in the view that shows (viewport px). */
+function openingAt(): { p: number; x: number; y: number } | null {
+  if (!intro) return null;
   const p = Math.min(1, intro.t / intro.dur);
-  const eo = 1 - (1 - p) * (1 - p); // easeOutQuad
-  const W2 = canvas.width, H2 = canvas.height;
-  const ps = worldToScreen(player.x, player.y - 16);
-  ctx.save();
-  const Rr = Math.max(46, (0.14 + 0.92 * eo) * Math.hypot(W2, H2) * 0.6);
-  const dA = 0.92 * (1 - eo);
-  const g = ctx.createRadialGradient(ps.x, ps.y, Rr * 0.32, ps.x, ps.y, Rr);
-  g.addColorStop(0, "rgba(7,9,16,0)");
-  g.addColorStop(0.72, "rgba(7,9,16," + (dA * 0.55).toFixed(3) + ")");
-  g.addColorStop(1, "rgba(7,9,16," + dA.toFixed(3) + ")");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W2, H2);
-  const mA = Math.min(1, p / 0.18) * (1 - eo) * 0.85;
-  if (mA > 0.01) {
-    ctx.fillStyle = "#ffe7ad";
-    for (const m of intro.motes) {
-      const tw = 0.45 + 0.55 * Math.sin(intro.t * 3.3 + m.ph);
-      ctx.globalAlpha = mA * tw;
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, m.r, 0, 6.283);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
+  if (view3d && modeT > 0) {
+    // (the 3D camera starts from the 2D picture as it fades in, so this holds through the switch)
+    const box = stage.getBoundingClientRect(), q = view3d.project(player.x, player.y, 20);
+    return { p, x: box.left + q.x, y: box.top + q.y };
   }
-  // (no black bars top and bottom: the bottom one came up over the doorway as he walked in, his legs gone under it)
-  ctx.restore();
+  const box = canvas.getBoundingClientRect(), q = worldToScreen(player.x, player.y - 16);
+  return { p, x: box.left + (q.x * box.width) / canvas.width, y: box.top + (q.y * box.height) / canvas.height };
 }
 
 // Stamp the current channel frame over the painted lounge TV.
@@ -1017,7 +982,6 @@ function render(): void {
     ctx.restore();
     ctx.textAlign = "left";
   }
-  drawIntro(); // opening cinematic overlay (no-op once finished)
 }
 /** How far above its feet point a target's "use me" marker floats (px). */
 function markerOffset(t: NearTarget): number {
@@ -1475,6 +1439,7 @@ export const GAME: GameApi & { wants3d(): boolean; warm3d(): Promise<boolean>; r
   toggleSound,
   isPaused: () => paused,
   isIntro: () => !!intro,
+  openingAt,
   toggleHitboxes: () => {
     setHitboxes(!showHitboxes);
     return showHitboxes;
