@@ -24,7 +24,7 @@ const HOVER_COOLDOWN = 650; // ms per element
 const HOVER_SEL = [
   ".pn-title", ".ab-name",
   ".hd-link", ".hd-logo", ".load-enter",
-  ".pj-row", ".xp-row", ".ct-link", ".tr-row.got",
+  ".pj-card", ".xp-row", ".ct-link", ".tr-row.got",
   ".ab-photo", ".gb-tab", ".dlg-choice",
 ].join(",");
 const CLICK_SEL = "button,a";

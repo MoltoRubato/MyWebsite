@@ -6,15 +6,15 @@ import type { Content } from "./core/types";
 import { asset } from "./asset";
 
 /**
- * Where each project lives: the one place to change an address. `play` is the button in its row,
- * `source` the small link beside it. `planned` is an address that is not live yet: a row with no
- * `play` shows "In progress" and no button. When it goes live, rename `planned` to `play`.
- * Leave `source` out until the repo is public.
+ * Where each project lives: the one place to change an address. `play` is the main button of its card,
+ * `source` the Source button beside it. `planned` is an address that is not live yet: the site never
+ * links to it, and a card with no `play` shows its button switched off ("Soon"). When it goes live,
+ * rename `planned` to `play`. Leave `source` out until the repo is public.
  */
 type Links = { play?: string; planned?: string; source?: string };
-export const PROJECT_LINKS: { rumple: Links; lampblack: Links; lyriks: Links; site: { source: string } } = {
-  rumple: { planned: "https://rumple.ryanhuang.work" },
-  lampblack: { planned: "https://lampblack.ryanhuang.work" },
+export const PROJECT_LINKS: Record<"golph" | "huss" | "lyriks" | "site", Links> = {
+  golph: { planned: "https://golph.ryanhuang.work" },
+  huss: { planned: "https://huss.ryanhuang.work" },
   lyriks: { play: "https://github.com/MoltoRubato/Lyriks/releases/latest", planned: "https://moltorubato.github.io/Lyriks/",
     source: "https://github.com/MoltoRubato/Lyriks" },
   site: { source: "https://github.com/MoltoRubato/MyWebsite" },
@@ -71,22 +71,26 @@ export const CONTENT: Content = {
     kicker: "Projects",
     title: "What I've built",
     // Every address is in PROJECT_LINKS above. With no items the window shows `empty` and the dog on guard (header.ts).
+    // A card's picture is assets/projects/<id>.webp at 640x400: drop a new file there to replace it.
     empty: "New projects are on the way.",
     items: [
-      { id: "rumple", h: "Rumple", needs: "Phone + computer", accent: "#64b63b",
-        p: "Putt across a cloth thrown over the floor. Your phone is the putter.",
-        shot: asset("assets/projects/rumple.webp"), shotAlt: "A putter set behind the ball, its aim line running to the hole",
-        link: PROJECT_LINKS.rumple.play, source: PROJECT_LINKS.rumple.source },
-      { id: "lampblack", h: "Lampblack", needs: "Webcam", accent: "#cb2a2a",
-        p: "Box a shadow on a lamp-lit sheet. Your webcam reads your real punches.",
-        shot: asset("assets/projects/lampblack.webp"), shotAlt: "A shadow boxer swings a red hook, and the game calls Duck",
-        link: PROJECT_LINKS.lampblack.play, source: PROJECT_LINKS.lampblack.source },
+      { id: "golph", h: "Golph", needs: "Browser, phone optional", accent: "#64b63b",
+        p: "3D golf in your browser. Three courses. Your phone can be the club.",
+        shot: asset("assets/projects/golph.webp"), shotAlt: "A flag on a green at the end of a mown fairway",
+        link: PROJECT_LINKS.golph.play, source: PROJECT_LINKS.golph.source },
+      { id: "huss", h: "HUSS HUSS HUSS", needs: "Webcam or keyboard", accent: "#cb2a2a",
+        p: "Boxing against a 3D boxer. Your webcam reads your punches, blocks and dodges.",
+        shot: asset("assets/projects/huss.webp"), shotAlt: "An empty boxing ring under the lights",
+        link: PROJECT_LINKS.huss.play, source: PROJECT_LINKS.huss.source },
       { id: "lyriks", h: "Lyriks", needs: "macOS + Windows", accent: "#21a78c", cta: "Get Lyriks", icon: "ext",
         p: "Live lyrics that follow supported music players in a click-through desktop overlay.",
         shot: asset("assets/projects/lyriks.webp"), shotAlt: "Lyric lines, the current one in mint, over a code editor",
         link: PROJECT_LINKS.lyriks.play, source: PROJECT_LINKS.lyriks.source },
+      { id: "site", h: "ryanhuang.work", needs: "Any browser", accent: "#c78c59", here: true,
+        p: "This site. A pixel-art world in TypeScript, with its own UI kit and no framework.",
+        shot: asset("assets/projects/site.webp"), shotAlt: "The lounge of this site, with its characters and furniture",
+        source: PROJECT_LINKS.site.source },
     ],
-    site: { text: "This site is the fourth project.", label: "Source on GitHub", link: PROJECT_LINKS.site.source },
   },
   contact: {
     kicker: "Contact",
@@ -107,7 +111,7 @@ export const CONTENT: Content = {
       lines: [
         "Ah, another brave soul sent here to be 'humbled.' Apparently that's my entire purpose.",
         "Fun fact: I'm not real. Some guy coded me up over a weekend. I try not to dwell on it.",
-        "Anyway. Face me at the board, or go look at the stuff he actually shipped. One of them turns your phone into a putter. Show-off.",
+        "Anyway. Face me at the board, or go look at the stuff he actually shipped. One of them turns your phone into a golf club. Show-off.",
       ],
       // Session memory — first match wins, shown once per visit.
       reactions: [
@@ -183,12 +187,12 @@ export const CONTENT: Content = {
     },
     Gojo: {
       name: "Gojo", room: "gym", color: "#7aa0e5",
-      opens: "projects", openLabel: "Show me the webcam one", openFocus: "lampblack", openIcon: "hammer",
+      opens: "projects", openLabel: "Show me the webcam one", openFocus: "huss", openIcon: "hammer",
       actLabel: "Hit the bag", noLabel: "Just stretching",
       lines: [
         "Throughout heaven and earth, I alone am the strongest… spotter in this gym, anyway.",
         "You wondering if the owner actually does stuff, or just hires cool guys to stand around? Valid question.",
-        "He shipped a boxing game that reads real punches off your webcam. No bag, no gloves. So pick: hit this bag, or go throw real ones.",
+        "He's building a boxing game where your webcam reads your punches, blocks and dodges. No bag, no gloves. So pick: hit this bag, or go see that one.",
       ],
       reactions: [
         { when: (c) => c.num("gymBest") > 0, lines: ["{gymBest} points on the bag. Not bad. For reference, the owner once pulled a muscle reaching for his mouse, so the bar here is underground."] },

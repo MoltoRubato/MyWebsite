@@ -199,7 +199,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 .px-btn.red{--b-up:var(--kit-btn-red);--b-hover:var(--kit-btn-red-hover);--b-down:var(--kit-btn-red-down);color:#fff4e6}
 .px-btn.green{--b-up:var(--kit-btn-green);--b-hover:var(--kit-btn-green-hover);--b-down:var(--kit-btn-green-down)}
 @media (hover:hover) and (pointer:fine){
-  :is(.px-btn,.ctl-btn,.diff-btn,.col-btn,.cs-promo-btn,.pl-tk,.load-enter,.panel-close,.dlg-close,.chess-x,.ct-link):not(:disabled):hover{
+  :is(.px-btn,.ctl-btn,.diff-btn,.col-btn,.cs-promo-btn,.pl-tk,.load-enter,.panel-close,.dlg-close,.chess-x,.ct-link):not(:disabled,.is-off):hover{
     border-image-source:var(--b-hover)}
 }
 /* these two stand on the scene, where the ring is gold: Tab lights them instead */
@@ -207,11 +207,13 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 /* latched: the chosen option sits half-down in gold */
 .px-btn.on,.col-btn.active,.pl-tk.active{border-width:6px 4px 8px;border-image:var(--kit-btn-gold-half) 6 4 8 4 fill}
 /* pressed (.pk-hit: poker flashes it for a key press) */
-:is(.px-btn,.ctl-btn,.diff-btn,.col-btn,.cs-promo-btn,.pl-tk,.load-enter,.panel-close,.dlg-close,.chess-x,.ct-link):not(:disabled):active,
+:is(.px-btn,.ctl-btn,.diff-btn,.col-btn,.cs-promo-btn,.pl-tk,.load-enter,.panel-close,.dlg-close,.chess-x,.ct-link):not(:disabled,.is-off):active,
 #actBtn:active,.ctl-btn.pk-hit:not(:disabled){
   border-width:8px 4px 6px;border-image:var(--b-down) 8 4 6 4 fill;transform:none}
-:is(.px-btn,.ctl-btn,.diff-btn,.col-btn,.cs-promo-btn,.pl-tk):disabled{
+:is(.px-btn,.ctl-btn,.diff-btn,.col-btn,.cs-promo-btn,.pl-tk):disabled,.px-btn.is-off{
   border-width:8px 4px 6px;border-image:var(--kit-btn-off) 8 4 6 4 fill;color:rgba(51,36,31,.55);opacity:1;cursor:default}
+/* .is-off: the same switched-off frame on an element that is not a button (a link that is not live yet) */
+.px-btn.is-off .px-ic{opacity:.45}
 
 /* Corner close button: a small tan button with the pixel ✕. The unicode glyph
    in the markup is hidden and the sprite takes its place; ::after widens the
@@ -407,7 +409,13 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 @supports (height:calc-size(auto,size)){
   .panel-card{height:calc-size(auto,round(up,size,2px))}
 }
-@keyframes cardRise{from{transform:translateY(26px) scale(.955)}}
+@keyframes cardRise{from{transform:translateY(var(--rise-y,26px)) scale(var(--rise-s,.955))}}
+/* The projects window has one motion of its own: it rises 16px and fades in, on ease-out, with no spring and
+   no scale (a scaled pixel frame is a blurred one). It leaves the same way, 8px down. The keyframes are the
+   same as above, so going from one window to the next never starts the rise again. */
+#panel[data-kind="projects"]{--rise-y:16px;--rise-s:1}
+#panel[data-kind="projects"] .panel-card{transform:translateY(8px)}
+#panel[data-kind="projects"].in .panel-card{transform:none;animation-duration:.3s;animation-timing-function:var(--motion-ease-out)}
 
 .panel-close{top:0;right:0}
 
@@ -437,12 +445,12 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 /* the wave: every list row in a header window shares one stagger scale.
    Gaps shrink (50, 40, 32, 24, 18ms) so it reads as a wave, not a queue, and
    everything past the fifth row arrives with it — nobody waits on a list. */
-:is(.xp-row,.pj-row,.ct-row,.tr-row){--sd:90ms}
-:is(.xp-row,.pj-row,.ct-row,.tr-row):nth-child(2){--sd:140ms}
-:is(.xp-row,.pj-row,.ct-row,.tr-row):nth-child(3){--sd:180ms}
-:is(.xp-row,.pj-row,.ct-row,.tr-row):nth-child(4){--sd:212ms}
-:is(.xp-row,.pj-row,.ct-row,.tr-row):nth-child(5){--sd:236ms}
-:is(.xp-row,.pj-row,.ct-row,.tr-row):nth-child(n+6){--sd:254ms}
+:is(.xp-row,.ct-row,.tr-row){--sd:90ms}
+:is(.xp-row,.ct-row,.tr-row):nth-child(2){--sd:140ms}
+:is(.xp-row,.ct-row,.tr-row):nth-child(3){--sd:180ms}
+:is(.xp-row,.ct-row,.tr-row):nth-child(4){--sd:212ms}
+:is(.xp-row,.ct-row,.tr-row):nth-child(5){--sd:236ms}
+:is(.xp-row,.ct-row,.tr-row):nth-child(n+6){--sd:254ms}
 
 /* shared header bits */
 /* Line heights in these windows are whole, even pixel counts (never a ratio):
@@ -519,7 +527,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 /* Every entry is the same: a 2px rule, 16px, the content, 16px. The list is
    closed by one more rule, so the first and the last entry are framed like the
    ones between them. */
-.xp-row:last-child,.pj-row:last-child{border-bottom:2px solid var(--ui-rule)}
+.xp-row:last-child{border-bottom:2px solid var(--ui-rule)}
 .xp-logo{flex:none;width:48px;height:48px;overflow:hidden;
   transition:transform .25s var(--motion-ease-out)}
 
@@ -548,64 +556,85 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   45.833%{background-position-x:0px} 50%{background-position-x:-288px} 54.167%{background-position-x:-192px} 58.333%{background-position-x:-288px} 62.5%{background-position-x:-192px}
   66.667%{background-position-x:0px} 75%{background-position-x:-384px} 79.167%{background-position-x:0px} 83.333%{background-position-x:-192px}
 }
-/* A row: the screenshot in the stage bezel (226x148: a 208x130 picture and the 18px frame), and beside it
-   the name, what it needs, one line and the button. The button's box (::after) covers the whole row, so the
-   row opens the project; Source sits above it. The button's base lines up with the bezel's when the line is
-   short. On a phone the picture spans the row and the text runs under it. */
-.pj-list{list-style:none;margin:0;padding:0}
-/* --pc-ink is darker here than in Experience: the name is 18px regular, and on the lit tint it needs 4.5:1 */
-.pj-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.38) c h);--fx-color:var(--pc);
-  position:relative;container-type:inline-size;
-  display:grid;grid-template-columns:226px 1fr;column-gap:16px;padding:16px 12px;margin:0;
-  border-top:2px solid var(--ui-rule);
-  animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd)}
-.pj-shot{position:relative;display:block;align-self:start;overflow:hidden}
+/* The window: four cards of one shape, four across where the screen is wide, two across below that, one on a
+   phone. A card is its picture in the stage bezel (16:10), the name, one line, what it needs and two buttons.
+   The cards of a row share one set of row lines (subgrid), so names, lines, needs and buttons sit level across
+   the row whatever the length of a line. Every size is a whole number of art pixels (2px): track widths are
+   rounded down and the picture's height with them, so the bezel never lands on half a pixel. */
+#panel[data-kind="projects"] .panel-card{width:min(760px,100%)}
+/* two across on a tablet held upright is a tall window: let it use the screen's height, not the reading cap */
+@media (min-width:561px){
+  #panel[data-kind="projects"] .panel-card{max-height:round(down,var(--max-h),2px)}
+}
+.pj-list{--cols:2;--gap:8px;list-style:none;padding:0;margin:0 -10px;
+  display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:var(--gap);justify-content:center}
+@media (min-width:1240px){
+  #panel[data-kind="projects"] .panel-card{width:min(1180px,100%)}
+  .pj-list{--cols:4}
+}
+@supports (width:round(down,10px,2px)){
+  .pj-list{grid-template-columns:repeat(var(--cols),round(down,calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols)),2px))}
+}
+/* --lit is 1 while the card is lit (see below) and 0 at rest: the fill, the picture, its shadow and the name
+   all follow it, so they answer together, on the same frame */
+.pj-card{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.38) c h);--fx-color:var(--pc);--lit:0;
+  position:relative;display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:0;
+  padding:10px;--fill:color-mix(in srgb,color-mix(in srgb,var(--pc) 9%,var(--ui-hover)) calc(var(--lit) * 100%),var(--ui-row));
+  background:var(--fill);transition:--fill .12s ease-out;
+  animation:pjIn .32s var(--motion-ease-out) backwards;animation-delay:calc(60ms + var(--i,0) * 40ms)}
+@keyframes pjIn{from{opacity:0;transform:translateY(8px)}}
+/* the ring of a card that has the keys or was called, faded so that moving between cards glides */
+.pj-card::before{content:"";position:absolute;inset:0;z-index:2;border:2px solid var(--ui-ink);pointer-events:none;
+  opacity:0;transition:opacity .12s ease-out}
+.pj-card:focus-visible{outline:none}
+/* the picture lifts one art pixel off its shadow. The picture's frame is the size container, not the card:
+   a container is laid out on its own, and that would cut the card loose from its row lines. */
+.pj-pic{position:relative;display:block;margin-bottom:10px;container-type:inline-size}
+.pj-pic::after{content:"";position:absolute;left:2px;right:2px;bottom:0;height:2px;background:rgba(51,36,31,.4);
+  opacity:var(--lit);transition:opacity .16s ease-out}
+.pj-shot{position:relative;display:block;transform:translateY(calc(var(--lit) * -2px));transition:transform .16s var(--motion-ease-out)}
 .pj-shot img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover}
+@supports (height:round(down,1px,2px)){
+  .pj-shot img{height:round(down,calc((100cqi - 18px) * .625),2px)}
+}
 /* a picture that did not load: the dark field keeps its place and shows the project's first letter */
 .pj-shot.is-missing img{visibility:hidden}
 .pj-shot.is-missing::after{content:attr(data-l);position:absolute;inset:0;display:grid;place-items:center;
   font:400 28px/28px 'Silkscreen',monospace;color:var(--cream)}
-.pj-body{display:flex;flex-direction:column;min-width:0}
-.pj-head{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
-.pj-title{margin:0;font-size:18px;line-height:22px;font-weight:400;color:var(--ui-ink);text-wrap:balance}
-.pj-title .ltr-w{white-space:nowrap}
-.pj-title .ltr{display:inline-block;transition:color .2s ease;transition-delay:calc(var(--i)*16ms)}
-.pj-needs{margin-inline-start:auto;font-family:'Silkscreen',monospace;font-size:9.5px;line-height:12px;letter-spacing:.4px;
-  color:var(--ui-ink-soft);white-space:nowrap}
-.pj-desc{margin:8px 0 0;font-size:14.5px;line-height:22px;color:var(--ui-ink-soft);max-width:58ch;text-wrap:pretty}
-.pj-acts{display:flex;align-items:center;gap:16px;margin-top:auto;padding-top:12px}
-.pj-go{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px 0 8px;
-  font-size:15px;line-height:20px;font-weight:600;text-decoration:none;cursor:pointer}
+.pj-title{margin:0;font-size:18px;line-height:22px;font-weight:400;overflow-wrap:anywhere;
+  color:color-mix(in srgb,var(--pc-ink) calc(var(--lit) * 100%),var(--ui-ink));transition:color .12s ease-out}
+.pj-desc{margin:4px 0 0;font-size:14.5px;line-height:22px;color:var(--ui-ink-soft);text-wrap:pretty}
+.pj-needs{margin:10px 0 0;font-family:'Silkscreen',monospace;font-size:9.5px;line-height:12px;letter-spacing:.4px;
+  color:var(--ui-ink-soft)}
+.pj-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pj-go,.pj-src{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px 0 8px;
+  font-size:15px;line-height:20px;font-weight:600;text-decoration:none;white-space:nowrap}
 @supports (width:calc-size(max-content,size)){
-  .pj-go{width:calc-size(max-content,round(up,size,2px))}
+  .pj-go,.pj-src{width:calc-size(max-content,round(up,size,2px))}
 }
-.pj-go::after{content:"";position:absolute;inset:0}
-/* the row draws the ring for its button (below), so the button draws none of its own */
+/* a live main button's box covers the card, so the whole card opens the project; Source sits above it */
+a.pj-go::after{content:"";position:absolute;inset:0;z-index:1}
+.pj-src{position:relative;z-index:3}
+/* the main button opens the whole card, so the card draws its ring; Source keeps the kit's own ring */
 .pj-go:focus-visible{outline:none}
-.pj-src{position:relative;z-index:1;font-size:14px;line-height:20px;color:var(--ui-ink-soft);
-  text-decoration:underline 2px;text-underline-offset:3px;transition:color .2s ease}
-/* 44px tall to a finger, and clear of the button's box */
-.pj-src::before{content:"";position:absolute;inset:-12px -8px}
-.pj-foot{margin:16px 12px 0;font-size:14.5px;line-height:22px;color:var(--ui-ink-soft);
-  animation:pnRise .4s var(--motion-ease-out) .21s both}
-.pj-foot .pj-src{font-size:inherit;line-height:inherit;white-space:nowrap}
-/* Short laptop windows keep the three rows and the foot line in view with no scroll. Each step starts where the
-   one above it stops fitting. 768px tall: the rows close up by 8px each. About 720px (a browser on a 1080px
-   screen at 125%): 176x110 pictures. About 657px (a browser on a 768px screen): 160x100 pictures, gaps of 8px. */
-@media (max-height:800px) and (min-width:561px){
-  .pj-row{padding-block:12px}
-  .pj-foot{margin-top:12px}
+
+/* Lit: holding the keys, called by a character or a doorway (it keeps the light until a key goes down or the
+   pointer moves onto another card), or under the pointer. One card is lit at a time. */
+.pj-card:is(.is-called,:focus-visible,:has(:focus-visible)){--lit:1}
+.pj-card:is(.is-called,:focus-visible,:has(.pj-go:focus-visible))::before{opacity:1}
+.pj-card:is(.is-called,:has(.pj-go:focus-visible)) a.pj-go:not(:active){border-image-source:var(--b-hover)}
+@media (hover:hover) and (pointer:fine){
+  .pj-card:hover{--lit:1}
+  .pj-card:hover a.pj-go:not(:active){border-image-source:var(--b-hover)}
+  .pj-list:has(.is-called,:focus-visible) .pj-card:not(.is-called,:focus-visible,:has(:focus-visible)):hover{--lit:0}
+  .pj-list:has(.is-called,:focus-visible) .pj-card:not(.is-called,:focus-visible,:has(:focus-visible)):hover a.pj-go{border-image-source:var(--b-up)}
 }
-@media (max-height:767.98px) and (min-width:561px){
-  .pj-row{grid-template-columns:194px 1fr}
-}
-@media (max-height:708.98px) and (min-width:561px){
-  #panel[data-kind="projects"] #panelInner{padding-block:14px 12px}
-  #panel[data-kind="projects"] .pn-title{margin-bottom:8px}
-  .pj-row{grid-template-columns:178px 1fr;padding-block:8px}
-  .pj-desc{margin-top:4px}
-  .pj-acts{padding-top:8px}
-  .pj-foot{margin-top:8px}
+/* pressed anywhere: the card goes down with its button */
+.pj-card:has(a.pj-go:active){--lit:0;--fill:var(--kit-tan-m);transition:none}
+/* Moving between cards with the keys scrolls smoothly, and a card stops clear of the window's edges. */
+#panel[data-kind="projects"] #panelInner{scroll-padding-block:12px}
+@media (prefers-reduced-motion:no-preference){
+  #panel[data-kind="projects"] #panelInner{scroll-behavior:smooth}
 }
 /* text for screen readers only */
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
@@ -636,39 +665,20 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
    ends on the next one, in every row. Nothing in a row is rotated or scaled: the
    logo is a pixel frame, and a turned pixel frame gets ragged edges. Offsets are
    whole art pixels (2px). */
-.xp-row,.pj-row{--fill:var(--ui-row);background:var(--fill) padding-box;transition:--fill .2s ease}
+.xp-row{--fill:var(--ui-row);background:var(--fill) padding-box;transition:--fill .2s ease}
 .xp-body{transition:transform .2s var(--motion-ease-out),color .2s ease-out}
 @media (hover:hover) and (pointer:fine){
   .pn-title:hover .ltr,.ab-name:hover .ltr{transform:translateY(-2px);color:var(--ui-gold)}
   /* asked of the hero, which stays put: a photo that lifts off the pointer drops, and lifts again */
   .ab-hero:hover .ab-photo{transform:translateY(-2px)}
-  .xp-row:hover,.pj-row:has(.pj-go):hover{--fill:color-mix(in srgb,var(--pc) 9%,var(--ui-hover))}
+  .xp-row:hover{--fill:color-mix(in srgb,var(--pc) 9%,var(--ui-hover))}
   .xp-row:hover .xp-body{transform:translateX(2px)}
   .xp-row:hover .xp-logo{transform:translateY(-2px)}
   .xp-row:hover .xp-role .ltr{transform:translateY(-2px);color:var(--pc-ink)}
-  /* a project row only changes colour: nothing in it moves */
-  .pj-row:has(.pj-go):hover .pj-title .ltr{color:var(--pc-ink)}
   .xp-row:hover .xp-company{color:var(--pc-ink)}
-  /* a project row: the button stays put under the pointer and only lights */
-  .pj-row:has(.pj-go):hover .pj-go{border-image-source:var(--b-hover)}
-  .pj-src:hover{color:var(--ui-gold-ink)}
-  /* one row lights at a time: while a row is called (the window can open under a still pointer) or its button
-     has the keys, a row under the pointer stays at rest */
-  .pj-list:is(:has(.is-called),:has(.pj-go:focus-visible)) .pj-row:not(.is-called,:has(.pj-go:focus-visible)):hover{--fill:var(--ui-row)}
-  .pj-list:is(:has(.is-called),:has(.pj-go:focus-visible)) .pj-row:not(.is-called,:has(.pj-go:focus-visible)):hover .pj-title .ltr{color:inherit}
-  .pj-list:is(:has(.is-called),:has(.pj-go:focus-visible)) .pj-row:not(.is-called,:has(.pj-go:focus-visible)):hover .pj-go{border-image-source:var(--b-up)}
   .ct-link:hover .ct-label{color:var(--pc-ink)}
   .ct-link:hover .ct-go{opacity:1;transform:translateX(0)}
 }
-
-/* a row called by a character or a doorway, and a row whose button has the keys, look hovered;
-   a row pressed anywhere goes down with its button */
-.pj-row.is-called,.pj-row:has(.pj-go:focus-visible){--fill:color-mix(in srgb,var(--pc) 9%,var(--ui-hover))}
-:is(.pj-row.is-called,.pj-row:has(.pj-go:focus-visible)) .pj-title .ltr{color:var(--pc-ink)}
-:is(.pj-row.is-called,.pj-row:has(.pj-go:focus-visible)) .pj-go:not(:active){border-image-source:var(--b-hover)}
-.pj-row:has(.pj-go:focus-visible){outline:2px solid var(--ui-ink);outline-offset:-4px}
-.by-pointer .pj-row:has(.pj-go:focus-visible){outline:none}
-.pj-row:has(.pj-go:active){--fill:var(--kit-tan-m);transition:none}
 
 @media(max-width:560px){
   /* phones: a uniform sheet so About/Experience/Projects/Contact are all the
@@ -678,6 +688,11 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
      safe-area insets keep the card clear of notches/home indicator. */
   #panel{--pb:max(12px,env(safe-area-inset-bottom));
     padding:12px max(12px,env(safe-area-inset-right)) var(--pb) max(12px,env(safe-area-inset-left))}
+  /* as on a wide screen: the odd pixel of an odd-sized screen goes beside and under the sheet, so its frame
+     is a whole number of art pixels and starts on a whole pixel */
+  @supports (width:round(down,10px,2px)){
+    #panel{padding-right:calc(max(12px,env(safe-area-inset-right)) + mod(100vw,2px));padding-bottom:calc(var(--pb) + mod(100dvh,2px))}
+  }
   .panel-card{--max-h:calc(100dvh - var(--hd-h) - 12px - var(--pb));height:min(840px,var(--max-h));height:min(840px,round(down,var(--max-h),2px))}
   #panelInner{padding:12px 8px 12px}
   .pn-title{font-size:27px;line-height:30px}
@@ -687,13 +702,10 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   .ab-fact{grid-template-columns:1fr;gap:3px}
   .xp-row{gap:12px}
   /* Mobile headings wrap between words, never between animated letters. */
-  .pn-title .ltr,.ab-name .ltr,.xp-role .ltr,.pj-title .ltr{display:inline}
-  /* the picture spans the row; its height is rounded down to the 2px grid so the bezel stays sharp */
-  .pj-row{grid-template-columns:1fr;row-gap:12px}
-  @supports (height:round(down,1px,2px)){
-    .pj-shot img{height:round(down,calc((100cqi - 18px) * .625),2px)}
-  }
-  .pj-needs{flex-basis:100%;margin-inline-start:0}
+  .pn-title .ltr,.ab-name .ltr,.xp-role .ltr{display:inline}
+  /* one card across, the cards a step apart; the lit band runs to the sheet's inner edge */
+  .pj-list{--cols:1;row-gap:16px;margin-inline:-8px}
+  .pj-card{padding:8px}
   /* the pictures span the sheet, so the close button gets a strip of its own: no picture slides under it */
   #panel[data-kind="projects"] #panelInner{margin-top:36px;padding-top:0}
   #panel[data-kind="projects"] .panel-card::before{top:36px}
@@ -991,14 +1003,14 @@ body.touch #toasts{bottom:150px} /* clear the action button */
    Collapse every choreography above: no travel, no stagger, no bounce. Short
    opacity fades stay so things still arrive rather than blink. */
 @media (prefers-reduced-motion:reduce){
-  #dialogue,#dialogue.in,.panel-card,#panel.in .panel-card{
+  #dialogue,#dialogue.in,.panel-card,#panel.in .panel-card,#panel[data-kind="projects"] .panel-card{
     transform:none;animation:none !important;transition:opacity .15s ease-out}
   #activityInner,#activity.in #activityInner{transform:translateY(0);animation:none !important;transition:none}
   :where(#activity.opening) :where(#activityInner > * > *){animation:none}
   .dlg-portrait.bump,.dlg-portrait.bump #dlgPortrait,.dlg-next.show,.dlg-choices,.dlg-choice,
   .pn-title,.pn-lead,.ab-hero,.ab-tagline,.ab-bio,.ab-facts,.ab-skills,
-  .xp-row,.pj-row,.ct-row,.tr-row,.tr-summary,.tr-bar span,.tr-row.got .tr-tick,.jr-sec,
-  .pj-soon,.pj-dog,.pj-foot,.pn-title .ltr,.ab-name .ltr,.pn-tag,.load-card,.load-enter{animation:none !important}
+  .xp-row,.pj-card,.ct-row,.tr-row,.tr-summary,.tr-bar span,.tr-row.got .tr-tick,.jr-sec,
+  .pj-soon,.pj-dog,.pn-title .ltr,.ab-name .ltr,.pn-tag,.load-card,.load-enter{animation:none !important}
   .dlg-next,.dlg-next.show{transform:none}
   #roomLabel,#roomLabel.show,#hint,#hint.hidden,#lookHint,#lookHint.hidden{translate:none;scale:none;
     transition:opacity .15s ease-out,visibility 0s .15s}
@@ -1012,5 +1024,5 @@ body.touch #toasts{bottom:150px} /* clear the action button */
   .pn-tag:hover,.ab-hero:hover .ab-photo,.ct-link:hover .ct-go,
   .xp-row:hover .xp-logo,.xp-row:hover .xp-body,
   .tr-row.got:hover .tr-badge,.tr-row.got:hover .tr-tick,
-  .pn-title:hover .ltr,.ab-name:hover .ltr,.xp-row:hover .xp-role .ltr{transform:none}
+  .pn-title:hover .ltr,.ab-name:hover .ltr,.xp-row:hover .xp-role .ltr,.pj-shot{transform:none}
 }

@@ -4,6 +4,7 @@
    through a global, so the dependency is explicit.
    ============================================================ */
 import { CONTENT as C } from "./content";
+import { projectCardHTML } from "./project-card";
 import * as MAP from "./map";
 import { animate, cheer, EASE_OUT, prefersReducedMotion } from "./fx";
 import { trophiesHTML as trophiesPanelHTML, wireTrophies } from "./journal";
@@ -84,61 +85,36 @@ function experienceHTML(): string {
   return panelHead(e.title) + `<ol class="xp-list">${rows}</ol>`;
 }
 
-// The same letters, each word kept whole: a project's name wraps between its words, never inside one.
-function wordLettersHTML(text: string): string {
-  let i = 0;
-  return text.split(" ")
-    .map((w) => `<span class="ltr-w">${[...w].map((ch) => `<span class="ltr" style="--i:${i++}">${ch}</span>`).join("")}</span>`)
-    .join(" ");
-}
-
-// One row a project: its screenshot, name, what it needs, one line, and a way to open it. The button's
-// box is stretched over the whole row, so a click anywhere on the row opens the project; Source sits above it.
+// The four projects as cards of one shape (src/project-card.ts). A live main button's box is stretched over
+// the whole card, so a click anywhere on it opens the project; Source sits above it.
 function projectsHTML(): string {
   const p = C.projects;
   if (!p.items.length) return panelHead(p.title, p.empty) + `<div class="pj-soon" aria-hidden="true"><i class="pj-dog"></i></div>`;
-  const ext = 'target="_blank" rel="noopener"';
-  const rows = p.items.map((it) => {
-    const cta = it.cta || "Play";
-    // screen readers hear "Play Rumple, opens in a new tab"; a label that names the project already ("Get Lyriks") is not followed by the name again
-    const play = it.link
-      ? `<a class="pj-go px-btn" href="${it.link}" ${ext}><i class="px-ic ic-${it.icon || "play"}" aria-hidden="true"></i>${cta}<span class="vh">${cta.includes(it.h) ? "" : ` ${it.h}`}, opens in a new tab</span></a>`
-      : "";
-    const src = it.source
-      ? `<a class="pj-src" href="${it.source}" ${ext}>Source<span class="vh"> code for ${it.h}, opens in a new tab</span></a>`
-      : "";
-    return `
-      <li class="pj-row" data-id="${it.id}"${it.accent ? ` style="--pc:${it.accent}"` : ""}>
-        <span class="pj-shot" data-l="${it.h.charAt(0)}"><img src="${it.shot}" alt="${it.shotAlt}" width="208" height="130" decoding="async" draggable="false"></span>
-        <div class="pj-body">
-          <div class="pj-head"><h3 class="pj-title" aria-label="${it.h}">${wordLettersHTML(it.h)}</h3><span class="pj-needs">${it.link ? it.needs : "In progress"}</span></div>
-          <p class="pj-desc">${it.p}</p>
-          ${play || src ? `<div class="pj-acts">${play}${src}</div>` : ""}
-        </div>
-      </li>`;
-  }).join("");
-  const site = `<p class="pj-foot">${p.site.text} <a class="pj-src" href="${p.site.link}" ${ext}>${p.site.label}<span class="vh">, opens in a new tab</span></a></p>`;
-  return panelHead(p.title, p.lead) + `<ul class="pj-list">${rows}</ul>` + site;
+  return panelHead(p.title) + `<ul class="pj-list">${p.items.map(projectCardHTML).join("")}</ul>`;
 }
 
 /**
- * Call one project's row: it takes the hover tint and its button the focus, so a visitor sent here by a
- * character or a doorway lands on the right one. The tint goes at the first move of the pointer or key.
+ * Call one project's card: it lights and takes the keys (its main button, or the card itself while that is
+ * switched off), and scrolls into view, so a visitor sent here by a character or a doorway lands on it.
+ * The light stays until a key goes down or the pointer moves onto another card.
  */
 function callProject(id: string): void {
-  const row = panelInner.querySelector<HTMLElement>(`.pj-row[data-id="${id}"]`);
-  if (!row) return;
-  row.classList.add("is-called");
-  const clear = (): void => {
-    row.classList.remove("is-called");
-    panel.removeEventListener("pointermove", clear);
+  const card = panelInner.querySelector<HTMLElement>(`.pj-card[data-id="${id}"]`);
+  if (!card) return;
+  card.classList.add("is-called");
+  const clear = (e: Event): void => {
+    if (e.type === "pointerover" && !(e.target instanceof Element && e.target.closest(".pj-card:not(.is-called)"))) return;
+    card.classList.remove("is-called");
+    panel.removeEventListener("pointerover", clear);
     panel.removeEventListener("keydown", clear);
   };
-  panel.addEventListener("pointermove", clear);
+  panel.addEventListener("pointerover", clear);
   panel.addEventListener("keydown", clear);
   requestAnimationFrame(() => {
-    row.querySelector<HTMLElement>(".pj-go")?.focus({ preventScroll: true });
-    row.scrollIntoView({ block: "nearest" });
+    const go = card.querySelector<HTMLElement>("a.pj-go");
+    if (!go) card.tabIndex = -1;
+    (go || card).focus({ preventScroll: true });
+    card.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
   });
 }
 
@@ -204,6 +180,7 @@ export function openPanel(kind: PanelKey, focus?: string): void {
   // from one window straight to the next: the card stays where it is and only what is in it changes
   const card = panel.querySelector<HTMLElement>(".panel-card")!;
   const from = openKind ? card.offsetHeight : 0;
+  const fromWidth = card.offsetWidth;
   if (!openKind) {
     const held = document.activeElement;
     opener = held instanceof HTMLElement && held !== document.body && !panel.contains(held) ? held : null;
@@ -218,9 +195,9 @@ export function openPanel(kind: PanelKey, focus?: string): void {
   panel.setAttribute("aria-hidden", "false");
   panel.setAttribute("aria-label", PANEL_KICKER[kind] || "Section");
   panel.classList.remove("hidden");
-  // only now: a hidden panel has no box, so scrolling it does nothing
-  panelInner.scrollTop = 0;
-  // the keys go into the window: to the called row, or else to Close, the first stop in it
+  // only now: a hidden panel has no box, so scrolling it does nothing (and at once: the projects window scrolls smoothly)
+  panelInner.scrollTo({ top: 0, behavior: "instant" });
+  // the keys go into the window: to the called card, or else to Close, the first stop in it
   if (kind === "projects" && focus) callProject(focus);
   else panelClose.focus({ preventScroll: true });
   scrim.classList.remove("hidden");
@@ -231,11 +208,14 @@ export function openPanel(kind: PanelKey, focus?: string): void {
   game?.pause(true);
   if (from) {
     const to = card.offsetHeight;
-    if (from !== to && !prefersReducedMotion()) animate(card, [{ height: `${from}px` }, { height: `${to}px` }], { duration: 260, easing: EASE_OUT });
+    if (prefersReducedMotion()) return;
+    // a window of another width (the projects window is wider) comes in afresh: a card that grew sideways would reflow every line on the way
+    if (card.offsetWidth !== fromWidth) animate(card, [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: EASE_OUT });
+    else if (from !== to) animate(card, [{ height: `${from}px` }, { height: `${to}px` }], { duration: 260, easing: EASE_OUT });
     return;
   }
-  // confetti off the top corners once the card has landed
-  setTimeout(() => cheer(card), 250);
+  // confetti off the top corners once the card has landed; the projects window keeps to its one motion
+  if (kind !== "projects") setTimeout(() => cheer(card), 250);
 }
 export function closePanel(): void {
   if (!openKind) return;
