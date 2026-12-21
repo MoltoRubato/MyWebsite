@@ -5,7 +5,7 @@
    ============================================================ */
 import { CONTENT as C } from "./content";
 import * as MAP from "./map";
-import { animate, cheer, EASE_OUT, prefersReducedMotion } from "./fx";
+import { animate, EASE_OUT, prefersReducedMotion } from "./fx";
 import { trophiesHTML as trophiesPanelHTML, wireTrophies } from "./journal";
 import { dismissOverlay, holdOverlay, isOverlayOpen } from "./activities/base";
 import type { GameApi, PanelKey } from "./core/types";
@@ -184,10 +184,7 @@ export function openPanel(kind: PanelKey): void {
   if (from) {
     const to = card.offsetHeight;
     if (from !== to && !prefersReducedMotion()) animate(card, [{ height: `${from}px` }, { height: `${to}px` }], { duration: 260, easing: EASE_OUT });
-    return;
   }
-  // confetti off the top corners once the card has landed
-  setTimeout(() => cheer(card), 250);
 }
 export function closePanel(): void {
   if (!openKind) return;

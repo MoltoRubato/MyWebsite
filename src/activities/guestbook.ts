@@ -16,7 +16,7 @@
    ============================================================ */
 import * as P from "../progress";
 import { openOverlay, closeOverlay, isOverlayOpen } from "./base";
-import { uiSound, windowSound, animate, prefersReducedMotion, burst, EASE_OUT } from "../fx";
+import { uiSound, windowSound, animate, prefersReducedMotion, EASE_OUT } from "../fx";
 import * as SFX from "../sfx";
 
 interface OpenOpts {
@@ -282,8 +282,6 @@ function stamp(row: HTMLElement): void {
   row.classList.add("signed");
   row.appendChild(seal);
   uiSound("ui-stamp", { volume: 0.4, jitter: 0.03 });
-  const r = seal.getBoundingClientRect();
-  if (r.width) burst(r.left + r.width / 2, r.top + r.height / 2, ["#e7a33e", "#efe2c2", "#b5442f", "#d59a37"], 14, 58);
 }
 
 async function submit(): Promise<void> {

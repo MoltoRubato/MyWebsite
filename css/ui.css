@@ -508,11 +508,11 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 
 /* ===== Experience ===== */
 .xp-list{list-style:none;margin:0;padding:0}
-/* --pc is each item's identity hue (particles, tints, rings); --pc-ink is what
+/* --pc is each item's identity hue (tints, rings); --pc-ink is what
    TEXT uses: same hue and chroma, but lightness capped so pale accents (gold,
    lime) stay legible on the tan field. Dark vivid accents pass through
    untouched — blue stays blue, purple stays purple, at full strength. */
-.xp-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);--fx-color:var(--pc);
+.xp-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);
   display:flex;gap:16px;padding:16px 12px;margin:0;
   border-top:2px solid var(--ui-rule);
   animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd)}
@@ -549,7 +549,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   66.667%{background-position-x:0px} 75%{background-position-x:-384px} 79.167%{background-position-x:0px} 83.333%{background-position-x:-192px}
 }
 .pj-list{list-style:none;margin:0;padding:0}
-.pj-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);--fx-color:var(--pc);
+.pj-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);
   display:flex;gap:16px;padding:16px 12px;margin:0;
   border-top:2px solid var(--ui-rule);
   animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd)}
@@ -588,7 +588,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 /* ===== Contact ===== */
 /* each way to reach me is a wide tan button with its glyph in a well */
 .ct-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.ct-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);--fx-color:var(--pc);
+.ct-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);
   animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd)}
 .ct-link{display:flex;align-items:center;gap:14px;min-height:64px;padding:6px 10px 4px 8px;text-decoration:none}
 .ct-link:focus-visible{outline:2px solid var(--ui-ink);outline-offset:2px}
@@ -837,7 +837,6 @@ body.touch #toasts{bottom:150px} /* clear the action button */
 .tr-row{--pc:#d59a37;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);
   display:flex;align-items:center;gap:12px;padding:3px 6px 3px 4px;margin:0;
   animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd)}
-.tr-row.got{--fx-color:var(--pc)}
 @media (hover:hover) and (pointer:fine){
   .tr-row.got:hover .tr-badge{transform:translateY(-2px)}
   .tr-row.got:hover .tr-name{color:var(--pc-ink)}
