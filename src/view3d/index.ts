@@ -12,7 +12,7 @@ import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect,
 import { createNoise2D } from "simplex-noise";
 import type { GameObject, NPC, Pet, Player, RoomKey } from "../core/types";
 import * as A from "../assets";
-import { buildRoom, type RoomBuild } from "./room3d";
+import { buildRoomSteps, type RoomBuild } from "./room3d";
 import { ROOM_DEFS } from "./roomdefs";
 import { PITCH, SY, SZ, U } from "./materials";
 import { CARD_LAYER, MARKER_LAYER, CharActor, PetActor, RedButton, SpeakerActor, TvScreen, makeMarker } from "./actors";
@@ -70,8 +70,8 @@ export interface View3D {
   /** Build a room ahead of time (while a fade hides the hitch). */
   warm(room: RoomKey): void;
   /**
-   * Get a room ready to be shown for the first time: build it, then compile its programs a few
-   * at a time, each step a task of its own. Resolves when the first frame will not stop to do either.
+   * Get a room ready to be shown for the first time: build it a step at a time, then compile its
+   * programs a few at a time, each step a task of its own. Resolves when the first frame will not stop to do either.
    */
   prepare(room: RoomKey): Promise<void>;
   /** Nudge the zoom (mouse wheel / pinch). */
@@ -96,6 +96,8 @@ export interface View3D {
 const TV_RECT = { x: 517, y: 283, w: 52, h: 25 };
 const TV_PLANE = 339;
 const SPK_SCALE = 1.2;
+/** How long a room built ahead works before it lets the page draw a frame. */
+const BUILD_SLICE_MS = 8;
 /**
  * The rooms' camera has no perspective: a straight edge of the art stays straight wherever it is on the
  * screen (at a field of view of 2 or 3 degrees the side walls still leaned 18 to 42 px over the room's height,
@@ -190,13 +192,56 @@ export function create(canvas: HTMLCanvasElement, stage: HTMLElement): View3D {
   actors.add(speaker.group, tv.mesh, button.group, marker);
 
 
-  function ensure(room: RoomKey): RoomBuild | null {
-    let b = builds.get(room);
-    if (b) return b;
+  /** Rooms part-built ahead (prepare), finished by whatever needs them first. */
+  const building = new Map<RoomKey, Generator<void, RoomBuild, void>>();
+  function startBuild(room: RoomKey): Generator<void, RoomBuild, void> | null {
+    let steps = building.get(room);
+    if (steps) return steps;
     const k = { lounge: "room_lounge", gym: "room_gym", game: "room_game", music: "room_music" }[room];
     const base = A.getImage(k), props = A.getImage(k + "_props"), top = A.getImage(k + "_top");
     if (!base?.naturalWidth || !props?.naturalWidth || !top?.naturalWidth) return null;
-    b = buildRoom(room, { base, props, top });
+    steps = buildRoomSteps(room, { base, props, top });
+    building.set(room, steps);
+    return steps;
+  }
+  /** One step of a room's build; the room once that was its last. (A build that fails starts over next time.) */
+  function advance(room: RoomKey, steps: Generator<void, RoomBuild, void>): RoomBuild | null {
+    let r: IteratorResult<void, RoomBuild>;
+    try {
+      r = steps.next();
+    } catch (err) {
+      building.delete(room);
+      throw err;
+    }
+    return r.done ? adopt(room, r.value) : null;
+  }
+  /** A room built: all at once, or the rest of it if it was part-built ahead. */
+  function ensure(room: RoomKey): RoomBuild | null {
+    const b = builds.get(room);
+    if (b) return b;
+    const steps = startBuild(room);
+    if (!steps) return null;
+    for (;;) {
+      const done = advance(room, steps);
+      if (done) return done;
+    }
+  }
+  /**
+   * The same a few steps per task (as many as fit in BUILD_SLICE_MS), so the page keeps drawing,
+   * and the pointer moving, as it builds.
+   */
+  async function ensureInTasks(room: RoomKey): Promise<void> {
+    const steps = builds.has(room) ? null : startBuild(room);
+    if (!steps) return;
+    for (let t = performance.now(); !advance(room, steps); ) {
+      if (performance.now() - t < BUILD_SLICE_MS) continue;
+      await new Promise((go) => setTimeout(go, 0));
+      if (builds.has(room)) return; // (finished meanwhile, at once, for a room that had to be shown)
+      t = performance.now();
+    }
+  }
+  function adopt(room: RoomKey, b: RoomBuild): RoomBuild {
+    building.delete(room);
     b.group.visible = false;
     // (the void shows the stage's backdrop, as the 2D view's does: no pool of light of its own under the room)
     const pool = b.group.getObjectByName("void pool");
@@ -773,6 +818,7 @@ export function create(canvas: HTMLCanvasElement, stage: HTMLElement): View3D {
     prepare(room) {
       const task = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
       return task()
+        .then(() => ensureInTasks(room))
         .then(() => show(room))
         .then(task)
         .then(() => {

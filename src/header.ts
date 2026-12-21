@@ -6,7 +6,7 @@
 import { CONTENT as C } from "./content";
 import { projectCardHTML } from "./project-card";
 import * as MAP from "./map";
-import { animate, cheer, EASE_OUT, prefersReducedMotion } from "./fx";
+import { animate, EASE_OUT, prefersReducedMotion } from "./fx";
 import { trophiesHTML as trophiesPanelHTML, wireTrophies } from "./journal";
 import { dismissOverlay, holdOverlay, isOverlayOpen } from "./activities/base";
 import type { GameApi, PanelKey } from "./core/types";
@@ -163,9 +163,42 @@ function syncNav(): void {
 
 // bottom-edge fade: shown only while there is more content below the fold
 function updatePanelFade(): void {
-  const more = panelInner.scrollHeight - panelInner.clientHeight > 4 &&
+  const more = !barHeld && panelInner.scrollHeight - panelInner.clientHeight > 4 &&
     panelInner.scrollTop + panelInner.clientHeight < panelInner.scrollHeight - 4;
   panel.classList.toggle("has-more", more);
+}
+
+/**
+ * Rows rise into a window from a little below their places, and a row that is still low
+ * reaches past the bottom edge. The card also changes size between two windows. Either way
+ * the scroll bar showed for a moment, the text rewrapped around it, and the card grew and
+ * shrank back. A window whose rows fit, once they are in place, keeps its scroll bar (and
+ * the shade that says there is more below) off until the rows and the card stop moving.
+ */
+let barHeld = 0; // the hold in force, 0 if none
+let barHolds = 0;
+function holdScrollBar(card: HTMLElement): void {
+  const hold = ++barHolds;
+  panelInner.style.overflowY = "hidden";
+  panelInner.classList.add("pn-placed"); // every row in its place, for one measurement
+  const fits = panelInner.scrollHeight <= panelInner.clientHeight;
+  panelInner.classList.remove("pn-placed");
+  barHeld = fits ? hold : 0;
+  if (!fits) {
+    panelInner.style.overflowY = "";
+    return;
+  }
+  requestAnimationFrame(() => {
+    const moving = [...panelInner.getAnimations({ subtree: true }), ...card.getAnimations()].filter(
+      (a) => a.effect?.getComputedTiming().endTime !== Infinity,
+    );
+    void Promise.allSettled(moving.map((a) => a.finished)).then(() => {
+      if (barHeld !== hold) return;
+      barHeld = 0;
+      panelInner.style.overflowY = "";
+      updatePanelFade();
+    });
+  });
 }
 
 /** Open a window. `focus` names a project row to call when the window is "projects". */
@@ -185,6 +218,10 @@ export function openPanel(kind: PanelKey, focus?: string): void {
     const held = document.activeElement;
     opener = held instanceof HTMLElement && held !== document.body && !panel.contains(held) ? held : null;
   }
+  // a resize still under way from a quick switch: the new window is measured at its own size
+  card.getAnimations().forEach((a) => {
+    if (!("animationName" in a)) a.cancel();
+  });
   openKind = kind;
   panel.dataset.kind = kind;
   syncNav();
@@ -197,6 +234,7 @@ export function openPanel(kind: PanelKey, focus?: string): void {
   panel.classList.remove("hidden");
   // only now: a hidden panel has no box, so scrolling it does nothing (and at once: the projects window scrolls smoothly)
   panelInner.scrollTo({ top: 0, behavior: "instant" });
+  holdScrollBar(card);
   // the keys go into the window: to the called card, or else to Close, the first stop in it
   if (kind === "projects" && focus) callProject(focus);
   else panelClose.focus({ preventScroll: true });
@@ -214,8 +252,6 @@ export function openPanel(kind: PanelKey, focus?: string): void {
     else if (from !== to) animate(card, [{ height: `${from}px` }, { height: `${to}px` }], { duration: 260, easing: EASE_OUT });
     return;
   }
-  // confetti off the top corners once the card has landed; the projects window keeps to its one motion
-  if (kind !== "projects") setTimeout(() => cheer(card), 250);
 }
 export function closePanel(): void {
   if (!openKind) return;

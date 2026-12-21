@@ -424,6 +424,8 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 #panelInner{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:18px 20px 16px;
   -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
   scroll-timeline:--panel-scroll block;--sb-top:40px}
+/* for one measurement as a window opens (header.ts holdScrollBar) */
+#panelInner.pn-placed *{animation:none!important}
 #panelClose::after{inset:-10px -10px -6px}
 
 /* scroll lips: two hard bands under the top edge once content has scrolled
@@ -516,11 +518,11 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 
 /* ===== Experience ===== */
 .xp-list{list-style:none;margin:0;padding:0}
-/* --pc is each item's identity hue (particles, tints, rings); --pc-ink is what
+/* --pc is each item's identity hue (tints, rings); --pc-ink is what
    TEXT uses: same hue and chroma, but lightness capped so pale accents (gold,
    lime) stay legible on the tan field. Dark vivid accents pass through
    untouched — blue stays blue, purple stays purple, at full strength. */
-.xp-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);--fx-color:var(--pc);
+.xp-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);
   display:flex;gap:16px;padding:16px 12px;margin:0;
   border-top:2px solid var(--ui-rule);
   animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd)}
@@ -577,7 +579,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 }
 /* --lit is 1 while the card is lit (see below) and 0 at rest: the fill, the picture, its shadow and the name
    all follow it, so they answer together, on the same frame */
-.pj-card{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.38) c h);--fx-color:var(--pc);--lit:0;
+.pj-card{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.38) c h);--lit:0;
   position:relative;display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:0;
   padding:10px;--fill:color-mix(in srgb,color-mix(in srgb,var(--pc) 9%,var(--ui-hover)) calc(var(--lit) * 100%),var(--ui-row));
   background:var(--fill);transition:--fill .12s ease-out;
@@ -642,7 +644,7 @@ a.pj-go::after{content:"";position:absolute;inset:0;z-index:1}
 /* ===== Contact ===== */
 /* each way to reach me is a wide tan button with its glyph in a well */
 .ct-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.ct-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);--fx-color:var(--pc);
+.ct-row{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);
   animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd)}
 .ct-link{display:flex;align-items:center;gap:14px;min-height:64px;padding:6px 10px 4px 8px;text-decoration:none}
 .ct-link:focus-visible{outline:2px solid var(--ui-ink);outline-offset:2px}
@@ -841,6 +843,9 @@ body.touch #touch{display:block}
 @keyframes enterPulse{0%,100%{translate:0 0}50%{translate:0 -2px}}
 .load-controls{margin-top:26px;font-size:14px;letter-spacing:1px;color:#6f7d94}
 #loader.out{opacity:0;transition:opacity .6s ease;pointer-events:none}
+/* entering the world: the title fades, then the room picture breaks into blocks (src/opening.ts) */
+#loader.opening{background:transparent;pointer-events:none}
+#loader.opening .load-overlay{opacity:0;transition:opacity .16s var(--motion-ease-out)}
 /* phones: the one-line title is wider than the screen at 48px, which pushed the
    whole card off-centre */
 @media(max-width:480px){
@@ -896,7 +901,6 @@ body.touch #toasts{bottom:150px} /* clear the action button */
 .tr-row{--pc:#d59a37;--pc-ink:oklch(from var(--pc) min(l, 0.46) c h);
   display:flex;align-items:center;gap:12px;padding:3px 6px 3px 4px;margin:0;
   animation:pnRise .4s var(--motion-ease-out) both;animation-delay:var(--sd)}
-.tr-row.got{--fx-color:var(--pc)}
 @media (hover:hover) and (pointer:fine){
   .tr-row.got:hover .tr-badge{transform:translateY(-2px)}
   .tr-row.got:hover .tr-name{color:var(--pc-ink)}
@@ -977,8 +981,9 @@ body.touch #toasts{bottom:150px} /* clear the action button */
 /* fish: a card each, the catch in a sunken frame on top */
 .jr-fishes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .jr-fish{display:flex;flex-direction:column;align-items:center;gap:2px;margin:0;padding:2px 2px 6px;text-align:center}
-.jr-art{position:relative;box-sizing:border-box;width:100%;height:60px;margin-bottom:4px;display:grid;place-items:center}
-.jr-art img{display:block;max-width:100%;max-height:44px;width:auto;height:auto}
+.jr-art{position:relative;box-sizing:border-box;width:100%;height:72px;margin-bottom:4px;display:grid;place-items:center}
+/* a fish: pixel art in a 38 x 28 cell (scripts/build_yard_icons.py), shown 2x */
+.jr-art img{display:block;width:76px;max-width:100%;height:auto;image-rendering:pixelated}
 .jr-stars{display:flex;gap:2px;margin-top:2px}
 .jr-junk{margin-top:2px;font:400 9px/12px 'Silkscreen',monospace;letter-spacing:1px;color:var(--ui-text-secondary);text-transform:uppercase}
 .jr-name{font-size:15px;line-height:20px;font-weight:700;color:var(--ui-ink)}

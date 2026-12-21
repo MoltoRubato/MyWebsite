@@ -125,6 +125,8 @@ export interface GameApi {
   toggleSound(btn?: HTMLElement): void;
   isPaused(): boolean;
   isIntro(): boolean;
+  /** The walk in at the start: how far it has got (0..1) and the player's middle on screen (viewport px); null once over. */
+  openingAt(): { p: number; x: number; y: number } | null;
   setHitboxes(v: boolean): void;
   toggleHitboxes(): boolean;
   camera(): Camera;

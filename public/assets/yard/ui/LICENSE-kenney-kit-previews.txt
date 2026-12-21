@@ -1,10 +1,9 @@
-Card and HUD icons in this folder are the preview renders that ship with Kenney's kits,
-cropped and scaled to 64 px:
+The island's card pictures in this folder are made by scripts/build_yard_icons.py:
 
-  bottle.png   Pirate Kit (2.1)      https://opengameart.org/content/pirate-kit
-  buoy.png     Watercraft Kit        https://opengameart.org/content/watercraft-kit
-  tent.png     Nature Kit (tent_smallOpen)
-  stones.png   Nature Kit (statue_head)
+  bottle.png   reduced from the preview render of the bottle in Kenney's Pirate Kit (2.1)
+               https://opengameart.org/content/pirate-kit  (the render is scripts/map_src/bottle.png)
+  fish/*.png   reduced from Kenney's Fish Pack (public/assets/yard/fish)
+  tent.png, stones.png, buoy.png   drawn for this site
 
 Created/distributed by Kenney (www.kenney.nl)
 License: Creative Commons Zero (CC0) http://creativecommons.org/publicdomain/zero/1.0/

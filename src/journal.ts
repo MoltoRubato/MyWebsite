@@ -119,7 +119,7 @@ function fishSec(): string {
     if (!l)
       return `<li class="jr-fish locked px-plate"><span class="jr-art px-well">${Q}</span><span class="jr-name">???</span><span class="jr-meta">Not caught yet</span></li>`;
     const meta = `×${l.n}${l.best ? ` · ${formatWeight(l.best)}` : ""}`;
-    return `<li class="jr-fish px-card" title="${f.blurb}"><span class="jr-art px-well"><img src="${asset(`assets/yard/fish/${f.key}.png`)}" alt="" draggable="false"></span>
+    return `<li class="jr-fish px-card" title="${f.blurb}"><span class="jr-art px-well"><img src="${asset(`assets/yard/ui/fish/${f.key}.png`)}" alt="" draggable="false"></span>
         <span class="jr-name">${f.name}</span><span class="jr-meta">${meta}</span>${RARITY(f.rarity)}</li>`;
   }).join("");
   return `<section class="jr-sec" aria-labelledby="jrFish">
