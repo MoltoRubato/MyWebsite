@@ -15,11 +15,13 @@ import { GAME } from "./game";
 import * as HEADER from "./header";
 import * as EDITOR from "./editor";
 import { initFX } from "./fx";
+import { initCursor } from "./cursor";
 
 // expose GAME for debugging / preview tooling (matches the old window.GAME)
 (window as unknown as { GAME: typeof GAME }).GAME = GAME;
 
 initFX(); // pixel-particle layer: hover sparkles + click bursts, site-wide
+initCursor(); // the pixel mouse pointer (mouse only)
 
 // Focus rings are for a visitor who moves with Tab. The browser also draws one when a
 // clicked button is still focused as a walk key goes down (css/ui.css, .by-pointer).
