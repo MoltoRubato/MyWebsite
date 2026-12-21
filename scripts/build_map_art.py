@@ -47,8 +47,10 @@ The house's rooms are drawn as floor plans in the house's own footprint
 
   find-wisp.png, find-bottle.png, find-fish.png
       The three things the island keeps count of, as small sprites for the
-      map's tally: Kenney's spark, bottle and fish (public/assets/yard, CC0)
+      map's tally: Kenney's spark and fish (public/assets/yard, CC0) and his
+      Pirate Kit bottle (its preview render, scripts/map_src/bottle.png),
       box-reduced, cut to a few flat colours and given the room art's outline.
+      (build_yard_icons.py makes the island's card pictures the same way.)
 
 How the rooms fit together
   The rooms are drawn to join: the rug in each doorway is half on one side and
@@ -453,7 +455,7 @@ def build_clouds():
 # name: (source under public/assets, box to fit in, colours, opaque from this alpha, tint)
 FINDS = {
     "find-wisp": ("yard/fx/star_06.png", (22, 22), 3, 28, (255, 236, 170)),
-    "find-bottle": ("yard/ui/bottle.png", (22, 20), 10, 110, None),
+    "find-bottle": (os.path.join(SRC, "bottle.png"), (22, 20), 10, 110, None),
     # the bluegill: of the lake's fish its forked tail and fin survive the reduction best
     "find-fish": ("yard/fish/fish_blue.png", (22, 14), 4, 100, None),
 }

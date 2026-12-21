@@ -920,8 +920,9 @@ body.touch #toasts{bottom:150px} /* clear the action button */
 /* fish: a card each, the catch in a sunken frame on top */
 .jr-fishes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .jr-fish{display:flex;flex-direction:column;align-items:center;gap:2px;margin:0;padding:2px 2px 6px;text-align:center}
-.jr-art{position:relative;box-sizing:border-box;width:100%;height:60px;margin-bottom:4px;display:grid;place-items:center}
-.jr-art img{display:block;max-width:100%;max-height:44px;width:auto;height:auto}
+.jr-art{position:relative;box-sizing:border-box;width:100%;height:72px;margin-bottom:4px;display:grid;place-items:center}
+/* a fish: pixel art in a 38 x 28 cell (scripts/build_yard_icons.py), shown 2x */
+.jr-art img{display:block;width:76px;max-width:100%;height:auto;image-rendering:pixelated}
 .jr-stars{display:flex;gap:2px;margin-top:2px}
 .jr-junk{margin-top:2px;font:400 9px/12px 'Silkscreen',monospace;letter-spacing:1px;color:var(--ui-text-secondary);text-transform:uppercase}
 .jr-name{font-size:15px;line-height:20px;font-weight:700;color:var(--ui-ink)}
