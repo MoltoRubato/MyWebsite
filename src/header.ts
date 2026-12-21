@@ -4,7 +4,7 @@
    through a global, so the dependency is explicit.
    ============================================================ */
 import { CONTENT as C } from "./content";
-import { projectCardHTML } from "./project-card";
+import { pickProject, projectsHTML, wireProjects } from "./projects";
 import * as MAP from "./map";
 import { animate, EASE_OUT, prefersReducedMotion } from "./fx";
 import { trophiesHTML as trophiesPanelHTML, wireTrophies } from "./journal";
@@ -85,39 +85,6 @@ function experienceHTML(): string {
   return panelHead(e.title) + `<ol class="xp-list">${rows}</ol>`;
 }
 
-// The four projects as cards of one shape (src/project-card.ts). A live main button's box is stretched over
-// the whole card, so a click anywhere on it opens the project; Source sits above it.
-function projectsHTML(): string {
-  const p = C.projects;
-  if (!p.items.length) return panelHead(p.title, p.empty) + `<div class="pj-soon" aria-hidden="true"><i class="pj-dog"></i></div>`;
-  return panelHead(p.title) + `<ul class="pj-list">${p.items.map(projectCardHTML).join("")}</ul>`;
-}
-
-/**
- * Call one project's card: it lights and takes the keys (its main button, or the card itself while that is
- * switched off), and scrolls into view, so a visitor sent here by a character or a doorway lands on it.
- * The light stays until a key goes down or the pointer moves onto another card.
- */
-function callProject(id: string): void {
-  const card = panelInner.querySelector<HTMLElement>(`.pj-card[data-id="${id}"]`);
-  if (!card) return;
-  card.classList.add("is-called");
-  const clear = (e: Event): void => {
-    if (e.type === "pointerover" && !(e.target instanceof Element && e.target.closest(".pj-card:not(.is-called)"))) return;
-    card.classList.remove("is-called");
-    panel.removeEventListener("pointerover", clear);
-    panel.removeEventListener("keydown", clear);
-  };
-  panel.addEventListener("pointerover", clear);
-  panel.addEventListener("keydown", clear);
-  requestAnimationFrame(() => {
-    const go = card.querySelector<HTMLElement>("a.pj-go");
-    if (!go) card.tabIndex = -1;
-    (go || card).focus({ preventScroll: true });
-    card.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
-  });
-}
-
 function contactHTML(): string {
   const c = C.contact, o = C.owner;
   const ext = 'target="_blank" rel="noopener"';
@@ -142,7 +109,7 @@ function contactHTML(): string {
 // ---------- trophies + journal (src/journal.ts) ----------
 const trophiesHTML = (): string => trophiesPanelHTML(panelHead);
 
-const RENDER: Record<PanelKey, () => string> = { about: aboutHTML, experience: experienceHTML, projects: projectsHTML, contact: contactHTML, trophies: trophiesHTML };
+const RENDER: Record<PanelKey, () => string> = { about: aboutHTML, experience: experienceHTML, projects: () => panelHead(C.projects.title) + projectsHTML(C.projects.items), contact: contactHTML, trophies: trophiesHTML };
 // The trophies panel has no Content entry, so kickers live here, not on C.
 const PANEL_KICKER: Record<PanelKey, string> = { about: "About", experience: "Experience", projects: "Projects", contact: "Contact", trophies: "Trophies" };
 let panelHideTimer: ReturnType<typeof setTimeout> | null = null;
@@ -201,7 +168,7 @@ function holdScrollBar(card: HTMLElement): void {
   });
 }
 
-/** Open a window. `focus` names a project row to call when the window is "projects". */
+/** Open a window. `focus` names the project to show when the window is "projects". */
 export function openPanel(kind: PanelKey, focus?: string): void {
   const render = RENDER[kind];
   if (!render || kind === openKind) return;
@@ -228,16 +195,21 @@ export function openPanel(kind: PanelKey, focus?: string): void {
   holdOverlay(true); // a game that is open waits behind the window
   panelInner.innerHTML = render();
   if (kind === "trophies") wireTrophies(panelInner, updatePanelFade);
+  if (kind === "projects") {
+    wireProjects(panelInner, closePanel);
+    pickProject(panelInner, focus ?? C.projects.items[0].id, false);
+  }
   requestAnimationFrame(updatePanelFade);
   panel.setAttribute("aria-hidden", "false");
   panel.setAttribute("aria-label", PANEL_KICKER[kind] || "Section");
   panel.classList.remove("hidden");
-  // only now: a hidden panel has no box, so scrolling it does nothing (and at once: the projects window scrolls smoothly)
-  panelInner.scrollTo({ top: 0, behavior: "instant" });
+  // only now: a hidden panel has no box, so scrolling it does nothing
+  panelInner.scrollTop = 0;
   holdScrollBar(card);
-  // the keys go into the window: to the called card, or else to Close, the first stop in it
-  if (kind === "projects" && focus) callProject(focus);
-  else panelClose.focus({ preventScroll: true });
+  // the keys go into the window: to the project it was opened for, or else to Close, the first stop in it
+  const called = focus ? panelInner.querySelector<HTMLElement>(`.pj-view[data-id="${focus}"]`) : null;
+  called?.scrollIntoView({ block: "nearest" }); // on a phone it can be further down
+  (called?.querySelector<HTMLElement>(".pj-go") ?? panelClose).focus({ preventScroll: true });
   scrim.classList.remove("hidden");
   requestAnimationFrame(() => {
     panel.classList.add("in");
@@ -250,7 +222,6 @@ export function openPanel(kind: PanelKey, focus?: string): void {
     // a window of another width (the projects window is wider) comes in afresh: a card that grew sideways would reflow every line on the way
     if (card.offsetWidth !== fromWidth) animate(card, [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: EASE_OUT });
     else if (from !== to) animate(card, [{ height: `${from}px` }, { height: `${to}px` }], { duration: 260, easing: EASE_OUT });
-    return;
   }
 }
 export function closePanel(): void {
@@ -260,6 +231,7 @@ export function closePanel(): void {
   panel.classList.remove("in");
   scrim.classList.remove("in");
   panel.setAttribute("aria-hidden", "true");
+  panelInner.querySelectorAll("video").forEach((v) => v.pause());
   const back = opener;
   opener = null;
   const held = document.activeElement;
@@ -311,10 +283,6 @@ export function init(g: GameApi): void {
   // rows rise into place as a window opens, and while they rise they reach past the bottom: check again once they land
   panelInner.addEventListener("animationend", updatePanelFade);
   window.addEventListener("resize", updatePanelFade);
-  // a project screenshot that fails to load leaves its frame with the project's first letter in it
-  panelInner.addEventListener("error", (e) => {
-    if (e.target instanceof HTMLImageElement) e.target.closest(".pj-shot")?.classList.add("is-missing");
-  }, true);
   // fetch the screenshots while the visitor looks around, so the projects window opens with them in place
   const warm = (): void => C.projects.items.forEach((it) => { new Image().src = it.shot; });
   if ("requestIdleCallback" in window) requestIdleCallback(warm, { timeout: 4000 });
@@ -365,7 +333,7 @@ export function init(g: GameApi): void {
   panel.addEventListener("keydown", (e) => {
     if (e.key !== "Tab" || !openKind) return;
     const stops = [...panel.querySelectorAll<HTMLElement>("a[href],button:not(:disabled),input:not(:disabled),[tabindex]:not([tabindex='-1'])")]
-      .filter((el) => el.getClientRects().length);
+      .filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden");
     const first = stops[0], last = stops[stops.length - 1];
     if (!first || !last) return;
     if (e.shiftKey && document.activeElement === first) last.focus();

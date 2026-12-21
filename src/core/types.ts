@@ -187,35 +187,29 @@ export interface Experience {
 }
 
 export interface ProjectItem {
-  /** One lowercase word: the card's handle for a character or a doorway that opens the window on it. */
+  /** One lowercase word: how a character or a doorway names the project it opens the window on. */
   id: string;
   h: string;
-  /** One sentence: what the visitor does or sees. */
+  /** What it is, in two or three words, for the list. */
+  kind: string;
+  /** What the visitor does or sees. */
   p: string;
-  /** What it needs to run, such as "Webcam". */
-  needs: string;
-  /** A 640x400 picture at assets/projects/<id>.webp, and what it shows. */
+  /** A 1280x800 picture at assets/projects/<id>.webp, and what it shows. */
   shot: string;
   shotAlt: string;
-  /** Where it runs. Without one the button keeps its place and shows "Soon". */
+  /** A few silent seconds of it (WebM) that start on that picture. */
+  clip: string;
+  /** The main button's label. */
+  cta: string;
+  /** Where it runs. This site has none: its button goes back to the world. */
   link?: string;
-  /** The button's label (default "Play"). */
-  cta?: string;
-  /** The kit glyph before that label (default "play"): "ext" for a page to visit, not a game to run. */
-  icon?: "play" | "ext";
-  /** Its public repo. Without one the Source button keeps its place, switched off. */
+  /** Its public repo. */
   source?: string;
-  /** This site itself: the visitor is on it already, so the button shows "You're here". */
-  here?: true;
-  /** The project's hue: its card's hover tint, title colour and particles. */
-  accent: string;
 }
 
 export interface Projects {
   kicker: string;
   title: string;
-  /** The one line the window shows while it lists nothing. */
-  empty: string;
   items: ProjectItem[];
 }
 
@@ -252,7 +246,7 @@ export interface Character {
   /** Header panel this character can open at the end of dialogue. */
   opens?: PanelKey;
   openLabel?: string;
-  /** The card (ProjectItem id) to call when this character opens the projects window. */
+  /** The project (ProjectItem id) to show when this character opens the projects window. */
   openFocus?: string;
   /** Pixel-icon override for the open choice (defaults to the panel's icon). */
   openIcon?: string;

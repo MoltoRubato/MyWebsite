@@ -199,7 +199,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 .px-btn.red{--b-up:var(--kit-btn-red);--b-hover:var(--kit-btn-red-hover);--b-down:var(--kit-btn-red-down);color:#fff4e6}
 .px-btn.green{--b-up:var(--kit-btn-green);--b-hover:var(--kit-btn-green-hover);--b-down:var(--kit-btn-green-down)}
 @media (hover:hover) and (pointer:fine){
-  :is(.px-btn,.ctl-btn,.diff-btn,.col-btn,.cs-promo-btn,.pl-tk,.load-enter,.panel-close,.dlg-close,.chess-x,.ct-link):not(:disabled,.is-off):hover{
+  :is(.px-btn,.ctl-btn,.diff-btn,.col-btn,.cs-promo-btn,.pl-tk,.load-enter,.panel-close,.dlg-close,.chess-x,.ct-link):not(:disabled):hover{
     border-image-source:var(--b-hover)}
 }
 /* these two stand on the scene, where the ring is gold: Tab lights them instead */
@@ -207,13 +207,11 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 /* latched: the chosen option sits half-down in gold */
 .px-btn.on,.col-btn.active,.pl-tk.active{border-width:6px 4px 8px;border-image:var(--kit-btn-gold-half) 6 4 8 4 fill}
 /* pressed (.pk-hit: poker flashes it for a key press) */
-:is(.px-btn,.ctl-btn,.diff-btn,.col-btn,.cs-promo-btn,.pl-tk,.load-enter,.panel-close,.dlg-close,.chess-x,.ct-link):not(:disabled,.is-off):active,
+:is(.px-btn,.ctl-btn,.diff-btn,.col-btn,.cs-promo-btn,.pl-tk,.load-enter,.panel-close,.dlg-close,.chess-x,.ct-link):not(:disabled):active,
 #actBtn:active,.ctl-btn.pk-hit:not(:disabled){
   border-width:8px 4px 6px;border-image:var(--b-down) 8 4 6 4 fill;transform:none}
-:is(.px-btn,.ctl-btn,.diff-btn,.col-btn,.cs-promo-btn,.pl-tk):disabled,.px-btn.is-off{
+:is(.px-btn,.ctl-btn,.diff-btn,.col-btn,.cs-promo-btn,.pl-tk):disabled{
   border-width:8px 4px 6px;border-image:var(--kit-btn-off) 8 4 6 4 fill;color:rgba(51,36,31,.55);opacity:1;cursor:default}
-/* .is-off: the same switched-off frame on an element that is not a button (a link that is not live yet) */
-.px-btn.is-off .px-ic{opacity:.45}
 
 /* Corner close button: a small tan button with the pixel ✕. The unicode glyph
    in the markup is hidden and the sprite takes its place; ::after widens the
@@ -410,9 +408,9 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   .panel-card{height:calc-size(auto,round(up,size,2px))}
 }
 @keyframes cardRise{from{transform:translateY(var(--rise-y,26px)) scale(var(--rise-s,.955))}}
-/* The projects window has one motion of its own: it rises 16px and fades in, on ease-out, with no spring and
-   no scale (a scaled pixel frame is a blurred one). It leaves the same way, 8px down. The keyframes are the
-   same as above, so going from one window to the next never starts the rise again. */
+/* The projects window rises 16px and fades in on ease-out, with no spring and no scale: it is wide, and the
+   pictures in it would swim. It leaves the same way, 8px down. The keyframes are the same as above, so going
+   from one window to the next never starts the rise again. */
 #panel[data-kind="projects"]{--rise-y:16px;--rise-s:1}
 #panel[data-kind="projects"] .panel-card{transform:translateY(8px)}
 #panel[data-kind="projects"].in .panel-card{transform:none;animation-duration:.3s;animation-timing-function:var(--motion-ease-out)}
@@ -547,96 +545,120 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 .xp-desc{margin:0;font-size:14.5px;line-height:22px;color:var(--ui-ink-soft);max-width:56ch}
 
 /* ===== Projects ===== */
-/* nothing listed: Mimi sits on the rule, breathing, wagging and blinking in the order of her room sequence
-   (PET.dog in sprites.ts, 0.2 s a tick), her sheet drawn at three times its size */
-.pj-soon{display:flex;justify-content:center;border-bottom:2px solid var(--ui-rule);
-  animation:pnRise .4s var(--motion-ease-out) .14s both}
-.pj-dog{display:block;width:96px;height:126px;image-rendering:pixelated;
-  background:url("/assets/pets/dog.png") 0 0/480px 252px no-repeat;animation:pjDog 4.8s step-end infinite}
-@keyframes pjDog{
-  0%{background-position-x:0px} 16.667%{background-position-x:-192px} 33.333%{background-position-x:-96px} 37.5%{background-position-x:0px} 41.667%{background-position-x:-96px}
-  45.833%{background-position-x:0px} 50%{background-position-x:-288px} 54.167%{background-position-x:-192px} 58.333%{background-position-x:-288px} 62.5%{background-position-x:-192px}
-  66.667%{background-position-x:0px} 75%{background-position-x:-384px} 79.167%{background-position-x:0px} 83.333%{background-position-x:-192px}
+/* One project large, a list of all four beside it, and its words and buttons under both (src/projects.ts).
+   The picture takes the room there is: --pw is its width, held by the window's width and by its height (16:10),
+   and the window is as wide as the picture and the list. --words is the height of what stands under them,
+   --list the list's width, and --more the height the list needs where it stands under the picture instead.
+   Every size is a whole number of art pixels (2px), so no frame lands on half a pixel. */
+#panel[data-kind="projects"]{--list:292px;--thumb:100px;--gap:16px;--words:94px;--more:0px;
+  --room-w:calc(100vw - 2*var(--pp) - 90px - var(--gap) - var(--list));   /* 90: the window's frame and padding, the picture's frame */
+  --room-h:calc(100dvh - var(--hd-h) - 2*var(--pp) - 144px - var(--words) - var(--more));   /* 144: the same, and the title */
+  --pw:clamp(300px,min(var(--room-w),1.6*var(--room-h)),1200px);--ph:calc(var(--pw)/1.6)}
+@supports (width:round(down,10px,2px)){
+  /* with its 18px frame the picture is a multiple of 8, so a quarter of it (a place in the list) is whole art pixels too */
+  #panel[data-kind="projects"]{--pw:calc(round(down,clamp(300px,min(var(--room-w),1.6*var(--room-h)),1200px) + 18px,8px) - 18px);
+    --ph:calc(round(down,var(--pw)/1.6 + 18px,8px) - 18px)}
 }
-/* The window: four cards of one shape, four across where the screen is wide, two across below that, one on a
-   phone. A card is its picture in the stage bezel (16:10), the name, one line, what it needs and two buttons.
-   The cards of a row share one set of row lines (subgrid), so names, lines, needs and buttons sit level across
-   the row whatever the length of a line. Every size is a whole number of art pixels (2px): track widths are
-   rounded down and the picture's height with them, so the bezel never lands on half a pixel. */
-#panel[data-kind="projects"] .panel-card{width:min(760px,100%)}
-/* two across on a tablet held upright is a tall window: let it use the screen's height, not the reading cap */
-@media (min-width:561px){
-  #panel[data-kind="projects"] .panel-card{max-height:round(down,var(--max-h),2px)}
+@media (min-width:1280px) and (min-height:780px){
+  #panel[data-kind="projects"]{--list:324px;--thumb:132px;--words:70px}
 }
-.pj-list{--cols:2;--gap:8px;list-style:none;padding:0;margin:0 -10px;
-  display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:var(--gap);justify-content:center}
-@media (min-width:1240px){
-  #panel[data-kind="projects"] .panel-card{width:min(1180px,100%)}
-  .pj-list{--cols:4}
+@media (min-width:1700px) and (min-height:1000px){
+  #panel[data-kind="projects"]{--list:400px;--thumb:196px}
+}
+#panel[data-kind="projects"] .panel-card{width:calc(var(--pw) + 90px + var(--gap) + var(--list));
+  max-height:var(--max-h);max-height:round(down,var(--max-h),2px)}
+.pj{--at:0;display:grid;grid-template-columns:calc(var(--pw) + 18px) var(--list);column-gap:var(--gap)}
+/* the four stand in one place, so the window has one size whichever shows */
+.pj-views{grid-area:1/1/2/3;display:grid}
+.pj-view{grid-area:1/1;position:relative;display:grid;grid-template-rows:auto 1fr;visibility:hidden;transition:visibility 0s .36s}
+.pj-view.on{visibility:visible;transition-delay:0s}
+/* The pictures are one strip behind one frame: the one picked slides in from its side of the list as the last
+   one leaves. The frames have no field of their own (one lies under all four), so the strip is seen through them. */
+.pj-views::before{content:"";grid-area:1/1;width:calc(var(--pw) + 10px);height:calc(var(--ph) + 10px);margin:4px;background:var(--kit-outline)}
+.pj-shot{box-sizing:border-box;width:calc(var(--pw) + 18px);overflow:hidden;border-image:var(--kit-lcd) 8 10 10 8;background:none}
+.pj-film{position:relative;height:var(--ph);transform:translateY(100%);transition:transform .36s var(--motion-ease-drawer)}
+.pj-view.before .pj-film{transform:translateY(-100%)}
+.pj-view.on .pj-film{transform:none}
+.pj-film :is(img,video){display:block;width:100%;height:100%;object-fit:cover}
+/* the clip covers its own first frame, so it comes in at once, and fades back to it at the end */
+.pj-film video{position:absolute;inset:0;opacity:0;transition:opacity .3s ease-out}
+.pj-film video.on{opacity:1;transition:none}
+/* the words: the old ones are gone before the new ones are read */
+.pj-cap{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:24px;align-content:start;padding-top:14px;
+  opacity:0;transition:opacity .08s ease-out}
+.pj-view.on .pj-cap{opacity:1;transition:opacity .2s ease-out .08s}
+.pj-name{margin:0;font-size:24px;line-height:28px;color:var(--ui-ink)}
+.pj-desc{grid-column:1;margin:4px 0 0;font-size:17px;line-height:24px;color:var(--ui-ink);text-wrap:pretty}
+.pj-acts{grid-area:1/2/3/3;display:flex;flex-direction:row-reverse;gap:8px;align-self:start}
+.pj-acts .px-btn{display:inline-flex;align-items:center;gap:6px;height:46px;padding:0 14px 0 10px;
+  font-size:17px;line-height:22px;font-weight:600;text-decoration:none;white-space:nowrap}
+@supports (width:calc-size(max-content,size)){
+  .pj-acts .px-btn{width:calc-size(max-content,round(up,size,2px))}
+}
+/* the picture is the main button too */
+.pj-go::after{content:"";position:absolute;left:0;top:0;width:calc(var(--pw) + 18px);height:calc(var(--ph) + 18px)}
+
+/* the list: four rows as tall as the picture, and one lit card that slides to the row that is picked */
+.pj-tabs{grid-area:1/2;position:relative;z-index:1;list-style:none;margin:0;padding:0;height:calc(var(--ph) + 18px);
+  display:grid;grid-template-rows:repeat(4,minmax(0,1fr))}
+.pj-tab{position:relative;z-index:1;box-sizing:border-box;width:100%;height:100%;padding:0 12px;
+  display:flex;align-items:center;gap:12px;text-align:left;color:var(--ui-ink)}
+.pj-thumb{flex:none;box-sizing:border-box;width:var(--thumb);height:calc((var(--thumb) - 4px)/1.6 + 4px);
+  border:2px solid transparent;border-image:var(--kit-chip) 2 fill;image-rendering:pixelated}
+.pj-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.pj-label{min-width:0}
+.pj-tab-name{display:block;font-size:18px;line-height:22px}
+.pj-kind{display:block;margin-top:2px;font-size:15px;line-height:20px;color:var(--ui-ink-soft)}
+.pj-mark{position:absolute;left:0;top:0;width:100%;height:25%;transform:translateY(calc(var(--at)*100%));
+  transition:transform .36s var(--motion-ease-drawer);
+  box-sizing:border-box;border:8px solid transparent;border-image:var(--kit-card) 8 fill;image-rendering:pixelated}
+.pj-tab::before{content:"";position:absolute;inset:4px;z-index:-1;background:var(--fill);transition:--fill .12s ease-out}
+.pj-tab:focus-visible{outline-offset:-6px}
+@media (hover:hover) and (pointer:fine){
+  .pj-tab:not([aria-current]):hover::before{--fill:color-mix(in srgb,var(--kit-cream) 60%,transparent)}
+}
+.pj.is-still :is(.pj-view,.pj-film,.pj-cap,.pj-mark){transition:none}
+
+/* too narrow for the two side by side: the list goes under the picture's words, four across */
+@media (min-width:561px) and (max-width:899px) and (min-height:520px){
+  #panel[data-kind="projects"]{--words:118px;--more:146px;--room-w:calc(100vw - 2*var(--pp) - 90px)}
+  #panel[data-kind="projects"] .panel-card{width:calc(var(--pw) + 90px)}
+  .pj{grid-template-columns:minmax(0,1fr);row-gap:12px}
+  .pj-views{grid-area:1/1}
+  .pj-cap{align-items:center}
+  .pj-desc{grid-column:1/3}
+  .pj-acts{grid-area:1/2}
+  .pj-tabs{grid-area:2/1;height:auto;grid-template:auto/repeat(4,minmax(0,1fr))}
+  .pj-tab{flex-direction:column;align-items:stretch;gap:6px;padding:10px 10px 8px}
+  .pj-thumb{width:auto;height:auto;aspect-ratio:16/10}
+  .pj-label{margin:0 -8px;text-align:center}
+  .pj-tab-name{font-size:16px;line-height:20px}
+  .pj-kind{display:none}
+  .pj-mark{width:25%;height:100%;transform:translateX(calc(var(--at)*100%))}
+}
+/* a phone: no list, the four projects one under the other, each with its own picture */
+@media (max-width:560px),(max-height:519px){
+  #panel[data-kind="projects"] .panel-card{width:min(760px,100%)}
+  .pj{display:block}
+  .pj-tabs,.pj-views::before{display:none}
+  .pj-views{row-gap:28px}
+  .pj-view,.pj-view.on{grid-area:auto;visibility:visible;container-type:inline-size}
+  .pj-view > *{--pw:calc(100cqi - 18px);--ph:calc(var(--pw)/1.6)}
+  .pj-shot{background:var(--kit-outline) padding-box}
+  .pj-film,.pj-view.before .pj-film{transform:none}
+  .pj-cap,.pj-view.on .pj-cap{display:block;padding-top:10px;opacity:1}
+  .pj-acts{flex-flow:row wrap;margin-top:10px}
+}
+/* the same phone on its side: the words beside each picture */
+@media (min-width:561px) and (max-height:519px){
+  .pj-view{grid-template:auto/minmax(0,1fr) minmax(0,1fr);column-gap:16px}
+  .pj-view > *{--pw:calc(50cqi - 26px)}
+  .pj-cap,.pj-view.on .pj-cap{padding-top:4px}
 }
 @supports (width:round(down,10px,2px)){
-  .pj-list{grid-template-columns:repeat(var(--cols),round(down,calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols)),2px))}
-}
-/* --lit is 1 while the card is lit (see below) and 0 at rest: the fill, the picture, its shadow and the name
-   all follow it, so they answer together, on the same frame */
-.pj-card{--pc:#9c5a25;--pc-ink:oklch(from var(--pc) min(l, 0.38) c h);--lit:0;
-  position:relative;display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:0;
-  padding:10px;--fill:color-mix(in srgb,color-mix(in srgb,var(--pc) 9%,var(--ui-hover)) calc(var(--lit) * 100%),var(--ui-row));
-  background:var(--fill);transition:--fill .12s ease-out;
-  animation:pjIn .32s var(--motion-ease-out) backwards;animation-delay:calc(60ms + var(--i,0) * 40ms)}
-@keyframes pjIn{from{opacity:0;transform:translateY(8px)}}
-/* the ring of a card that has the keys or was called, faded so that moving between cards glides */
-.pj-card::before{content:"";position:absolute;inset:0;z-index:2;border:2px solid var(--ui-ink);pointer-events:none;
-  opacity:0;transition:opacity .12s ease-out}
-.pj-card:focus-visible{outline:none}
-/* the picture lifts one art pixel off its shadow. The picture's frame is the size container, not the card:
-   a container is laid out on its own, and that would cut the card loose from its row lines. */
-.pj-pic{position:relative;display:block;margin-bottom:10px;container-type:inline-size}
-.pj-pic::after{content:"";position:absolute;left:2px;right:2px;bottom:0;height:2px;background:rgba(51,36,31,.4);
-  opacity:var(--lit);transition:opacity .16s ease-out}
-.pj-shot{position:relative;display:block;transform:translateY(calc(var(--lit) * -2px));transition:transform .16s var(--motion-ease-out)}
-.pj-shot img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover}
-@supports (height:round(down,1px,2px)){
-  .pj-shot img{height:round(down,calc((100cqi - 18px) * .625),2px)}
-}
-/* a picture that did not load: the dark field keeps its place and shows the project's first letter */
-.pj-shot.is-missing img{visibility:hidden}
-.pj-shot.is-missing::after{content:attr(data-l);position:absolute;inset:0;display:grid;place-items:center;
-  font:400 28px/28px 'Silkscreen',monospace;color:var(--cream)}
-.pj-title{margin:0;font-size:18px;line-height:22px;font-weight:400;overflow-wrap:anywhere;
-  color:color-mix(in srgb,var(--pc-ink) calc(var(--lit) * 100%),var(--ui-ink));transition:color .12s ease-out}
-.pj-desc{margin:4px 0 0;font-size:14.5px;line-height:22px;color:var(--ui-ink-soft);text-wrap:pretty}
-.pj-needs{margin:10px 0 0;font-family:'Silkscreen',monospace;font-size:9.5px;line-height:12px;letter-spacing:.4px;
-  color:var(--ui-ink-soft)}
-.pj-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.pj-go,.pj-src{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px 0 8px;
-  font-size:15px;line-height:20px;font-weight:600;text-decoration:none;white-space:nowrap}
-@supports (width:calc-size(max-content,size)){
-  .pj-go,.pj-src{width:calc-size(max-content,round(up,size,2px))}
-}
-/* a live main button's box covers the card, so the whole card opens the project; Source sits above it */
-a.pj-go::after{content:"";position:absolute;inset:0;z-index:1}
-.pj-src{position:relative;z-index:3}
-/* the main button opens the whole card, so the card draws its ring; Source keeps the kit's own ring */
-.pj-go:focus-visible{outline:none}
-
-/* Lit: holding the keys, called by a character or a doorway (it keeps the light until a key goes down or the
-   pointer moves onto another card), or under the pointer. One card is lit at a time. */
-.pj-card:is(.is-called,:focus-visible,:has(:focus-visible)){--lit:1}
-.pj-card:is(.is-called,:focus-visible,:has(.pj-go:focus-visible))::before{opacity:1}
-.pj-card:is(.is-called,:has(.pj-go:focus-visible)) a.pj-go:not(:active){border-image-source:var(--b-hover)}
-@media (hover:hover) and (pointer:fine){
-  .pj-card:hover{--lit:1}
-  .pj-card:hover a.pj-go:not(:active){border-image-source:var(--b-hover)}
-  .pj-list:has(.is-called,:focus-visible) .pj-card:not(.is-called,:focus-visible,:has(:focus-visible)):hover{--lit:0}
-  .pj-list:has(.is-called,:focus-visible) .pj-card:not(.is-called,:focus-visible,:has(:focus-visible)):hover a.pj-go{border-image-source:var(--b-up)}
-}
-/* pressed anywhere: the card goes down with its button */
-.pj-card:has(a.pj-go:active){--lit:0;--fill:var(--kit-tan-m);transition:none}
-/* Moving between cards with the keys scrolls smoothly, and a card stops clear of the window's edges. */
-#panel[data-kind="projects"] #panelInner{scroll-padding-block:12px}
-@media (prefers-reduced-motion:no-preference){
-  #panel[data-kind="projects"] #panelInner{scroll-behavior:smooth}
+  @media (max-width:560px),(max-height:519px){
+    .pj-view > *{--ph:round(down,calc(var(--pw)/1.6),2px)}
+  }
 }
 /* text for screen readers only */
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
@@ -705,9 +727,6 @@ a.pj-go::after{content:"";position:absolute;inset:0;z-index:1}
   .xp-row{gap:12px}
   /* Mobile headings wrap between words, never between animated letters. */
   .pn-title .ltr,.ab-name .ltr,.xp-role .ltr{display:inline}
-  /* one card across, the cards a step apart; the lit band runs to the sheet's inner edge */
-  .pj-list{--cols:1;row-gap:16px;margin-inline:-8px}
-  .pj-card{padding:8px}
   /* the pictures span the sheet, so the close button gets a strip of its own: no picture slides under it */
   #panel[data-kind="projects"] #panelInner{margin-top:36px;padding-top:0}
   #panel[data-kind="projects"] .panel-card::before{top:36px}
@@ -1014,14 +1033,15 @@ body.touch #toasts{bottom:150px} /* clear the action button */
   :where(#activity.opening) :where(#activityInner > * > *){animation:none}
   .dlg-portrait.bump,.dlg-portrait.bump #dlgPortrait,.dlg-next.show,.dlg-choices,.dlg-choice,
   .pn-title,.pn-lead,.ab-hero,.ab-tagline,.ab-bio,.ab-facts,.ab-skills,
-  .xp-row,.pj-card,.ct-row,.tr-row,.tr-summary,.tr-bar span,.tr-row.got .tr-tick,.jr-sec,
-  .pj-soon,.pj-dog,.pn-title .ltr,.ab-name .ltr,.pn-tag,.load-card,.load-enter{animation:none !important}
+  .xp-row,.ct-row,.tr-row,.tr-summary,.tr-bar span,.tr-row.got .tr-tick,.jr-sec,
+  .pn-title .ltr,.ab-name .ltr,.pn-tag,.load-card,.load-enter{animation:none !important}
   .dlg-next,.dlg-next.show{transform:none}
   #roomLabel,#roomLabel.show,#hint,#hint.hidden,#lookHint,#lookHint.hidden{translate:none;scale:none;
     transition:opacity .15s ease-out,visibility 0s .15s}
   #hint,#lookHint{transition:opacity .15s ease-out}
   #lookHint .hint-key{animation:none}
   body:not(.touch) #hint:not(.hidden)~#lookHint:not(.hidden){bottom:86px}
+  .pj-view,.pj-film,.pj-mark{transition:none}   /* the pictures change places at once; the words still fade */
   .toast,.toast.in{transform:none;transition:opacity .2s ease-out}
   .toast.in .toast-ic{animation:none}
   :where(button:not(:disabled)):active{transform:none}
@@ -1029,5 +1049,5 @@ body.touch #toasts{bottom:150px} /* clear the action button */
   .pn-tag:hover,.ab-hero:hover .ab-photo,.ct-link:hover .ct-go,
   .xp-row:hover .xp-logo,.xp-row:hover .xp-body,
   .tr-row.got:hover .tr-badge,.tr-row.got:hover .tr-tick,
-  .pn-title:hover .ltr,.ab-name:hover .ltr,.xp-row:hover .xp-role .ltr,.pj-shot{transform:none}
+  .pn-title:hover .ltr,.ab-name:hover .ltr,.xp-row:hover .xp-role .ltr{transform:none}
 }
