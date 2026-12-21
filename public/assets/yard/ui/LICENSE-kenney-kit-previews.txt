@@ -2,6 +2,7 @@ The island's card pictures in this folder are made by scripts/build_yard_icons.p
 
   bottle.png   reduced from the preview render of the bottle in Kenney's Pirate Kit (2.1)
                https://opengameart.org/content/pirate-kit  (the render is scripts/map_src/bottle.png)
+  fish/*.png   reduced from Kenney's Fish Pack (public/assets/yard/fish)
   tent.png, stones.png, buoy.png   drawn for this site
 
 Created/distributed by Kenney (www.kenney.nl)

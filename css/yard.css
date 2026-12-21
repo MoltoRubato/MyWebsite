@@ -80,7 +80,7 @@ body.touch .yh-tip kbd{display:none}
 /* the picture sits in a sunk well */
 .yh-card-art{flex:0 0 96px;box-sizing:border-box;height:76px;display:grid;place-items:center;
   border:8px solid transparent;border-radius:0;box-shadow:none;border-image:var(--kit-well) 8 fill;background:#8fc3d6 padding-box;image-rendering:pixelated}
-.yh-card-art img{max-width:76px;max-height:56px;image-rendering:auto;animation:yhFlop 1.1s ease-in-out infinite}
+.yh-card-art img{width:76px;height:56px;image-rendering:pixelated;animation:yhFlop 1.1s steps(1,end) infinite}
 .yh-card-body{min-width:0;flex:1}
 .yh-card-top{display:flex;align-items:center;gap:8px}
 .yh-card-name{font-size:21px;font-weight:600;letter-spacing:.3px;text-wrap:balance;color:var(--ui-ink)}
@@ -127,8 +127,8 @@ body.touch .yh-tip kbd{display:none}
 @keyframes yhTug{0%{transform:none}25%{transform:translateX(6px)}60%{transform:translateX(-4px)}100%{transform:none}}
 @keyframes yhShake{0%{transform:translateY(-1px)}100%{transform:translateY(1px)}}
 @keyframes yhCard{from{opacity:0;transform:translateY(18px) scale(.94)}to{opacity:1;transform:none}}
-@keyframes yhFlop{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(6deg) translateY(-2px)}}
 /* (whole art pixels, in steps: turned or between pixels, pixel art goes soft) */
+@keyframes yhFlop{0%,100%{transform:none}25%{transform:translateY(-4px)}40%{transform:translateY(-4px) scaleX(-1)}55%{transform:scaleX(-1)}75%{transform:translateY(-2px)}}
 @keyframes yhBob{0%,100%{transform:none}50%{transform:translateY(-2px)}}
 @keyframes yhPing{0%{transform:scale(1.05)}100%{transform:none}}
 @keyframes yhPop{0%{transform:scale(1.2)}100%{transform:none}}

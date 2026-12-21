@@ -292,7 +292,7 @@ const stars = (n: number): string => "★".repeat(n) + "☆".repeat(3 - n);
 function showCard(fish: Fish, grams: number, isNew: boolean, best: boolean): void {
   const rate = fish.rarity === 0 ? "junk" : stars(fish.rarity);
   card(
-    `<div class="yh-card-art"><img src="${asset(`assets/yard/fish/${fish.key}.png`)}" alt=""></div>
+    `<div class="yh-card-art"><img src="${asset(`assets/yard/ui/fish/${fish.key}.png`)}" alt=""></div>
     <div class="yh-card-body">
       <div class="yh-card-top"><span class="yh-card-name">${fish.name}</span>${isNew ? '<span class="yh-new">New</span>' : ""}</div>
       <div class="yh-card-meta"><span class="yh-stars r${fish.rarity}">${rate}</span><span>${formatWeight(grams)}${best ? " · personal best" : ""}</span></div>

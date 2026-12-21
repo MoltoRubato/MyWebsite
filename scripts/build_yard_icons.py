@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build the pictures the island's cards show (src/yard/index.ts).
+"""Build the pictures the island's cards show (src/yard/index.ts, src/journal.ts).
 
     python scripts/build_yard_icons.py [preview.png]
 
 Needs Pillow. Pixel art at the room art's scale, shown 2x on whole pixels
-(css/yard.css), each in a cell of a fixed size so the page can size
+(css/yard.css, css/ui.css), each in a cell of a fixed size so the page can size
 it exactly. Written to public/assets/yard/ui.
 
   bottle.png
@@ -16,6 +16,11 @@ it exactly. Written to public/assets/yard/ui.
   tent.png, stones.png, buoy.png
       The castaway's tent, the stone head of the Old Stones and a race buoy,
       drawn here (TENT, STONES, BUOY) in the colours the island draws them in.
+
+  fish/<key>.png
+      Each fish of the lake, for the catch card and the journal: Kenney's Fish
+      Pack sprites (public/assets/yard/fish, which the 3D catch still uses)
+      reduced the way the bottle is.
 """
 import os
 import sys
@@ -27,11 +32,13 @@ import build_map_art as MAP  # noqa: E402  (its sprite and outline, shared with 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "public", "assets", "yard", "ui")
+FISH_SRC = os.path.join(ROOT, "public", "assets", "yard", "fish")
 PREVIEW = sys.argv[1] if len(sys.argv) > 1 else None
 
-# cells, in art pixels: a note card's picture, the buoy run's icon
+# cells, in art pixels: a note card's picture, the buoy run's icon, a fish
 NOTE_CELL = (26, 32)
 RUN_CELL = (17, 17)
+FISH_CELL = (38, 28)
 
 INK = "#3a3a50"
 
@@ -151,6 +158,10 @@ def main():
         "stones": in_cell(drawn(STONES, STONES_PAL), NOTE_CELL),
         "buoy": in_cell(drawn(BUOY, BUOY_PAL), RUN_CELL),
     }
+    for name in sorted(os.listdir(FISH_SRC)):
+        if name.endswith(".png"):
+            made["fish/" + name[:-4]] = in_cell(reduced(os.path.join(FISH_SRC, name), (36, 26), 7, 100), FISH_CELL)
+    os.makedirs(os.path.join(OUT, "fish"), exist_ok=True)
     for name, im in made.items():
         im.save(os.path.join(OUT, name + ".png"), optimize=True)
     if PREVIEW:
