@@ -14,7 +14,7 @@ import * as S from "./sprites";
 import { GAME } from "./game";
 import * as HEADER from "./header";
 import * as EDITOR from "./editor";
-import { initUISounds } from "./fx";
+import { initUISounds, prefersReducedMotion } from "./fx";
 import { initCursor } from "./cursor";
 
 // expose GAME for debugging / preview tooling (matches the old window.GAME)
@@ -115,6 +115,7 @@ function drawScene(now: number): void {
 }
 
 function loop(now: number): void {
+  if (opened) return; // the picture is the world's door now (breakUpTitle)
   drawScene(now);
   // the bar is the share of the title screen's and first room's pictures that are in (the
   // script itself has arrived by now): no clock pushing it along
@@ -132,6 +133,33 @@ function showReady(): void {
   enterBtn.classList.remove("hidden");
   // 3D is the saved choice: start building it while the title waits, so the world opens in 3D (game.ts warmView3d)
   if (GAME.wants3d()) void GAME.warm3d();
+}
+
+/**
+ * The world opens: the title and its shade fade, then the room picture behind them breaks
+ * into blocks from the middle out, a dither keeping the edge ragged, with the world under it.
+ */
+function breakUpTitle(): void {
+  loader.classList.add("opening");
+  const W = lc.width, H = lc.height;
+  const B = Math.max(12, Math.min(32, Math.round(Math.min(W, H) / 30)));
+  const cols = Math.ceil(W / B), rows = Math.ceil(H / B);
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const mx = cols / 2, my = rows / 2, far = Math.hypot(mx, my);
+  const when: number[] = []; // 0..1: the step each block goes at
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) when.push(0.7 * (Math.hypot(c + 0.5 - mx, r + 0.5 - my) / far) + 0.3 * (BAYER[(r % 4) * 4 + (c % 4)] / 16));
+  const STEPS = 10;
+  let step = 0;
+  const next = (): void => {
+    const from = step / STEPS, to = ++step / STEPS;
+    when.forEach((t, i) => {
+      if (t >= from && t < to) lctx.clearRect((i % cols) * B, Math.floor(i / cols) * B, B, B);
+    });
+    if (step < STEPS) setTimeout(next, 50);
+    else loader.classList.add("hidden");
+  };
+  setTimeout(next, 120); // once the title has faded
 }
 
 // status flavor text
@@ -161,12 +189,14 @@ function enterWorld(): void {
 }
 function openWorld(): void {
   opened = true;
-  loader.classList.add("out");
+  if (prefersReducedMotion()) {
+    loader.classList.add("out");
+    setTimeout(() => loader.classList.add("hidden"), 650);
+  } else breakUpTitle();
   HEADER.init(GAME);
   HEADER.reveal();
   EDITOR.init(GAME);
   GAME.start();
-  setTimeout(() => loader.classList.add("hidden"), 650);
   // once the first room has been drawn, fetch in the background what comes next (the 3D
   // view, the island, sounds, the chess engine): see preload.ts
   requestAnimationFrame(() =>
