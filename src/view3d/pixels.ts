@@ -130,8 +130,10 @@ export function contains(r: Rect, x: number, y: number): boolean {
  * tags wall bands (non-zero) so floor and wall never donate to each other.
  * Zones listed in `upright` are bands that run down the picture (the cap of a
  * side wall): there the nearest donor is looked for along the column.
+ *
+ * Each `yield` is a place to stop for a frame (see room3d.ts buildRoomSteps).
  */
-export function inpaint(bmp: Bitmap, hole: Uint8Array, donorOk: Uint8Array, period: number, zone?: Uint8Array, upright?: Set<number>): void {
+export function* inpaintSteps(bmp: Bitmap, hole: Uint8Array, donorOk: Uint8Array, period: number, zone?: Uint8Array, upright?: Set<number>): Generator<void, void, void> {
   const { width, height, data } = bmp;
   const n = width * height;
   const offsets: [number, number][] = [];
@@ -215,7 +217,10 @@ export function inpaint(bmp: Bitmap, hole: Uint8Array, donorOk: Uint8Array, peri
     for (let c = 0; c < 4; c++) data[p * 4 + c] = data[src * 4 + c];
     known[p] = 1;
   };
-  for (const p of order) fillFloor(p);
+  for (let i = 0; i < order.length; i++) {
+    fillFloor(order[i]);
+    if ((i & 1023) === 1023) yield;
+  }
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -246,6 +251,7 @@ export function inpaint(bmp: Bitmap, hole: Uint8Array, donorOk: Uint8Array, peri
       data[p * 4 + 2] = data[src * 4 + 2];
       data[p * 4 + 3] = data[src * 4 + 3];
     }
+    if ((y & 63) === 63) yield;
   }
 }
 
@@ -306,20 +312,23 @@ export function bleed(bmp: Bitmap, passes = 2): void {
   const { width, height, data } = bmp;
   let solid = new Uint8Array(width * height);
   for (let i = 0; i < solid.length; i++) solid[i] = data[i * 4 + 3] > 0 ? 1 : 0;
+  // (which see-through pixels touch a drawn one is worked out for all of them first, a row and then a
+  // column at a time, and the colours only for those: most of a room's art is far from any drawing)
+  const across = new Uint8Array(width * height);
   for (let n = 0; n < passes; n++) {
     const next = solid.slice();
     for (let y = 0; y < height; y++) {
+      for (let x = 0, p = y * width; x < width; x++, p++) across[p] = solid[p] | (x > 0 ? solid[p - 1] : 0) | (x < width - 1 ? solid[p + 1] : 0);
+    }
+    for (let y = 0; y < height; y++) {
+      const y0 = y > 0 ? y - 1 : 0, y1 = y < height - 1 ? y + 1 : y;
       for (let x = 0; x < width; x++) {
         const p = y * width + x;
-        if (solid[p]) continue;
+        if (solid[p] || !(across[p] | (y > 0 ? across[p - width] : 0) | (y < height - 1 ? across[p + width] : 0))) continue;
+        const x0 = x > 0 ? x - 1 : 0, x1 = x < width - 1 ? x + 1 : x;
         let r = 0, g = 0, b = 0, c = 0;
-        for (let dy = -1; dy <= 1; dy++) {
-          const ny = y + dy;
-          if (ny < 0 || ny >= height) continue;
-          for (let dx = -1; dx <= 1; dx++) {
-            const nx = x + dx;
-            if (nx < 0 || nx >= width) continue;
-            const q = ny * width + nx;
+        for (let ny = y0; ny <= y1; ny++) {
+          for (let q = ny * width + x0, end = ny * width + x1; q <= end; q++) {
             if (!solid[q]) continue;
             r += data[q * 4];
             g += data[q * 4 + 1];
@@ -348,14 +357,29 @@ export function solidRing(bmp: Bitmap, area?: Rect): void {
   const { width: w, height: h, data } = bmp;
   const X0 = Math.max(0, area?.x ?? 0), Y0 = Math.max(0, area?.y ?? 0);
   const X1 = Math.min(w, area ? area.x + area.w : w), Y1 = Math.min(h, area ? area.y + area.h : h);
-  const src = data.slice();
-  const solid = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) * 4 + 3] > 127;
+  if (X0 >= X1 || Y0 >= Y1) return;
+  // the drawing as it was, for the area and the pixel around it only (the ring is read from it, not
+  // from pixels this call has just filled): a copy of the whole bitmap for each piece of an atlas
+  // held the page still for most of a second as the first room was built
+  const SX = Math.max(0, X0 - 1), SY = Math.max(0, Y0 - 1), SW = Math.min(w, X1 + 1) - SX, SH = Math.min(h, Y1 + 1) - SY;
+  const src = new Uint8ClampedArray(SW * SH * 4);
+  for (let y = 0; y < SH; y++) src.set(data.subarray(((SY + y) * w + SX) * 4, ((SY + y) * w + SX + SW) * 4), y * SW * 4);
+  // (which see-through pixels touch a drawn one is worked out for all of them first, a row and then a
+  // column at a time, and the neighbours searched only for those)
+  const drawn = new Uint8Array(SW * SH), across = new Uint8Array(SW * SH);
+  for (let i = 0; i < drawn.length; i++) drawn[i] = src[i * 4 + 3] > 127 ? 1 : 0;
+  for (let y = 0, i = 0; y < SH; y++) for (let x = 0; x < SW; x++, i++) across[i] = drawn[i] | (x > 0 ? drawn[i - 1] : 0) | (x < SW - 1 ? drawn[i + 1] : 0);
   for (let y = Y0; y < Y1; y++) {
     for (let x = X0; x < X1; x++) {
-      if (solid(x, y)) continue;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-        if (!solid(x + dx, y + dy)) continue;
-        const p = (y * w + x) * 4, q = ((y + dy) * w + x + dx) * 4;
+      const i = (y - SY) * SW + x - SX;
+      if (drawn[i] || !(across[i] | (y > SY ? across[i - SW] : 0) | (y < SY + SH - 1 ? across[i + SW] : 0))) continue;
+      // the drawn neighbour it takes its colour from: right, left, below, above, then the corners
+      for (let k = 0; k < 8; k++) {
+        const nx = x + RING_DX[k], ny = y + RING_DY[k];
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const q = ((ny - SY) * SW + nx - SX) * 4;
+        if (src[q + 3] <= 127) continue;
+        const p = (y * w + x) * 4;
         data[p] = src[q];
         data[p + 1] = src[q + 1];
         data[p + 2] = src[q + 2];
@@ -365,6 +389,8 @@ export function solidRing(bmp: Bitmap, area?: Rect): void {
     }
   }
 }
+const RING_DX = [1, -1, 0, 0, 1, -1, 1, -1];
+const RING_DY = [0, 0, 1, -1, 1, 1, -1, -1];
 
 /** Paste `src` into `dst` at (dx, dy), replacing what is there. */
 export function blit(dst: Bitmap, src: Bitmap, dx: number, dy: number): void {
