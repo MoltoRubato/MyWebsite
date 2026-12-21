@@ -97,11 +97,12 @@ export const ROOM_DEBUG: {
   camera?: THREE.Camera;
 } = { pieces: {}, specks: {} };
 
-function pasteOver(dst: PX.Bitmap, src: PX.Bitmap, r: PX.Rect): void {
+function pasteOver(dst: PX.Bitmap, src: PX.Bitmap, r: PX.Rect, pick?: (p: number) => boolean): void {
   const x0 = Math.max(0, r.x), x1 = Math.min(dst.width, r.x + r.w);
   const y0 = Math.max(0, r.y), y1 = Math.min(dst.height, r.y + r.h);
   for (let y = y0; y < y1; y++) {
     for (let x = x0; x < x1; x++) {
+      if (pick && !pick(y * dst.width + x)) continue;
       const i = (y * dst.width + x) * 4;
       const a = src.data[i + 3] / 255;
       if (a <= 0) continue;
@@ -633,7 +634,13 @@ function slabGeometry(floor: PX.Bitmap, top: THREE.Color, bottom: THREE.Color): 
   return g;
 }
 
-export function buildRoom(key: RoomKey, imgs: RoomImages): RoomBuild {
+/**
+ * Build a room, a step at a time: each `yield` is a place to stop and let the page draw a frame. The
+ * 3D view runs a few steps per task when it builds the first room ahead, at the title screen (all in
+ * one go, the lounge held the page, and the pointer, still for most of a second), and all at once
+ * behind the veil of a room change.
+ */
+export function* buildRoomSteps(key: RoomKey, imgs: RoomImages): Generator<void, RoomBuild, void> {
   const def = ROOM_DEFS[key];
   const base = readBitmap(imgs.base, W, H);
   const props = readBitmap(imgs.props, W, H);
@@ -645,6 +652,7 @@ export function buildRoom(key: RoomKey, imgs: RoomImages): RoomBuild {
 
   const floor: PX.Bitmap = { width: W, height: H, data: base.data.slice() };
   const mask = PX.alphaMask(loose);
+  yield;
   const lifted = new Uint8Array(W * H);
   const pieces: Piece[] = [];
   /** Pixels that must not be copied when floor is painted back in: shadows, and wall art lying in the floor's part of the picture. */
@@ -808,12 +816,13 @@ export function buildRoom(key: RoomKey, imgs: RoomImages): RoomBuild {
   // 3. every remaining loose sprite becomes a piece
   const backs = def.walls.filter((w): w is WallEW => w.run === "ew");
   const { labels, comps } = PX.label(mask, W, 1);
+  yield;
   const specks: PX.Rect[] = [];
   for (const c of comps) {
+    yield;
     const rule = def.rules.find((r) => labels[r.at[1] * W + r.at[0]] === c.id);
     if (rule?.kind === "keep" || c.area < SPECK) {
-      const only = PX.cutOut(loose, { x: 0, y: 0, w: W, h: H }, (p) => labels[p] === c.id);
-      pasteOver(floor, only, c);
+      pasteOver(floor, loose, c, (p) => labels[p] === c.id);
       if (rule?.kind !== "keep") specks.push({ x: c.x, y: c.y, w: c.w, h: c.h });
       continue;
     }
@@ -919,7 +928,9 @@ export function buildRoom(key: RoomKey, imgs: RoomImages): RoomBuild {
   }
   for (let p = 0; p < W * H; p++) donor[p] = !hole[p] && !lifted[p] && !notFloor[p] && floor.data[p * 4 + 3] > 200 ? 1 : 0;
   const unpainted: PX.Bitmap = { width: W, height: H, data: floor.data.slice() };
-  PX.inpaint(floor, hole, donor, def.period, zone, upright);
+  yield;
+  yield* PX.inpaintSteps(floor, hole, donor, def.period, zone, upright);
+  yield;
   for (const m of def.mend ?? []) {
     const r = m.rect, t = m.tile, [dx, dy] = m.from ?? [0, 0];
     const mod = (a: number, n: number): number => ((a % n) + n) % n;
@@ -961,9 +972,13 @@ export function buildRoom(key: RoomKey, imgs: RoomImages): RoomBuild {
   slots.forEach((s) => PX.blit(atlas, pieces[s.index].bmp, s.x, s.y));
   // a thick cut-out's faces end where its drawing does: ring its pixels in solid colour (see PX.solidRing)
   for (const s of slots) if (pieces[s.index].thick && pieces[s.index].kind === "stand") PX.solidRing(atlas, { x: s.x - 1, y: s.y - 1, w: s.w + 2, h: s.h + 2 });
+  yield;
   PX.bleed(atlas, 2);
+  yield;
   PX.bleed(floor, 2);
+  yield;
   PX.bleed(wallArt, 2);
+  yield;
   const atlasTex = pixelTexture(atlas);
   const floorTex = pixelTexture(floor);
   const wallTex = pixelTexture(wallArt);
@@ -1033,6 +1048,7 @@ export function buildRoom(key: RoomKey, imgs: RoomImages): RoomBuild {
     group.add(mesh);
   }
 
+  yield;
   // ---- pieces ----
   const out: THREE.Object3D[] = [];
   // block models (models.ts) take their pixels from the loose art as drawn, with the room's patches painted in
@@ -1042,11 +1058,14 @@ export function buildRoom(key: RoomKey, imgs: RoomImages): RoomBuild {
     // the painted drop shadows lie on the floor, not on the furniture
     for (let p = 0; p < W * H; p++) if (shade[p]) art.data[p * 4 + 3] = 0;
     paint(art, def.paint ?? []);
+    yield;
     if (pieces.some((p) => p.lathe)) {
       // round parts take the art grown a few px past its stepped outline, so a smooth ring never shows a hole
       const grown: PX.Bitmap = { width: W, height: H, data: art.data.slice() };
       for (const p of pieces) if (p.lathe) grow(grown, 3, p.lathe.map((l) => latheArea(l, 4)).reduce(PX.union));
+      yield;
       if (def.solidEdges) PX.solidRing(grown);
+      yield;
       // (opt-in, shapes.ts `cut`) a part whose edge is the art's stepped outline keeps the drawing's own
       // see-through pixels, except where another round part's grown edge needs them
       const cut = pieces.flatMap((p) => p.lathe?.filter((l) => l.cut) ?? []);
@@ -1058,7 +1077,9 @@ export function buildRoom(key: RoomKey, imgs: RoomImages): RoomBuild {
         for (const p of pieces) for (const l of p.lathe ?? []) if (!l.cut) each(latheArea(l, 4), (i) => (other[i] = 1));
         for (const l of cut) each(latheArea(l, 4), (i) => { if (!other[i]) grown.data[i * 4 + 3] = art.data[i * 4 + 3]; });
       }
+      yield;
       PX.bleed(grown, 2);
+      yield;
       const tex = pixelTexture(grown);
       latheMat = pixelMaterial(tex, edge);
       disposables.push(tex, latheMat);
@@ -1067,6 +1088,7 @@ export function buildRoom(key: RoomKey, imgs: RoomImages): RoomBuild {
     if (def.solidEdges) {
       // (opt-in, roomdefs `ringless`) except where a face ends on a slant across the stepped outline
       const before = def.ringless?.length ? art.data.slice() : null;
+      yield;
       PX.solidRing(art);
       for (const r of before ? def.ringless! : []) {
         for (let y = Math.max(0, r.y); y < Math.min(H, r.y + r.h); y++) {
@@ -1074,7 +1096,9 @@ export function buildRoom(key: RoomKey, imgs: RoomImages): RoomBuild {
         }
       }
     }
+    yield;
     PX.bleed(art, 2);
+    yield;
     const tex = pixelTexture(art);
     modelMat = pixelMaterial(tex, edge);
     disposables.push(tex, modelMat);
@@ -1095,7 +1119,8 @@ export function buildRoom(key: RoomKey, imgs: RoomImages): RoomBuild {
     }
     return h;
   };
-  pieces.forEach((p, i) => {
+  for (const [i, p] of pieces.entries()) {
+    yield;
     if ((p.model || p.lathe) && modelMat) {
       const mMat = p.hard ? hardOf(modelMat) : modelMat, lMat = p.hard ? hardOf(latheMat ?? modelMat) : latheMat ?? modelMat;
       const holder = new THREE.Group();
@@ -1204,7 +1229,7 @@ export function buildRoom(key: RoomKey, imgs: RoomImages): RoomBuild {
       }
       group.add(holder);
       out.push(holder);
-      return;
+      continue;
     }
     const s = slots[i];
     const uv = (x: number, y: number): [number, number] => [(s.x + x) / size, (s.y + y) / size];
@@ -1238,8 +1263,9 @@ export function buildRoom(key: RoomKey, imgs: RoomImages): RoomBuild {
     }
     group.add(holder);
     out.push(holder);
-  });
+  }
 
+  yield;
   // ---- lamps ----
   const lights: RoomLight[] = [];
   for (const d of def.lights) {

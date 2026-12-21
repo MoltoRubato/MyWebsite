@@ -14,12 +14,15 @@ import * as S from "./sprites";
 import { GAME } from "./game";
 import * as HEADER from "./header";
 import * as EDITOR from "./editor";
-import { initFX } from "./fx";
+import { initUISounds } from "./fx";
+import { open } from "./opening";
+import { initCursor } from "./cursor";
 
 // expose GAME for debugging / preview tooling (matches the old window.GAME)
 (window as unknown as { GAME: typeof GAME }).GAME = GAME;
 
-initFX(); // pixel-particle layer: hover sparkles + click bursts, site-wide
+initUISounds();
+initCursor(); // the pixel mouse pointer (mouse only)
 
 // Focus rings are for a visitor who moves with Tab. The browser also draws one when a
 // clicked button is still focused as a walk key goes down (css/ui.css, .by-pointer).
@@ -113,6 +116,7 @@ function drawScene(now: number): void {
 }
 
 function loop(now: number): void {
+  if (opened) return; // the picture is the world's door now (opening.ts)
   drawScene(now);
   // the bar is the share of the title screen's and first room's pictures that are in (the
   // script itself has arrived by now): no clock pushing it along
@@ -159,12 +163,11 @@ function enterWorld(): void {
 }
 function openWorld(): void {
   opened = true;
-  loader.classList.add("out");
   HEADER.init(GAME);
   HEADER.reveal();
   EDITOR.init(GAME);
   GAME.start();
-  setTimeout(() => loader.classList.add("hidden"), 650);
+  open(loader, lc, GAME.openingAt); // the same in 2D and 3D (opening.ts)
   // once the first room has been drawn, fetch in the background what comes next (the 3D
   // view, the island, sounds, the chess engine): see preload.ts
   requestAnimationFrame(() =>
