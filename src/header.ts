@@ -148,9 +148,42 @@ function syncNav(): void {
 
 // bottom-edge fade: shown only while there is more content below the fold
 function updatePanelFade(): void {
-  const more = panelInner.scrollHeight - panelInner.clientHeight > 4 &&
+  const more = !barHeld && panelInner.scrollHeight - panelInner.clientHeight > 4 &&
     panelInner.scrollTop + panelInner.clientHeight < panelInner.scrollHeight - 4;
   panel.classList.toggle("has-more", more);
+}
+
+/**
+ * Rows rise into a window from a little below their places, and a row that is still low
+ * reaches past the bottom edge. The card also changes size between two windows. Either way
+ * the scroll bar showed for a moment, the text rewrapped around it, and the card grew and
+ * shrank back. A window whose rows fit, once they are in place, keeps its scroll bar (and
+ * the shade that says there is more below) off until the rows and the card stop moving.
+ */
+let barHeld = 0; // the hold in force, 0 if none
+let barHolds = 0;
+function holdScrollBar(card: HTMLElement): void {
+  const hold = ++barHolds;
+  panelInner.style.overflowY = "hidden";
+  panelInner.classList.add("pn-placed"); // every row in its place, for one measurement
+  const fits = panelInner.scrollHeight <= panelInner.clientHeight;
+  panelInner.classList.remove("pn-placed");
+  barHeld = fits ? hold : 0;
+  if (!fits) {
+    panelInner.style.overflowY = "";
+    return;
+  }
+  requestAnimationFrame(() => {
+    const moving = [...panelInner.getAnimations({ subtree: true }), ...card.getAnimations()].filter(
+      (a) => a.effect?.getComputedTiming().endTime !== Infinity,
+    );
+    void Promise.allSettled(moving.map((a) => a.finished)).then(() => {
+      if (barHeld !== hold) return;
+      barHeld = 0;
+      panelInner.style.overflowY = "";
+      updatePanelFade();
+    });
+  });
 }
 
 export function openPanel(kind: PanelKey): void {
@@ -164,6 +197,10 @@ export function openPanel(kind: PanelKey): void {
   // from one window straight to the next: the card stays where it is and only what is in it changes
   const card = panel.querySelector<HTMLElement>(".panel-card")!;
   const from = openKind ? card.offsetHeight : 0;
+  // a resize still under way from a quick switch: the new window is measured at its own size
+  card.getAnimations().forEach((a) => {
+    if (!("animationName" in a)) a.cancel();
+  });
   openKind = kind;
   syncNav();
   holdOverlay(true); // a game that is open waits behind the window
@@ -175,6 +212,7 @@ export function openPanel(kind: PanelKey): void {
   panel.classList.remove("hidden");
   // only now: a hidden panel has no box, so scrolling it does nothing
   panelInner.scrollTop = 0;
+  holdScrollBar(card);
   scrim.classList.remove("hidden");
   requestAnimationFrame(() => {
     panel.classList.add("in");

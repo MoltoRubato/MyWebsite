@@ -416,6 +416,8 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 #panelInner{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:18px 20px 16px;
   -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
   scroll-timeline:--panel-scroll block;--sb-top:40px}
+/* for one measurement as a window opens (header.ts holdScrollBar) */
+#panelInner.pn-placed *{animation:none!important}
 #panelClose::after{inset:-10px -10px -6px}
 
 /* scroll lips: two hard bands under the top edge once content has scrolled
