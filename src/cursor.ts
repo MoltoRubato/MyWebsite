@@ -55,7 +55,7 @@ const POINT = [
   // the world, while the pointer is on someone or something in it that a click uses (mouse.ts)
   "#stage.can-use",
 ].join(",");
-const AIM = "#plTable,.pl-stage";
+const AIM = ".pl-stage";
 const OPEN = "#game3d.on,.wm-stage";
 /** In the 3D room a click sends the player somewhere, and only a drag turns the view: the hand closes once the press has moved this far (mouse.ts DRAG_PX). */
 const ROOM = "#game3d";

@@ -4,9 +4,8 @@
    Mirrors the chess overlay's shape (table stage + Drod panel).
 
    The simulation is 2D and lives here, in table px. The table you
-   see is a real-time 3D scene (pool3d/renderer.ts, three.js, loaded
-   on demand) that draws a snapshot of this state every frame; the
-   original 2D canvas drawing is kept as the no-WebGL2 fallback.
+   see is pixel art, flat and from straight above (pool-table.ts): it
+   draws a snapshot of this state every frame.
    ============================================================ */
 import "../../css/pool.css";
 import { drawPortraitFrame } from "../sprites";
@@ -14,14 +13,13 @@ import { pick } from "../core/util";
 import * as P from "../progress";
 import * as SFX from "../sfx";
 import { openOverlay, closeOverlay, isOverlayOpen, overlayInner, startLoop, type LoopHandle } from "./base";
-import type { PoolRenderer, PoolView } from "./pool3d/renderer";
+import { createPoolTable, type PoolTable, type PoolView } from "./pool-table";
 
 interface OpenOpts {
   onClose?: () => void;
 }
 
-/* ---------------- table geometry (canvas px) ---------------- */
-const CW = 684, CH = 372; // canvas size
+/* ---------------- table geometry (table px) ---------------- */
 const railL = 44, railT = 44, railR = 640, railB = 328; // cushion faces
 const midX = (railL + railR) / 2, midY = (railT + railB) / 2;
 const PW = railR - railL, PH = railB - railT;
@@ -58,11 +56,6 @@ const BB = 0.96; // ball-ball restitution
 const VMAX = 1020; // top cue speed at power 1 (px/s)
 const VMIN = 150; // floor so a tap still moves
 
-/* ---------------- ball palette (standard pool) ---------------- */
-const COLORS: Record<number, string> = {
-  1: "#f3c12b", 2: "#2f5ccf", 3: "#d5392c", 4: "#6f3fb0", 5: "#e67e22", 6: "#2e8f54", 7: "#9a3b2f",
-  8: "#1b1b1f", 9: "#f3c12b", 10: "#2f5ccf", 11: "#d5392c", 12: "#6f3fb0", 13: "#e67e22", 14: "#2e8f54", 15: "#9a3b2f",
-};
 type BallType = "cue" | "eight" | "solid" | "stripe";
 const typeOf = (id: number): BallType => (id === 0 ? "cue" : id === 8 ? "eight" : id < 8 ? "solid" : "stripe");
 
@@ -156,16 +149,11 @@ let dragId = 0;
 let cueGlide: CueGlide | null = null;
 let over = false, winner: Side | null = null;
 let onClose: (() => void) | null = null;
-let bctx: CanvasRenderingContext2D | null = null;
-let cnv: HTMLCanvasElement | null = null; // 2D fallback canvas (only when WebGL2 is missing)
-let stage: HTMLElement | null = null; // pointer surface; holds the WebGL canvas or the fallback
-let r3: PoolRenderer | null = null; // the 3D table, once its module has loaded
-let openSeq = 0; // guards the async renderer load against a close / reopen
-let rackSeq = 0; // bumps whenever `balls` is replaced, so the renderer re-racks
-let playing = false; // the play panel is up (drives the phone portrait layout)
-let narrow: MediaQueryList | null = null; // an upright phone; must match the query in css/pool.css
-/** Phones turn the table so its long axis runs up the screen while a game is on. */
-const isPortrait = (): boolean => !!r3 && playing && (narrow ??= window.matchMedia("(max-width:760px) and (orientation:portrait)")).matches;
+let stage: HTMLElement | null = null; // pointer surface; holds the table's canvas
+let table: PoolTable | null = null; // the picture of the table, while the window is open
+let rackSeq = 0; // bumps whenever `balls` is replaced, so the table racks them anew
+/** An upright phone turns the table so its long axis runs up the screen while a game is on. */
+const isPortrait = (): boolean => !!table?.tall();
 
 // The cue stroke. A shot is committed in shoot(); the cue ball only leaves
 // once the cue has (pulled back and) travelled to the ball. Nothing about the
@@ -309,9 +297,8 @@ function sfxTray(): void {
 export function open(opts?: OpenOpts): void {
   onClose = opts?.onClose ?? null;
   openOverlay(shell(), close);
-  stage = document.getElementById("plStage");
-  cnv = null;
-  bctx = null;
+  stage = document.getElementById("plStage")!;
+  table = createPoolTable(stage, { railL, railT, railR, railB, R, pockets: POCKETS }, { onTrayClack: sfxTray });
   wire();
   phase = "diff";
   portT = 0;
@@ -327,46 +314,6 @@ export function open(opts?: OpenOpts): void {
   setStatus("Pick a game");
   acc = 0;
   loop = startLoop(step);
-  void mountTable(++openSeq);
-}
-
-/** WebGL2 present? Checked on a throwaway canvas before three.js is fetched. */
-function canWebGL2(): boolean {
-  if (new URLSearchParams(location.search).has("pool2d")) return false; // manual override, for testing the fallback
-  try {
-    const c = document.createElement("canvas");
-    const gl = c.getContext("webgl2", { failIfMajorPerformanceCaveat: true });
-    if (!gl) return false;
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
-    return true;
-  } catch {
-    return false;
-  }
-}
-/** Put a table on the stage: the 3D scene when it can run, else the 2D canvas. */
-async function mountTable(seq: number): Promise<void> {
-  if (canWebGL2()) {
-    try {
-      const mod = await import("./pool3d/renderer");
-      if (seq !== openSeq || !stage || !stage.isConnected) return; // closed (or reopened) while loading
-      r3 = mod.createPoolRenderer(
-        stage,
-        { CW, CH, railL, railT, railR, railB, R, MC, MS, pockets: POCKETS, colors: COLORS, headX: railL + PW * 0.24, footX: railL + PW * 0.66 },
-        { onTrayClack: sfxTray },
-      );
-      return;
-    } catch (err) {
-      console.warn("pool: 3D table unavailable, using the 2D one", err);
-      r3 = null;
-    }
-  }
-  if (seq !== openSeq || !stage || !stage.isConnected) return;
-  stage.classList.add("is-2d");
-  stage.innerHTML = `<canvas id="plTable" width="${CW}" height="${CH}"></canvas>`;
-  cnv = document.getElementById("plTable") as HTMLCanvasElement;
-  bctx = cnv.getContext("2d");
-  if (bctx) bctx.imageSmoothingEnabled = true;
-  buildBg();
 }
 
 /** Read-only debug snapshot (matches the GAME._dbg convention). */
@@ -382,7 +329,6 @@ export function _dbg(): unknown {
     ballInHand,
     onTable: balls.filter((b) => !b.out).map((b) => b.id).sort((a, b) => a - b),
     potted: balls.filter((b) => b.out).map((b) => b.id).sort((a, b) => a - b),
-    renderer: r3 ? "3d" : cnv ? "2d" : "loading",
     at: balls.filter((b) => !b.out).map((b) => ({ id: b.id, x: Math.round(b.x), y: Math.round(b.y) })),
   };
 }
@@ -393,12 +339,7 @@ if (import.meta.env.DEV) {
     balls: () => balls,
     peek: () => ({ aimAngle, power, phase, turn, portrait: isPortrait() }),
     /** where a table point (px) sits on screen right now, for driving the pointer */
-    client(x: number, y: number): Vec2 | null {
-      if (r3) return r3.toClient(x, y);
-      if (!cnv) return null;
-      const r = cnv.getBoundingClientRect();
-      return { x: r.left + (x * r.width) / CW, y: r.top + (y * r.height) / CH };
-    },
+    client: (x: number, y: number): Vec2 | null => table?.toClient(x, y) ?? null,
     set(fn: (b: Ball[]) => void): void {
       fn(balls);
       updateRacks();
@@ -425,7 +366,6 @@ export function close(): void {
   closeOverlay();
   loop?.stop();
   loop = null;
-  openSeq++;
   strike = null;
   if (poolKey) {
     window.removeEventListener("keydown", poolKey);
@@ -433,10 +373,9 @@ export function close(): void {
   }
   window.removeEventListener("pointerup", onUp);
   window.removeEventListener("pointercancel", onUp);
-  // keep the last frame up while the overlay fades, then free the GL context
-  const gone = r3;
-  r3 = null;
-  if (gone) setTimeout(() => gone.dispose(), 360);
+  // the canvas stays in the window, so the last frame is up while the overlay fades
+  table?.dispose();
+  table = null;
   const fn = onClose;
   if (fn) fn();
 }
@@ -446,7 +385,7 @@ export function isOpen(): boolean {
 
 /* ====================== DOM shell ====================== */
 function shell(): string {
-  return `<div class="pool-wrap pl3d" id="plWrap">
+  return `<div class="pool-wrap plpx" id="plWrap">
       <div class="pool-left">
         <div class="pl-frame"><div class="pl-stage" id="plStage" role="img" aria-label="Pool table"></div>
           <div id="plOver" class="pl-over hidden"></div>
@@ -533,7 +472,7 @@ function wire(): void {
     }
   };
   window.addEventListener("keydown", poolKey);
-  // pointer (aim + cue placement) — on the stage, so it serves both renderers
+  // pointer (aim + cue placement)
   stage!.addEventListener("pointerdown", onDown);
   stage!.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
@@ -546,8 +485,7 @@ function showScreen(which: "mode" | "diff" | "play"): void {
   document.getElementById("plPlay")!.classList.toggle("hidden", which !== "play");
   const bub = document.getElementById("plBubble");
   if (bub) bub.classList.toggle("no-slot", which !== "play");
-  playing = which === "play";
-  document.getElementById("plWrap")?.classList.toggle("is-play", playing);
+  table?.setPlaying(which === "play");
 }
 function showDiff(show: boolean): void {
   showScreen(show ? "diff" : "play");
@@ -764,12 +702,9 @@ function trickCard(success: boolean, stars: number): void {
 }
 
 /* ====================== input: aim + place ====================== */
-/** Pointer → table px. In 3D that is a ray cast onto the table; in 2D a plain scale. */
+/** Pointer → table px. */
 function toCanvas(e: PointerEvent): Vec2 | null {
-  if (r3) return r3.toTable(e.clientX, e.clientY);
-  if (!cnv) return null;
-  const r = cnv.getBoundingClientRect();
-  return { x: (e.clientX - r.left) * (CW / r.width), y: (e.clientY - r.top) * (CH / r.height) };
+  return table?.toTable(e.clientX, e.clientY) ?? null;
 }
 function confirmPlace(): void {
   ballInHand = false;
@@ -871,12 +806,10 @@ function shoot(angle: number, pw: number): void {
   thinking = false;
   setStatus(turn === "you" ? "Rolling…" : "Drod takes the shot.");
   say(turn === "you" ? pick(isBreak ? LINES.breakYou : ["Nice."]) : pick(isBreak ? LINES.breakDrod : ["Watch."]), 1500);
-  if (r3) {
-    // let the cue do its work first: the player's is already drawn back, Drod's
-    // has to appear and pull. The ball leaves at the end of the stroke.
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    strike = { angle, pw, t0: performance.now(), lead: turn === "you" ? 0 : calm ? 220 : 480, dur: calm ? 60 : 95 + (1 - pw) * 40 };
-  } else launch(angle, pw);
+  // let the cue do its work first: the player's is already drawn back, Drod's
+  // has to appear and pull. The ball leaves at the end of the stroke.
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  strike = { angle, pw, t0: performance.now(), lead: turn === "you" ? 0 : calm ? 220 : 480, dur: calm ? 60 : 95 + (1 - pw) * 40 };
 }
 /** Contact: the cue ball takes its speed and the physics starts. */
 function launch(angle: number, pw: number): void {
@@ -886,7 +819,7 @@ function launch(angle: number, pw: number): void {
   cb.vx = Math.cos(angle) * sp;
   cb.vy = Math.sin(angle) * sp;
   sfxCue(pw, cb.x);
-  r3?.launched(pw, mode === "8ball" && isBreak);
+  table?.launched(pw, mode === "8ball" && isBreak);
 }
 
 function isGroupCleared(who: Side): boolean {
@@ -1396,249 +1329,7 @@ function aiCuePlacement(): Vec2 {
   return { x, y };
 }
 
-/* ====================== rendering ====================== */
-let bgCanvas: HTMLCanvasElement | null = null;
-function buildBg(): void {
-  bgCanvas = document.createElement("canvas");
-  bgCanvas.width = CW;
-  bgCanvas.height = CH;
-  const g = bgCanvas.getContext("2d")!;
-  roundRect(g, 0, 0, CW, CH, 16);
-  g.fillStyle = "#7a4b2b";
-  g.fill();
-  let lg = g.createLinearGradient(0, 0, 0, CH);
-  lg.addColorStop(0, "#a9743f");
-  lg.addColorStop(0.5, "#7a4b2b");
-  lg.addColorStop(1, "#5d3720");
-  roundRect(g, 3, 3, CW - 6, CH - 6, 13);
-  g.fillStyle = lg;
-  g.fill();
-  g.fillStyle = "#3a2414";
-  roundRect(g, railL - 14, railT - 14, PW + 28, PH + 28, 10);
-  g.fill();
-  let fg = g.createRadialGradient(midX, midY, 40, midX, midY, Math.max(PW, PH) * 0.7);
-  fg.addColorStop(0, "#2f8f57");
-  fg.addColorStop(1, "#1f6d40");
-  g.fillStyle = fg;
-  g.fillRect(railL - 2, railT - 2, PW + 4, PH + 4);
-  g.globalAlpha = 0.05;
-  g.strokeStyle = "#0c3a22";
-  g.lineWidth = 1;
-  for (let x = railL; x < railR; x += 6) {
-    g.beginPath();
-    g.moveTo(x, railT);
-    g.lineTo(x, railB);
-    g.stroke();
-  }
-  for (let y = railT; y < railB; y += 6) {
-    g.beginPath();
-    g.moveTo(railL, y);
-    g.lineTo(railR, y);
-    g.stroke();
-  }
-  g.globalAlpha = 1;
-  g.fillStyle = "#185a34";
-  g.fillRect(railL - 2, railT - 3, PW + 4, 3);
-  g.fillRect(railL - 2, railB, PW + 4, 3);
-  g.fillRect(railL - 3, railT - 2, 3, PH + 4);
-  g.fillRect(railR, railT - 2, 3, PH + 4);
-  g.fillStyle = "#efe2c2";
-  const diamond = (x: number, y: number): void => {
-    g.save();
-    g.translate(x, y);
-    g.rotate(Math.PI / 4);
-    g.fillRect(-2.5, -2.5, 5, 5);
-    g.restore();
-  };
-  for (let i = 1; i < 8; i++) {
-    if (i === 4) continue;
-    const x = railL + (PW * i) / 8;
-    diamond(x, railT - 22);
-    diamond(x, railB + 22);
-  }
-  for (let i = 1; i < 4; i++) {
-    const y = railT + (PH * i) / 4;
-    diamond(railL - 22, y);
-    diamond(railR + 22, y);
-  }
-  for (const p of POCKETS) {
-    g.beginPath();
-    g.arc(p.x, p.y, CAP + 5, 0, 7);
-    g.fillStyle = "#241a10";
-    g.fill();
-    g.beginPath();
-    g.arc(p.x, p.y, CAP + 2, 0, 7);
-    g.strokeStyle = "#caa23a";
-    g.lineWidth = 2;
-    g.stroke();
-    g.beginPath();
-    g.arc(p.x, p.y, CAP, 0, 7);
-    g.fillStyle = "#0a0a0c";
-    g.fill();
-  }
-}
-function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  g.beginPath();
-  g.moveTo(x + r, y);
-  g.arcTo(x + w, y, x + w, y + h, r);
-  g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r);
-  g.arcTo(x, y, x + w, y, r);
-  g.closePath();
-}
-
-function drawBall(g: CanvasRenderingContext2D, b: Ball): void {
-  if (b.out) {
-    const k = Math.min(1, (performance.now() - (b.sink || 0)) / 220);
-    if (k >= 1) return;
-    const rr = R * (1 - k * 0.8), a = 1 - k;
-    g.save();
-    g.globalAlpha = a;
-    drawBallFace(g, b.px ?? b.x, b.py ?? b.y, b.id, rr);
-    g.restore();
-    return;
-  }
-  g.beginPath();
-  g.ellipse(b.x + 2, b.y + 3, R * 0.95, R * 0.7, 0, 0, 7);
-  g.fillStyle = "rgba(0,0,0,0.28)";
-  g.fill();
-  drawBallFace(g, b.x, b.y, b.id, R);
-}
-function drawBallFace(g: CanvasRenderingContext2D, x: number, y: number, id: number, rr: number): void {
-  const col = id === 0 ? "#f4f1e8" : COLORS[id];
-  const stripe = id > 8;
-  const rad = g.createRadialGradient(x - rr * 0.35, y - rr * 0.4, rr * 0.15, x, y, rr);
-  rad.addColorStop(0, lighten(col, 0.55));
-  rad.addColorStop(0.55, col);
-  rad.addColorStop(1, darken(col, 0.42));
-  g.beginPath();
-  g.arc(x, y, rr, 0, 7);
-  g.fillStyle = rad;
-  g.fill();
-  if (stripe) {
-    g.save();
-    g.beginPath();
-    g.arc(x, y, rr, 0, 7);
-    g.clip();
-    g.fillStyle = "#f4f1e8";
-    g.fillRect(x - rr, y - rr * 0.42, rr * 2, rr * 0.84);
-    const bg = g.createLinearGradient(x, y - rr * 0.42, x, y + rr * 0.42);
-    bg.addColorStop(0, "rgba(255,255,255,0.35)");
-    bg.addColorStop(1, "rgba(0,0,0,0.12)");
-    g.fillStyle = bg;
-    g.fillRect(x - rr, y - rr * 0.42, rr * 2, rr * 0.84);
-    g.restore();
-  }
-  if (id !== 0 && rr > 6) {
-    g.beginPath();
-    g.arc(x, y, rr * 0.46, 0, 7);
-    g.fillStyle = "#f4f1e8";
-    g.fill();
-    g.fillStyle = "#1c1c1f";
-    g.font = "bold " + rr * 0.62 + "px 'Silkscreen',monospace";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(String(id), x, y + 0.5);
-  }
-  g.beginPath();
-  g.ellipse(x - rr * 0.34, y - rr * 0.42, rr * 0.3, rr * 0.2, -0.5, 0, 7);
-  g.fillStyle = "rgba(255,255,255,0.5)";
-  g.fill();
-}
-function lighten(hex: string, t: number): string {
-  return mix(hex, "#ffffff", t);
-}
-function darken(hex: string, t: number): string {
-  return mix(hex, "#000000", t);
-}
-function mix(a: string, b: string, t: number): string {
-  const pa = hx(a), pb = hx(b);
-  const r = Math.round(pa[0] + (pb[0] - pa[0]) * t),
-    g = Math.round(pa[1] + (pb[1] - pa[1]) * t),
-    bl = Math.round(pa[2] + (pb[2] - pa[2]) * t);
-  return `rgb(${r},${g},${bl})`;
-}
-function hx(h: string): number[] {
-  if (h[0] === "#") {
-    const n = parseInt(h.slice(1), 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  }
-  const m = h.match(/\d+/g);
-  return m ? m.map(Number) : [0, 0, 0];
-}
-
-function drawAim(g: CanvasRenderingContext2D): void {
-  if (turn !== "you" || over) return;
-  const cb = cueBall();
-  if (!cb || cb.out) return;
-  if (phase === "place") {
-    g.setLineDash([4, 4]);
-    g.strokeStyle = "rgba(244,241,232,0.7)";
-    g.lineWidth = 1.5;
-    g.beginPath();
-    g.arc(cb.x, cb.y, R + 3, 0, 7);
-    g.stroke();
-    g.setLineDash([]);
-    return;
-  }
-  if (phase !== "aim" && !aiming) return;
-  const dirx = Math.cos(aimAngle), diry = Math.sin(aimAngle);
-  const hit = rayHit(cb.x, cb.y, dirx, diry);
-  g.setLineDash([6, 6]);
-  g.lineDashOffset = -(performance.now() / 40) % 12;
-  g.strokeStyle = "rgba(244,241,232,0.85)";
-  g.lineWidth = 1.6;
-  g.beginPath();
-  g.moveTo(cb.x, cb.y);
-  g.lineTo(hit.x, hit.y);
-  g.stroke();
-  g.setLineDash([]);
-  if (hit.ball) {
-    g.beginPath();
-    g.arc(hit.x, hit.y, R, 0, 7);
-    g.strokeStyle = "rgba(244,241,232,0.9)";
-    g.lineWidth = 1.5;
-    g.stroke();
-    const tx = hit.ball.x - hit.x, ty = hit.ball.y - hit.y;
-    const td = Math.hypot(tx, ty) || 1;
-    g.beginPath();
-    g.moveTo(hit.ball.x, hit.ball.y);
-    g.lineTo(hit.ball.x + (tx / td) * 46, hit.ball.y + (ty / td) * 46);
-    g.strokeStyle = "rgba(231,163,62,0.95)";
-    g.lineWidth = 1.6;
-    g.stroke();
-  } else if (hit.nx !== undefined) {
-    const rdx = hit.nx ? -dirx : dirx, rdy = hit.nx ? diry : -diry;
-    g.setLineDash([4, 5]);
-    g.strokeStyle = "rgba(244,241,232,0.5)";
-    g.lineWidth = 1.3;
-    g.beginPath();
-    g.moveTo(hit.x, hit.y);
-    g.lineTo(hit.x + rdx * 70, hit.y + rdy * 70);
-    g.stroke();
-    g.setLineDash([]);
-  }
-  const gap = R + 4 + power * 60, len = 150;
-  const bx = cb.x - dirx * gap, by = cb.y - diry * gap;
-  const ex = bx - dirx * len, ey = by - diry * len;
-  g.lineCap = "round";
-  const sg = g.createLinearGradient(bx, by, ex, ey);
-  sg.addColorStop(0, "#caa05a");
-  sg.addColorStop(1, "#7a4b2b");
-  g.strokeStyle = sg;
-  g.lineWidth = 5;
-  g.beginPath();
-  g.moveTo(bx, by);
-  g.lineTo(ex, ey);
-  g.stroke();
-  g.strokeStyle = "#2f4b6e";
-  g.lineWidth = 5;
-  g.beginPath();
-  g.moveTo(bx, by);
-  g.lineTo(bx - dirx * 6, by - diry * 6);
-  g.stroke();
-  g.lineCap = "butt";
-}
+/* ====================== aim guide ====================== */
 interface RayHit {
   x: number;
   y: number;
@@ -1668,17 +1359,6 @@ function rayHit(x: number, y: number, dx: number, dy: number): RayHit {
   return best;
 }
 
-function render(): void {
-  if (!bctx) return;
-  bctx.clearRect(0, 0, CW, CH);
-  if (bgCanvas) bctx.drawImage(bgCanvas, 0, 0);
-  if (balls.length) {
-    for (const b of balls) if (b.out) drawBall(bctx, b);
-    for (const b of balls) if (!b.out) drawBall(bctx, b);
-    drawAim(bctx);
-  }
-}
-
 /* ====================== panel sync ====================== */
 function updateRacks(): void {
   const yEl = document.getElementById("plRackYou"), dEl = document.getElementById("plRackDrod");
@@ -1688,9 +1368,9 @@ function updateRacks(): void {
   yEl.innerHTML = renderSide(groups.you);
   dEl.innerHTML = renderSide(groups.drod);
 }
+/** A ball left to pot, as the table draws it (the sprite sheet's column is the ball's number). */
 function ballChip(id: number): string {
-  const col = COLORS[id], stripe = id > 8;
-  return `<span class="pl-chip ${stripe ? "stripe" : ""}" style="--bc:${col}">${id}</span>`;
+  return `<span class="pl-chip" style="--i:${id}" role="img" aria-label="${id} ball"></span>`;
 }
 function updateTurn(): void {
   const yEl = document.getElementById("plSideYou"), dEl = document.getElementById("plSideDrod");
@@ -1721,12 +1401,12 @@ function hideOver(): void {
   }
 }
 
-/* ====================== 3D view snapshot ====================== */
-/** Everything the 3D table needs to draw this frame. Pure read of the game state. */
+/* ====================== view snapshot ====================== */
+/** Everything the table needs to draw this frame. Pure read of the game state. */
 function view(now: number): PoolView {
   const cb = cueBall();
   const yours = turn === "you" && !over && !!cb && !cb.out;
-  // same rule the 2D table used: cue + guide while it is your shot to line up
+  // cue + guide while it is your shot to line up
   const showAim = yours && phase === "aim" && !cueGlide;
   let guide: PoolView["guide"] = null;
   if (showAim && cb) {
@@ -1746,8 +1426,6 @@ function view(now: number): PoolView {
   return {
     rack: rackSeq,
     balls,
-    rolling: phase === "shooting" && !strike,
-    portrait: isPortrait(),
     lifted: (yours && phase === "place") || !!cueGlide,
     aim: showAim ? { angle: aimAngle, power } : null,
     guide,
@@ -1760,7 +1438,7 @@ function view(now: number): PoolView {
 function step(dt: number): void {
   try {
     const now = performance.now();
-    // the cue stroke that precedes a shot (3D only)
+    // the cue stroke that precedes a shot
     if (strike) {
       if (phase !== "shooting") strike = null; // left for the menu mid-stroke
       else if (now >= strike.t0 + strike.lead + strike.dur) {
@@ -1819,8 +1497,7 @@ function step(dt: number): void {
       if (Math.random() < 0.5) say(pick(LINES.idle), 2600);
       lastIdle = now;
     }
-    if (r3) r3.frame(view(now), dt);
-    else render();
+    table?.frame(view(now), dt);
   } catch (err) {
     console.error("pool loop", err);
   }
