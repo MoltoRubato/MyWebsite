@@ -666,6 +666,7 @@ export function* buildRoomSteps(key: RoomKey, imgs: RoomImages): Generator<void,
     mask[p] = 0;
     notFloor[p] = 1;
   }
+  yield;
 
   // 1. hand-carved pieces (a TV off its console, bunting off a bookcase)
   const peeled = new Uint8Array(W * H);
@@ -674,6 +675,7 @@ export function* buildRoomSteps(key: RoomKey, imgs: RoomImages): Generator<void,
     return Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) < BAKED;
   };
   for (const c of def.cuts) {
+    yield;
     const fromTop = c.layer === "top", fromBase = c.layer === "base";
     const shared = c.share ?? [];
     const parts = [c.rect, ...(c.also ?? []), ...shared];
@@ -815,6 +817,7 @@ export function* buildRoomSteps(key: RoomKey, imgs: RoomImages): Generator<void,
 
   // 3. every remaining loose sprite becomes a piece
   const backs = def.walls.filter((w): w is WallEW => w.run === "ew");
+  yield;
   const { labels, comps } = PX.label(mask, W, 1);
   yield;
   const specks: PX.Rect[] = [];
@@ -971,13 +974,13 @@ export function* buildRoomSteps(key: RoomKey, imgs: RoomImages): Generator<void,
   const atlas: PX.Bitmap = { width: size, height: size, data: new Uint8ClampedArray(size * size * 4) };
   slots.forEach((s) => PX.blit(atlas, pieces[s.index].bmp, s.x, s.y));
   // a thick cut-out's faces end where its drawing does: ring its pixels in solid colour (see PX.solidRing)
-  for (const s of slots) if (pieces[s.index].thick && pieces[s.index].kind === "stand") PX.solidRing(atlas, { x: s.x - 1, y: s.y - 1, w: s.w + 2, h: s.h + 2 });
+  for (const s of slots) if (pieces[s.index].thick && pieces[s.index].kind === "stand") yield* PX.solidRingSteps(atlas, { x: s.x - 1, y: s.y - 1, w: s.w + 2, h: s.h + 2 });
   yield;
-  PX.bleed(atlas, 2);
+  yield* PX.bleedSteps(atlas, 2);
   yield;
-  PX.bleed(floor, 2);
+  yield* PX.bleedSteps(floor, 2);
   yield;
-  PX.bleed(wallArt, 2);
+  yield* PX.bleedSteps(wallArt, 2);
   yield;
   const atlasTex = pixelTexture(atlas);
   const floorTex = pixelTexture(floor);
@@ -1062,9 +1065,12 @@ export function* buildRoomSteps(key: RoomKey, imgs: RoomImages): Generator<void,
     if (pieces.some((p) => p.lathe)) {
       // round parts take the art grown a few px past its stepped outline, so a smooth ring never shows a hole
       const grown: PX.Bitmap = { width: W, height: H, data: art.data.slice() };
-      for (const p of pieces) if (p.lathe) grow(grown, 3, p.lathe.map((l) => latheArea(l, 4)).reduce(PX.union));
-      yield;
-      if (def.solidEdges) PX.solidRing(grown);
+      for (const p of pieces) {
+        if (!p.lathe) continue;
+        grow(grown, 3, p.lathe.map((l) => latheArea(l, 4)).reduce(PX.union));
+        yield;
+      }
+      if (def.solidEdges) yield* PX.solidRingSteps(grown);
       yield;
       // (opt-in, shapes.ts `cut`) a part whose edge is the art's stepped outline keeps the drawing's own
       // see-through pixels, except where another round part's grown edge needs them
@@ -1078,7 +1084,7 @@ export function* buildRoomSteps(key: RoomKey, imgs: RoomImages): Generator<void,
         for (const l of cut) each(latheArea(l, 4), (i) => { if (!other[i]) grown.data[i * 4 + 3] = art.data[i * 4 + 3]; });
       }
       yield;
-      PX.bleed(grown, 2);
+      yield* PX.bleedSteps(grown, 2);
       yield;
       const tex = pixelTexture(grown);
       latheMat = pixelMaterial(tex, edge);
@@ -1089,7 +1095,7 @@ export function* buildRoomSteps(key: RoomKey, imgs: RoomImages): Generator<void,
       // (opt-in, roomdefs `ringless`) except where a face ends on a slant across the stepped outline
       const before = def.ringless?.length ? art.data.slice() : null;
       yield;
-      PX.solidRing(art);
+      yield* PX.solidRingSteps(art);
       for (const r of before ? def.ringless! : []) {
         for (let y = Math.max(0, r.y); y < Math.min(H, r.y + r.h); y++) {
           for (let x = Math.max(0, r.x); x < Math.min(W, r.x + r.w); x++) if (before![(y * W + x) * 4 + 3] === 0) art.data[(y * W + x) * 4 + 3] = 0;
@@ -1097,7 +1103,7 @@ export function* buildRoomSteps(key: RoomKey, imgs: RoomImages): Generator<void,
       }
     }
     yield;
-    PX.bleed(art, 2);
+    yield* PX.bleedSteps(art, 2);
     yield;
     const tex = pixelTexture(art);
     modelMat = pixelMaterial(tex, edge);

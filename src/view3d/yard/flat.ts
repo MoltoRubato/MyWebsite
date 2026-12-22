@@ -108,6 +108,9 @@ export interface Flat {
   draw(draw3d: () => void): void;
   /** True while the flat picture is all that is drawn. */
   only(): boolean;
+  /** The flat picture's line of sight through a point of the screen, and where a point of the world is on it (pixel.ts). */
+  ray(fx: number, fy: number, from: THREE.Vector3, to: THREE.Vector3): boolean;
+  spot(p: THREE.Vector3, out: THREE.Vector2): boolean;
   /** Arriving on the island: the view starts on the player instead of gliding over from where it last was. */
   reset(): void;
   /** Compile this view's own shader variants ahead of time (into `target`, as the small picture is drawn). */
@@ -610,6 +613,8 @@ export function createFlat(renderer: THREE.WebGLRenderer, yard: FlatScene): Flat
     draw,
     warm,
     only: () => f.mix >= 1,
+    ray: (fx, fy, from, to) => pass.ray(fx, fy, from, to),
+    spot: (p, out) => pass.spot(p, out),
     reset() {
       focus.x = Number.NaN;
       takeUp.cx = Number.NaN;

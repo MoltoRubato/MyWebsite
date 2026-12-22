@@ -5,9 +5,9 @@
 
    It acts like the system pointer it replaces: an arrow, a hand over
    anything that takes a click, an open hand over what can be dragged
-   (the 3D room, the map) that closes while it is held, an aim mark in
-   pool, and the system's text cursor in a field. A press never changes
-   its shape.
+   (the 3D room, the map) that closes while it is dragged, an aim mark
+   in pool, and the system's text cursor in a field. A press never
+   changes its shape, with the left button or the right.
 
    It is drawn on a canvas as a small pixel object with depth. It leans
    with the mouse's speed and settles when the mouse stops, pops when it
@@ -52,9 +52,14 @@ const POINT = [
   "a[href]", "button", "select", "summary", "label[for]", "[role=button]", "[role=tab]", '[tabindex="0"]',
   "input[type=range]", "input[type=checkbox]", "input[type=radio]",
   "#dialogue", "#cbBoard", "#pnKbd", ".rk-peg", ".rk-hit", ".wm-hit", ".pl-tk", ".cs-promo-btn",
+  // the world, while the pointer is on someone or something in it that a click uses (mouse.ts)
+  "#stage.can-use",
 ].join(",");
 const AIM = ".pl-stage";
 const OPEN = "#game3d.on,.wm-stage";
+/** In the 3D room a click sends the player somewhere, and only a drag turns the view: the hand closes once the press has moved this far (mouse.ts DRAG_PX). */
+const ROOM = "#game3d";
+const DRAG_PX = 4;
 /** A canvas that sets its own cursor (the chess board) says so on its style. */
 const INLINE: Record<string, Kind> = { pointer: "point", grab: "open", grabbing: "open", crosshair: "aim" };
 
@@ -130,9 +135,12 @@ let raf = 0;
 let pressX = 0;
 let pressY = 0;
 let pressT = 0;
+/** The press that is down takes hold of what is under it: the left button, and in the 3D room only once it has dragged. */
+let grip = false;
+let gripWaits = false;
 
 function shapeOf(): Shape {
-  if (kind === "open") return down ? "fist" : "open";
+  if (kind === "open") return down && grip ? "fist" : "open";
   if (kind === "point" || kind === "aim") return kind;
   return "arrow";
 }
@@ -301,6 +309,11 @@ function tinted(img: HTMLCanvasElement, color: string): HTMLCanvasElement {
   return c;
 }
 
+/** What is under the pointer has changed though the pointer has not moved (someone in the world walked under it). */
+export function refreshCursor(): void {
+  if (cv) recheck();
+}
+
 export function initCursor(): void {
   if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
   // switch over only once the picture is here (a failed load keeps the system pointer)
@@ -343,6 +356,10 @@ function wire(): void {
       target = e.target as Element;
       setKind(kindOf(target));
     }
+    if (gripWaits && Math.hypot(x - pressX, y - pressY) >= DRAG_PX) {
+      gripWaits = false;
+      grip = true;
+    }
     wake();
   }, { passive: true, capture: true });
 
@@ -351,11 +368,14 @@ function wire(): void {
       hide(); // a finger or a pen: no pointer on screen until the mouse moves again
       return;
     }
-    if (e.button !== 0) return;
+    // (the right button too: out in the world it sends the player walking)
+    if (e.button !== 0 && e.button !== 2) return;
     down = true;
     pressX = x;
     pressY = y;
     pressT = performance.now();
+    gripWaits = e.button === 0 && !!(e.target as Element | null)?.closest?.(ROOM);
+    grip = e.button === 0 && !gripWaits;
     draw(); // the closed hand shows on this frame
     wake();
   }, { passive: true, capture: true });
@@ -363,6 +383,7 @@ function wire(): void {
   const release = (e: Event): void => {
     if (!down) return;
     down = false;
+    grip = gripWaits = false;
     const click = e.type === "pointerup" && Math.hypot(x - pressX, y - pressY) < 6 && performance.now() - pressT < 600;
     if (click && shown && kind !== "text") spark();
     draw();

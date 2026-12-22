@@ -3,7 +3,7 @@
    ============================================================ */
 import { TS } from "./core/constants";
 import { asset } from "./asset";
-import type { Camera, GameApi, GameObject, NPC, Pet, Point, ReactionCtx, Room, RoomKey } from "./core/types";
+import type { Camera, GameApi, NPC, Pet, Point, ReactionCtx, Room, RoomKey } from "./core/types";
 import { FRONT_DOOR, ROOMS } from "./world";
 import * as A from "./assets";
 import * as S from "./sprites";
@@ -27,6 +27,11 @@ import * as SFX from "./sfx";
 import * as YARD from "./yard";
 import { onDock } from "./yard/layout";
 import type { FrameState, View3D } from "./view3d";
+import { AutoWalk, REACH } from "./autowalk";
+import type { Push } from "./core/path";
+import { DRAG_PX, bindMouse } from "./mouse";
+import { markerOffset, nearestTarget, sameTarget, targetAt, type Target } from "./targets";
+import { MARK, MarkArt, WalkMark } from "./walkmark";
 
 const canvas = document.getElementById("game") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
@@ -36,6 +41,7 @@ const veil = document.getElementById("veil") as HTMLElement;
 const roomLabel = document.getElementById("roomLabel") as HTMLElement;
 const hintEl = document.getElementById("hint") as HTMLElement;
 const lookHintEl = document.getElementById("lookHint") as HTMLElement;
+const moveHintEl = document.getElementById("moveHint") as HTMLElement;
 const canvas3d = document.getElementById("game3d") as HTMLCanvasElement;
 const tvTag = document.getElementById("tvTag") as HTMLElement;
 
@@ -63,7 +69,7 @@ const rooms: Partial<Record<RoomKey, Room>> = {}; // built lazily per room
 const keys: Record<string, boolean> = {};
 const joy = { x: 0, y: 0, active: false, push: 0 }; // analog touch joystick (-1..1 per axis); push = how far the thumb is past centre, in stick radii (not clamped)
 let paused = false, transitioning = false, running = false;
-let nearTarget: NearTarget | null = null;
+let nearTarget: Target | null = null;
 let doorGuard = false; // ignore the current door until stepped off
 const walkState = MOVE.newDrive(); // what the player's step remembers between frames (core/move)
 let lastTs = 0;
@@ -122,6 +128,28 @@ const yardCam = { yaw: 0, pitch: 0, turned: false, dragged: false };
 const YAW_CATCH = 0.18;
 let actHeld = false; // the on-screen action button is being held (reeling)
 
+// ---------- playing with the mouse (mouse.ts) ----------
+/** A touch screen: the stick and its button are on screen, and nothing on it speaks of keys or a mouse. */
+const TOUCH = "ontouchstart" in window || navigator.maxTouchPoints > 0 || ("matchMedia" in window && matchMedia("(pointer:coarse)").matches);
+// (set before the title screen shows, which hides its line about the keys and the mouse by it)
+if (TOUCH) document.body.classList.add("touch");
+/** Someone or something in a room, or out on the island, that the mouse can be on. */
+type Pointed = Target | YARD.Thing;
+const inRoom = (p: Pointed | null): p is Target => !!p && "ref" in p;
+/** The walk a click ordered in a room (the island keeps its own: yard/index.ts). */
+const auto = new AutoWalk<Target>(EN.WALK);
+const autoPush: Push = { vx: 0, vy: 0, mag: 0 };
+/** The ring on the floor where he was sent: room px in a room, tiles out on the island. It starts to go this close to him. */
+const goalMark = new WalkMark(REDUCED_MOTION);
+const MARK_GOES = { room: 20, island: 1, canoe: 1.6 };
+let markArt: MarkArt | null = null; // its picture, fetched when it is first laid
+let markLies = false; // there is a picture of it to draw this frame
+let pointed: Pointed | null = null; // what the mouse is on
+let mouseHeld = false; // the mouse holds the action button: on the prompt, or anywhere during one of the island's games
+/** Set once the visitor has first walked, with the keys or a click: the plate that says how is not shown again. */
+const MOVED_KEY = "ryanworld_moved";
+let hasMoved = saved(MOVED_KEY) === "1";
+
 
 interface Intro {
   sx: number;
@@ -130,11 +158,6 @@ interface Intro {
   dur: number;
   t: number;
 }
-type NearTarget =
-  | { kind: "npc"; ref: NPC; x: number; y: number }
-  | { kind: "obj"; ref: GameObject; x: number; y: number }
-  | { kind: "pet"; ref: Pet; x: number; y: number };
-
 function ensureRoom(k: RoomKey): Room {
   let r = rooms[k];
   if (!r) {
@@ -161,7 +184,8 @@ function bindInput(): void {
     const tag = (e.target as HTMLElement | null)?.tagName || "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement)?.isContentEditable) return;
     const k = e.key.toLowerCase();
-    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
+    // (these would scroll the page. Space on the prompt is let through: there it is the button's own click)
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k) || (k === " " && e.target !== hintEl)) e.preventDefault();
     if (intro) return; // opening cinematic owns input until it finishes
     if (DIALOGUE.isOpen()) {
       if (k === "enter" || k === " ") DIALOGUE.advance();
@@ -169,7 +193,8 @@ function bindInput(): void {
     }
     if (anyOverlayOpen()) return;
     keys[k] = true;
-    if ((k === "enter" || k === "e" || (outside && k === " ")) && !e.repeat) interact();
+    // (on the prompt itself the key is the button's own click: see below)
+    if ((k === "enter" || k === "e" || (outside && k === " ")) && !e.repeat && e.target !== hintEl) interact();
     if (k === "m" && !e.repeat) HEADER.openMap();
   });
   window.addEventListener("keyup", (e) => {
@@ -266,12 +291,31 @@ function bindInput(): void {
     actHeld = false;
     for (const k in keys) keys[k] = false;
   });
-  act.addEventListener("click", () => {
+  const press = (): void => {
     if (DIALOGUE.isOpen()) DIALOGUE.advance();
     else interact();
+  };
+  act.addEventListener("click", press);
+  // The prompt is a button for the mouse: a press does what the key on it does, and holding it holds the key
+  // (reeling a fish in). A click leaves the keyboard with the world: the prompt takes no focus from it.
+  let onPrompt = false;
+  hintEl.addEventListener("mousedown", (e) => e.preventDefault());
+  hintEl.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    onPrompt = mouseHeld = true;
+    hintEl.classList.add("down");
+    press();
   });
-  if ("ontouchstart" in window || navigator.maxTouchPoints > 0 || ("matchMedia" in window && matchMedia("(pointer:coarse)").matches)) {
-    document.body.classList.add("touch");
+  window.addEventListener("pointerup", () => {
+    if (!onPrompt) return;
+    onPrompt = mouseHeld = false;
+    hintEl.classList.remove("down");
+  });
+  // (Enter or Space on it, for a visitor who moves with Tab)
+  hintEl.addEventListener("click", (e) => {
+    if (e.detail === 0) press();
+  });
+  if (TOUCH) {
     // no Enter key on a phone: the hint points at the on-screen action button instead
     const hk = document.querySelector("#hint .hint-key");
     if (hk) hk.textContent = "\u25cf";
@@ -293,22 +337,10 @@ function anyOverlayOpen(): boolean {
 }
 
 // ---------- interaction ----------
-function findNear(): NearTarget | null {
-  const R = ensureRoom(curRoom);
-  let best: NearTarget | null = null, bestD = 44;
-  const cands: NearTarget[] = [];
-  R.npcs.forEach((n) => cands.push({ kind: "npc", ref: n, x: n.x, y: n.y }));
-  R.objs.forEach((o) => cands.push({ kind: "obj", ref: o, x: o.x, y: o.y }));
-  (R.pets || []).forEach((p) => cands.push({ kind: "pet", ref: p, x: p.x, y: p.y }));
-  for (const c of cands) {
-    const d = Math.hypot(c.x - player.x, c.y - player.y);
-    if (d < bestD) {
-      bestD = d;
-      best = c;
-    }
-  }
-  return best;
+function findNear(): Target | null {
+  return nearestTarget(ensureRoom(curRoom), player.x, player.y, REACH);
 }
+/** The action key: use what he stands next to. */
 function interact(): void {
   if (intro || transitioning || paused) return;
   if (outside) {
@@ -316,7 +348,10 @@ function interact(): void {
     return;
   }
   const near = findNear();
-  if (!near) return;
+  if (near) use(near);
+}
+/** Use this one: talk to them, pet it, open it. (The key uses the nearest; a click, the one clicked.) */
+function use(near: Target): void {
   if (near.kind === "npc") talkTo(near.ref);
   else if (near.kind === "pet") {
     // count only pets that actually start (petStart ignores non-idle pets)
@@ -467,10 +502,12 @@ function setHitboxes(v: boolean): void {
 function tryMove(dt: number): void {
   if (paused || transitioning || DIALOGUE.isOpen() || anyOverlayOpen()) {
     player.moving = false;
+    auto.cancel();
     return;
   }
   if (EDITOR.isEditing()) {
     player.moving = false;
+    auto.cancel();
     return;
   }
   let vx = 0, vy = 0;
@@ -485,13 +522,34 @@ function tryMove(dt: number): void {
     vy = joy.y;
     mag = Math.min(1, Math.hypot(joy.x, joy.y));
   }
+  const solids = HITBOXES.solids(curRoom);
+  // A walk ordered with a click pushes in the keys' place, through the same step. A key or the stick takes over at once.
+  let sentTo: RoomKey | null = null;
+  if (mag > 0) {
+    auto.cancel();
+    setMoved();
+  } else if (auto.on) {
+    const s = auto.step(solids, player, walkState.stall, player.speed * dt * 60, dt, autoPush);
+    if (s.kind === "walk") {
+      vx = autoPush.vx;
+      vy = autoPush.vy;
+      mag = autoPush.mag;
+    } else if (s.kind === "use") {
+      player.moving = false;
+      faceTo(s.what.ref.x, s.what.ref.y);
+      use(s.what);
+      return;
+    } else if (s.kind === "there" && s.door) sentTo = s.door.to as RoomKey;
+  }
   // the step itself: stops flush, slides along walls, rounds small corners, never ends inside a solid
-  const wants = MOVE.drive(HITBOXES.solids(curRoom), player, vx, vy, mag, dt, walkState, EN.WALK);
+  const wants = MOVE.drive(solids, player, vx, vy, mag, dt, walkState, EN.WALK);
   // door check — entrance hitboxes (world px) from the editable layer
   const guard = { on: doorGuard };
   const door = MOVE.doorStep(HITBOXES.doors(curRoom), player.x, player.y, EN.WALK.feet, guard);
   doorGuard = guard.on;
   if (door) enterRoom(door.to as RoomKey, curRoom);
+  // (sent through the door he is standing in, the one he just came in by: it would wait for him to step off it first)
+  else if (sentTo) enterRoom(sentTo, curRoom);
   // the front door: walk down into the doorway and you are out
   if (curRoom === "lounge") {
     const atDoor = MOVE.inDoorway(FRONT_DOOR, player.x, player.y, EN.WALK.feet);
@@ -500,6 +558,140 @@ function tryMove(dt: number): void {
     else if (!doorHold) goOutside();
   }
 }
+/** Turn the player toward a point of the room. */
+function faceTo(x: number, y: number): void {
+  const dx = x - player.x, dy = y - player.y;
+  player.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down";
+}
+
+// ---------- the mouse: a click sends him walking ----------
+function setMoved(): void {
+  if (hasMoved) return;
+  hasMoved = true;
+  save(MOVED_KEY, "1");
+}
+/** No walk is on order any more, in the room or on the island, and the ring is off the floor. */
+function stopOrder(): void {
+  auto.cancel();
+  YARD.stopWalk();
+  goalMark.clear();
+}
+/** A point of the page as the room's floor has it (room px), in the view that shows. Null where the 3D view shows no floor. */
+function floorAt(cx: number, cy: number): Point | null {
+  if (view3d && modeT > 0) {
+    const box = stage.getBoundingClientRect();
+    return view3d.pick(cx - box.left, cy - box.top);
+  }
+  return screenToWorld(cx, cy);
+}
+/**
+ * Where a point of the world is on the page, in the view that shows: in a room (x, y) in room px and `h` px above
+ * the floor, out on the island (x, z) in tiles and `h` tiles above the ground. Null while the island has no picture.
+ */
+function pagePoint(x: number, y: number, h = 0): Point | null {
+  const sb = stage.getBoundingClientRect();
+  if (outside || (view3d && modeT > 0)) {
+    const q = outside ? view3d?.projectYard(x, y, h) : view3d?.project(x, y, h);
+    return q ? { x: sb.left + q.x, y: sb.top + q.y } : null;
+  }
+  const cb = canvas.getBoundingClientRect(), k = cb.width / canvas.width, q = worldToScreen(x, y - h);
+  return { x: cb.left + q.x * k, y: cb.top + q.y * k };
+}
+/** Who or what is under a point of the page: in a room by their box in the picture (targets.ts), on the island by where they stand in it. */
+function thingAt(cx: number, cy: number): Pointed | null {
+  if (!outside) return targetAt(ensureRoom(curRoom), (x, y, h) => pagePoint(x, y, h)!, cx, cy);
+  let best: YARD.Thing | null = null, bestD = Infinity;
+  for (const t of YARD.things()) {
+    const foot = pagePoint(t.x, t.z), top = pagePoint(t.x, t.z, t.y * 0.8), side = pagePoint(t.x + 1, t.z);
+    if (!foot || !top || !side) return null;
+    // (as wide as the thing is, and from the ground under it up to its marker; never too small to hit)
+    const half = Math.max(16, t.r * Math.hypot(side.x - foot.x, side.y - foot.y));
+    if (Math.abs(cx - foot.x) > half || cy < Math.min(top.y, foot.y - 24) - 6 || cy > foot.y + 12) continue;
+    const d = Math.hypot(cx - foot.x, cy - (foot.y + top.y) / 2);
+    if (d < bestD) {
+      bestD = d;
+      best = t;
+    }
+  }
+  return best;
+}
+/** The island's ground under a point of the page (tiles). */
+function islandAt(cx: number, cy: number): { x: number; z: number } | null {
+  const sb = stage.getBoundingClientRect();
+  return view3d?.pickYard(cx - sb.left, cy - sb.top) ?? null;
+}
+/** The water under a point of the page takes a line from where he stands. `go`: cast it there. */
+function castAt(cx: number, cy: number, go: boolean): boolean {
+  // (the ground is looked for under the pointer only while a line is on offer)
+  if (!outside || !YARD.casts(player)) return false;
+  const at = islandAt(cx, cy);
+  if (!at || !(go ? YARD.castAt(player, at.x, at.z) : YARD.castable(player, at.x, at.z))) return false;
+  if (go) goalMark.lift();
+  return true;
+}
+/** Send him to the ground under a point of the page. `fresh`: a new order, not one being dragged along. */
+function sendTo(cx: number, cy: number, fresh: boolean): void {
+  if (outside) {
+    const at = islandAt(cx, cy);
+    const end = at ? YARD.walkTo(player, at.x, at.z) : null;
+    if (!end) return;
+    // (on the island's own grain: a texel is a sixteenth of a tile)
+    if (Math.hypot(end.x - player.x / TS, end.z - player.y / TS) > (YARD.isAboard() ? MARK_GOES.canoe : MARK_GOES.island)) goalMark.put(Math.round(end.x * 16) / 16, Math.round(end.z * 16) / 16, fresh);
+    setMoved();
+    return;
+  }
+  const p = floorAt(cx, cy);
+  if (!p || !auto.goTo(HITBOXES.solids(curRoom), HITBOXES.doors(curRoom), player, p.x, p.y)) return;
+  const end = auto.spot;
+  // (round his feet, on the art's own pixels: an art pixel is 2 room px)
+  if (end && Math.hypot(end.x - player.x, end.y - player.y) > MARK_GOES.room) goalMark.put(Math.round(end.x / 2) * 2, Math.round((end.y - EN.WALK.feet.h / 2) / 2) * 2, fresh);
+  setMoved();
+}
+/** Send him up to someone or something: to use it, or (`use` false) only to stand by it. */
+function sendToUse(t: Pointed, use: boolean): void {
+  goalMark.lift();
+  if (inRoom(t)) auto.goUse(HITBOXES.solids(curRoom), player, { what: t, at: () => ({ x: t.ref.x, y: t.ref.y }), stand: !use });
+  else YARD.walkUp(player, t, use);
+  setMoved();
+}
+/** The ring goes as he comes up to it, or when the walk is off. */
+function stepMark(dt: number): void {
+  if (goalMark.laid) {
+    const end = outside ? YARD.walkEnd() : auto.spot;
+    const gone = outside
+      ? Math.hypot(goalMark.x - player.x / TS, goalMark.y - player.y / TS) < (YARD.isAboard() ? MARK_GOES.canoe : MARK_GOES.island)
+      : Math.hypot(goalMark.x - player.x, goalMark.y - player.y) < MARK_GOES.room;
+    if (!end || gone) goalMark.lift();
+  }
+  goalMark.tick(dt);
+  const f = goalMark.frame;
+  markLies = false;
+  if (f < 0) return;
+  markArt ??= new MarkArt(MARK.src);
+  // (in a room it lies on the floor only, not across the foot of the furniture; the island's ground has none)
+  const solids = outside ? null : HITBOXES.solids(curRoom);
+  markLies = markArt.paint(f, goalMark.x, goalMark.y, solids ? (x, y) => solids.some((s) => x > s.x && x < s.x + s.w && y > s.y && y < s.y + s.h) : undefined);
+}
+/** Who has the "use me" marker in a room: what the mouse is on, else what a click sent him to, else what he stands next to. */
+function marked(): Target | null {
+  return (inRoom(pointed) ? pointed : null) ?? auto.aim ?? nearTarget;
+}
+const mouse = bindMouse<Pointed>(stage, {
+  shut: () => !running || !!intro || paused || transitioning || anyOverlayOpen() || showHitboxes,
+  talking: () => DIALOGUE.isOpen(),
+  advance: () => DIALOGUE.advance(),
+  holds: () => outside && YARD.busy(),
+  press: () => interact(),
+  hold: (on) => (mouseHeld = on),
+  thingAt,
+  same: (a, b) => (inRoom(a) || inRoom(b) ? inRoom(a) && inRoom(b) && sameTarget(a, b) : a === b),
+  point: (t) => (pointed = t),
+  use: sendToUse,
+  useGround: castAt,
+  walk: sendTo,
+  turning: () => orbit.drag,
+});
+
 // ---------- transitions ----------
 function placeAtSpawn(roomKey: RoomKey, fromRoom?: RoomKey): void {
   // just inside the door back to where he came from, else the room's spawn; never inside a solid
@@ -528,6 +720,7 @@ function enterRoom(to: RoomKey, fromRoom?: RoomKey): void {
   veil.classList.add("show");
   setTimeout(() => {
     curRoom = to;
+    stopOrder();
     P.flag(`room_${to}`);
     ensureRoom(to);
     placeAtSpawn(to, fromRoom);
@@ -589,6 +782,7 @@ function goOutside(): void {
       showLabel("The door is stuck");
     } else {
       if (showHitboxes) setHitboxes(false);
+      stopOrder();
       outside = true;
       modeT = mode === "3d" ? 1 : 0;
       yardCam.yaw = 0;
@@ -619,6 +813,7 @@ function goInside(to: RoomKey): void {
   SFX.play(["world-door-0", "world-door-1"], { volume: 0.4 });
   veil.classList.add("show");
   setTimeout(() => {
+    stopOrder();
     outside = false;
     YARD.leave();
     stage.classList.remove("outside");
@@ -680,7 +875,8 @@ function stepYard(dt: number): void {
     }
   }
   const frozen = DIALOGUE.isOpen() || anyOverlayOpen();
-  const hold = !!(keys["enter"] || keys["e"] || keys[" "] || actHeld);
+  const hold = !!(keys["enter"] || keys["e"] || keys[" "] || actHeld || mouseHeld);
+  if (mag > 0) setMoved();
   YARD.step(player, { vx, vy, mag, sprint, hold, yaw: yardCam.yaw * easedBlend(), frozen, flat: mode !== "3d" }, dt, yardHost);
 }
 
@@ -702,6 +898,14 @@ function camera(): Camera {
 function worldToScreen(wx: number, wy: number): Point {
   const c = camera();
   return { x: (wx - c.vx) * c.s + c.ox, y: (wy - c.vy) * c.s + c.oy };
+}
+/** A point of the page as the flat room has it (room px). */
+function screenToWorld(clientX: number, clientY: number): Point {
+  const rect = canvas.getBoundingClientRect();
+  const cx = (clientX - rect.left) * (canvas.width / rect.width);
+  const cy = (clientY - rect.top) * (canvas.height / rect.height);
+  const c = camera();
+  return { x: (cx - c.ox) / c.s + c.vx, y: (cy - c.oy) / c.s + c.vy };
 }
 
 // ---------- opening cinematic ----------
@@ -772,6 +976,8 @@ function render(): void {
   ctx.translate(-cam.vx, -cam.vy);
   const img = A.getImage(ROOM_IMG[curRoom]);
   if (img && img.complete) ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  // the ring where a click sent him: on the floor, under everyone
+  if (markLies && markArt) ctx.drawImage(markArt.canvas, goalMark.x - MARK.w, goalMark.y - MARK.h, MARK.w * 2, MARK.h * 2);
   const R = ensureRoom(curRoom);
   const top = A.getImage(TOP_IMG[curRoom]);
   const propsImg = A.getImage(PROPS_IMG[curRoom]);
@@ -936,15 +1142,15 @@ function render(): void {
     if (EDITOR.isEditing()) EDITOR.drawOverlay(ctx, cam);
   }
 
-  // interaction marker above near target
-  if (nearTarget) {
-    const t = nearTarget;
+  // the "use me" marker, over whoever has it
+  const t = marked();
+  if (t) {
     const bob = Math.sin(performance.now() / 240) * 3;
     ctx.save();
     ctx.globalAlpha = 0.95;
     ctx.fillStyle = "#e7a33e";
     const mYoff = markerOffset(t);
-    const mx = t.x, my = t.y - mYoff + bob;
+    const mx = t.ref.x, my = t.ref.y - mYoff + bob;
     ctx.beginPath();
     ctx.moveTo(mx - 7, my);
     ctx.lineTo(mx + 7, my);
@@ -983,13 +1189,6 @@ function render(): void {
     ctx.textAlign = "left";
   }
 }
-/** How far above its feet point a target's "use me" marker floats (px). */
-function markerOffset(t: NearTarget): number {
-  if (t.kind === "npc") return 66;
-  if (t.kind === "pet") return (t.ref.h || 30) + 8;
-  if (t.ref.markerY != null) return t.ref.markerY;
-  return t.ref.sprite === "speaker" ? 64 : 30;
-}
 let hintShown = "";
 /** Write the prompt only when it changes: a write every frame restyles the page every frame. */
 function setHintText(txt: string): void {
@@ -997,10 +1196,16 @@ function setHintText(txt: string): void {
   hintShown = txt;
   hintEl.querySelector(".hint-text")!.textContent = txt;
 }
+/** How to walk, for a visitor with keys and a mouse who has not yet: once the walk in is over, until the first step. */
+function updateMoveHint(): void {
+  const show = !TOUCH && !hasMoved && running && !intro && !outside && !paused && !transitioning && !DIALOGUE.isOpen() && !anyOverlayOpen();
+  moveHintEl.classList.toggle("hidden", !show);
+}
 /** "Drag: look around", for anyone who has not yet, while there is a 3D view in front of them to turn. */
 function updateLookHint(dt: number): void {
+  // (one thing at a time: how to walk comes first)
   const show =
-    mode === "3d" && modeT > 0.5 && lookedPx < LOOK_PX && lookHintT > 0 &&
+    mode === "3d" && modeT > 0.5 && lookedPx < LOOK_PX && lookHintT > 0 && (TOUCH || hasMoved) &&
     !intro && !paused && !transitioning && !DIALOGUE.isOpen() && !anyOverlayOpen();
   if (show) lookHintT -= dt;
   lookHintEl.classList.toggle("hidden", !show);
@@ -1105,7 +1310,10 @@ function wants3d(): boolean {
 function loadView3d(): Promise<View3D | null> {
   if (!view3dLoad)
     view3dLoad = import("./view3d")
-      .then((m) => {
+      .then(async (m) => {
+        // (a task of its own: the view's code has only just run, and the renderer started straight after it
+        // held the page still for two frames)
+        await new Promise((r) => setTimeout(r, 0));
         view3d = m.create(canvas3d, stage);
         return view3d;
       })
@@ -1188,7 +1396,7 @@ function stepMode(dt: number): void {
 function render3d(dt: number): void {
   const v = view3d!;
   const R = ensureRoom(curRoom);
-  const t = nearTarget;
+  const t = marked();
   const tvOn = !outside && curRoom === "lounge" && tvCh >= 0;
   const audible = MUSIC.isAudible();
   const state: FrameState = {
@@ -1199,7 +1407,8 @@ function render3d(dt: number): void {
     npcs: R.npcs,
     pets: R.pets || [],
     objs: R.objs || [],
-    marker: t ? { x: t.x, y: t.y, off: markerOffset(t) } : null,
+    marker: t ? { x: t.ref.x, y: t.ref.y, off: markerOffset(t) } : null,
+    goal: markLies && markArt ? { x: goalMark.x, y: goalMark.y, frame: goalMark.frame, art: markArt.canvas, rev: markArt.rev } : null,
     tvKey: tvOn ? TV_CHANNELS[tvCh].key : null,
     tvT: tvAnimT,
     musicOn: audible,
@@ -1209,7 +1418,7 @@ function render3d(dt: number): void {
     btnDown: btnPressT > 0,
     intro: intro ? Math.min(1, intro.t / intro.dur) : 1,
     door: doorOpen,
-    yard: outside ? YARD.frame(player, !paused && !transitioning && !anyOverlayOpen()) : null,
+    yard: outside ? YARD.frame(player, !paused && !transitioning && !anyOverlayOpen(), inRoom(pointed) ? null : pointed) : null,
   };
   v.setBlend(viewBlend());
   v.setOrbit(orbit.yaw, orbit.pitch);
@@ -1249,17 +1458,29 @@ function bindView3d(): void {
     { passive: false },
   );
   let px = 0, py = 0, pid: number | null = null;
+  const turn = (): void => {
+    swingT = -1; // the view is theirs now, from wherever the swing had it
+    orbit.drag = true;
+  };
   canvas3d.addEventListener("pointerdown", (e) => {
     if (mode !== "3d") return;
-    swingT = -1; // the view is theirs now, from wherever the swing had it
+    // With the mouse a click sends the player walking (mouse.ts), with either button: only a left drag turns the
+    // view, and not while one of the island's games has that button.
+    const byMouse = e.pointerType === "mouse";
+    if (byMouse && (e.button !== 0 || (outside && YARD.busy()))) return;
     pid = e.pointerId;
     px = e.clientX;
     py = e.clientY;
-    orbit.drag = true;
     canvas3d.setPointerCapture(pid);
+    if (!byMouse) turn();
   });
   canvas3d.addEventListener("pointermove", (e) => {
     if (pid === null || e.pointerId !== pid) return;
+    if (!orbit.drag) {
+      // (a press that has not moved yet may still be a click)
+      if (Math.hypot(e.clientX - px, e.clientY - py) < DRAG_PX) return;
+      turn();
+    }
     if (outside) {
       yardCam.yaw -= (e.clientX - px) * 0.0062;
       yardCam.turned = true;
@@ -1355,6 +1576,8 @@ function frame(ts: number): void {
     if (btnCooldown > 0) btnCooldown = Math.max(0, btnCooldown - dt);
     if (btnPressT > 0) btnPressT = Math.max(0, btnPressT - dt);
     nearTarget = !outside && !intro && !paused && !transitioning && !DIALOGUE.isOpen() && !anyOverlayOpen() ? findNear() : null;
+    stepMark(dt);
+    mouse.tick();
     stepMode(dt);
     // behind an open window, game or the map the world is dimmed (and mostly blurred), and paused: after a few
     // frames (every other one drawn, their time added to the next, up to the loop's own 50 ms cap) it is left as
@@ -1374,6 +1597,7 @@ function frame(ts: number): void {
       drawnModeT = modeT;
     }
     updateHint();
+    updateMoveHint();
     updateLookHint(dt);
     DIALOGUE.tick(ts);
   } catch (err) {
@@ -1412,7 +1636,7 @@ function start(): void {
   }, 90);
 }
 
-export const GAME: GameApi & { wants3d(): boolean; warm3d(): Promise<boolean>; ready3d(): boolean; _dbg(): unknown; _tp(x: number, y: number): void; _freezeMode(t: number): void; _yard: typeof YARD; _yardCam: typeof yardCam; _live(): { player: typeof player; npcs: NPC[]; pets: Pet[] } } = {
+export const GAME: GameApi & { wants3d(): boolean; warm3d(): Promise<boolean>; ready3d(): boolean; _dbg(): unknown; _tp(x: number, y: number): void; _freezeMode(t: number): void; _yard: typeof YARD; _yardCam: typeof yardCam; _live(): { player: typeof player; npcs: NPC[]; pets: Pet[] }; _spot(x: number, y: number, h?: number): Point | null } = {
   start,
   isOutside: () => outside,
   // dev: the live player, NPC and pet objects of the current room (for recording motion in tests)
@@ -1447,13 +1671,9 @@ export const GAME: GameApi & { wants3d(): boolean; warm3d(): Promise<boolean>; r
   setHitboxes,
   camera: () => camera(),
   canvasEl: () => canvas,
-  screenToWorld: (clientX: number, clientY: number): Point => {
-    const rect = canvas.getBoundingClientRect();
-    const cx = (clientX - rect.left) * (canvas.width / rect.width);
-    const cy = (clientY - rect.top) * (canvas.height / rect.height);
-    const c = camera();
-    return { x: (cx - c.ox) / c.s + c.vx, y: (cy - c.oy) / c.s + c.vy };
-  },
+  screenToWorld,
+  // dev: where a point of the room, or of the island, is on the page (for clicking it in tests)
+  _spot: pagePoint,
   _dbg: () => ({
     x: Math.round(player.x),
     y: Math.round(player.y),

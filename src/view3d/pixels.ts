@@ -309,6 +309,16 @@ export function clearRect(bmp: Bitmap, r: Rect): void {
  * sprite's own colour instead of toward black.
  */
 export function bleed(bmp: Bitmap, passes = 2): void {
+  finish(bleedSteps(bmp, passes));
+}
+/** Run a stepped job to its end at once. */
+function finish(steps: Generator<void, void, void>): void {
+  while (!steps.next().done);
+}
+/** How many rows of a bitmap a step of bleedSteps or solidRingSteps works through. */
+const BAND = 64;
+/** bleed, a band of rows at a time: each `yield` is a place to stop and let the page draw a frame. */
+export function* bleedSteps(bmp: Bitmap, passes = 2): Generator<void, void, void> {
   const { width, height, data } = bmp;
   let solid = new Uint8Array(width * height);
   for (let i = 0; i < solid.length; i++) solid[i] = data[i * 4 + 3] > 0 ? 1 : 0;
@@ -320,31 +330,47 @@ export function bleed(bmp: Bitmap, passes = 2): void {
     for (let y = 0; y < height; y++) {
       for (let x = 0, p = y * width; x < width; x++, p++) across[p] = solid[p] | (x > 0 ? solid[p - 1] : 0) | (x < width - 1 ? solid[p + 1] : 0);
     }
-    for (let y = 0; y < height; y++) {
-      const y0 = y > 0 ? y - 1 : 0, y1 = y < height - 1 ? y + 1 : y;
-      for (let x = 0; x < width; x++) {
-        const p = y * width + x;
-        if (solid[p] || !(across[p] | (y > 0 ? across[p - width] : 0) | (y < height - 1 ? across[p + width] : 0))) continue;
-        const x0 = x > 0 ? x - 1 : 0, x1 = x < width - 1 ? x + 1 : x;
-        let r = 0, g = 0, b = 0, c = 0;
-        for (let ny = y0; ny <= y1; ny++) {
-          for (let q = ny * width + x0, end = ny * width + x1; q <= end; q++) {
-            if (!solid[q]) continue;
-            r += data[q * 4];
-            g += data[q * 4 + 1];
-            b += data[q * 4 + 2];
-            c++;
-          }
-        }
-        if (!c) continue;
-        data[p * 4] = r / c;
-        data[p * 4 + 1] = g / c;
-        data[p * 4 + 2] = b / c;
-        next[p] = 1;
-      }
+    for (let y = 0; y < height; y += BAND) {
+      yield;
+      bleedRows(bmp, solid, across, next, y, Math.min(height, y + BAND));
     }
     solid = next;
   }
+}
+function bleedRows(bmp: Bitmap, solid: Uint8Array, across: Uint8Array, next: Uint8Array, from: number, to: number): void {
+  const { width, height, data } = bmp;
+  for (let y = from; y < to; y++) {
+    const y0 = y > 0 ? y - 1 : 0, y1 = y < height - 1 ? y + 1 : y;
+    for (let x = 0; x < width; x++) {
+      const p = y * width + x;
+      if (solid[p] || !(across[p] | (y > 0 ? across[p - width] : 0) | (y < height - 1 ? across[p + width] : 0))) continue;
+      const x0 = x > 0 ? x - 1 : 0, x1 = x < width - 1 ? x + 1 : x;
+      let r = 0, g = 0, b = 0, c = 0;
+      for (let ny = y0; ny <= y1; ny++) {
+        for (let q = ny * width + x0, end = ny * width + x1; q <= end; q++) {
+          if (!solid[q]) continue;
+          r += data[q * 4];
+          g += data[q * 4 + 1];
+          b += data[q * 4 + 2];
+          c++;
+        }
+      }
+      if (!c) continue;
+      data[p * 4] = mean(r, c);
+      data[p * 4 + 1] = mean(g, c);
+      data[p * 4 + 2] = mean(b, c);
+      next[p] = 1;
+    }
+  }
+}
+/**
+ * sum / n as a byte array rounds it (a half goes to the even number), in whole numbers only. Stored as
+ * a fraction, the first one that did not come out whole made the engine drop its fast code for the loop
+ * above, and the rest of that bitmap ran three times slower.
+ */
+function mean(sum: number, n: number): number {
+  const v = (sum / n) | 0, twice = (sum - v * n) * 2;
+  return twice > n || (twice === n && (v & 1) === 1) ? v + 1 : v;
 }
 
 /**
@@ -354,6 +380,10 @@ export function bleed(bmp: Bitmap, passes = 2): void {
  * solid, so the edge does not fade out over its last screen pixel and show what is behind it.
  */
 export function solidRing(bmp: Bitmap, area?: Rect): void {
+  finish(solidRingSteps(bmp, area));
+}
+/** solidRing, a band of rows at a time: each `yield` is a place to stop and let the page draw a frame. */
+export function* solidRingSteps(bmp: Bitmap, area?: Rect): Generator<void, void, void> {
   const { width: w, height: h, data } = bmp;
   const X0 = Math.max(0, area?.x ?? 0), Y0 = Math.max(0, area?.y ?? 0);
   const X1 = Math.min(w, area ? area.x + area.w : w), Y1 = Math.min(h, area ? area.y + area.h : h);
@@ -369,24 +399,30 @@ export function solidRing(bmp: Bitmap, area?: Rect): void {
   const drawn = new Uint8Array(SW * SH), across = new Uint8Array(SW * SH);
   for (let i = 0; i < drawn.length; i++) drawn[i] = src[i * 4 + 3] > 127 ? 1 : 0;
   for (let y = 0, i = 0; y < SH; y++) for (let x = 0; x < SW; x++, i++) across[i] = drawn[i] | (x > 0 ? drawn[i - 1] : 0) | (x < SW - 1 ? drawn[i + 1] : 0);
-  for (let y = Y0; y < Y1; y++) {
-    for (let x = X0; x < X1; x++) {
-      const i = (y - SY) * SW + x - SX;
-      if (drawn[i] || !(across[i] | (y > SY ? across[i - SW] : 0) | (y < SY + SH - 1 ? across[i + SW] : 0))) continue;
-      // the drawn neighbour it takes its colour from: right, left, below, above, then the corners
-      for (let k = 0; k < 8; k++) {
-        const nx = x + RING_DX[k], ny = y + RING_DY[k];
-        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-        const q = ((ny - SY) * SW + nx - SX) * 4;
-        if (src[q + 3] <= 127) continue;
-        const p = (y * w + x) * 4;
-        data[p] = src[q];
-        data[p + 1] = src[q + 1];
-        data[p + 2] = src[q + 2];
-        data[p + 3] = 255;
-        break;
+  const ringRows = (from: number, to: number): void => {
+    for (let y = from; y < to; y++) {
+      for (let x = X0; x < X1; x++) {
+        const i = (y - SY) * SW + x - SX;
+        if (drawn[i] || !(across[i] | (y > SY ? across[i - SW] : 0) | (y < SY + SH - 1 ? across[i + SW] : 0))) continue;
+        // the drawn neighbour it takes its colour from: right, left, below, above, then the corners
+        for (let k = 0; k < 8; k++) {
+          const nx = x + RING_DX[k], ny = y + RING_DY[k];
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          const q = ((ny - SY) * SW + nx - SX) * 4;
+          if (src[q + 3] <= 127) continue;
+          const p = (y * w + x) * 4;
+          data[p] = src[q];
+          data[p + 1] = src[q + 1];
+          data[p + 2] = src[q + 2];
+          data[p + 3] = 255;
+          break;
+        }
       }
     }
+  };
+  for (let y = Y0; y < Y1; y += BAND) {
+    yield;
+    ringRows(y, Math.min(Y1, y + BAND));
   }
 }
 const RING_DX = [1, -1, 0, 0, 1, -1, 1, -1];

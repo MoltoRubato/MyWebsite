@@ -77,10 +77,15 @@ export function pickFish(tod: number, rand: () => number): Fish {
 /** Cast from (x, z) along the unit direction (dx, dz): south off the dock unless told otherwise. */
 export function cast(x: number, z: number, rand: () => number, dx = 0, dz = 1): Fishing {
   const side = (rand() - 0.5) * 1.6, out = 3.2 + rand() * 1.4;
+  return castTo(x + dx * out + dz * side, z + dz * out - dx * side, rand);
+}
+
+/** Cast so the line lands on (x, z). */
+export function castTo(x: number, z: number, rand: () => number): Fishing {
   return {
     phase: "cast",
     t: 0,
-    bobber: { x: x + dx * out + dz * side, z: z + dz * out - dx * side },
+    bobber: { x, z },
     biteIn: 1.6 + rand() * 3.4,
     fish: null,
     grams: 0,
