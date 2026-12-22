@@ -86,6 +86,8 @@ interface State {
   aboard: boolean;
   /** Where you could step ashore from the canoe right now. */
   landing: { x: number; z: number } | null;
+  /** Where the marker for the way out of the canoe or the water stands. */
+  outMark: { x: number; z: number } | null;
   /** Seconds the empty canoe has been far out of sight. */
   adrift: number;
   bottles: boolean[];
@@ -133,6 +135,7 @@ const st: State = {
   boat: makeBoat(L.MOORING.x, L.MOORING.z, L.MOORING.heading),
   aboard: false,
   landing: null,
+  outMark: null,
   adrift: 0,
   bottles: L.BOTTLES.map((_, i) => P.hasFlag(`bottle_${i}`)),
   course: makeCourse(),
@@ -521,6 +524,8 @@ export function step(player: Player, input: Input, dt: number, host?: YardHost):
   else st.walk.vx = st.walk.vz = 0;
 
   if (!st.aboard) stepEmptyCanoe(player, dt);
+  const act = actionFor(player);
+  st.outMark = L.wayOutMark(st.outMark, act?.kind === "land" || act?.kind === "climb" ? act.at : null, st.aboard ? st.boat : { x: player.x / TILE, z: player.y / TILE, vx: 0, vz: 0 });
   player.dir = dirFor(st.walk.heading, camYaw);
 
   // wisps: walk into one to collect it
@@ -1524,8 +1529,7 @@ export function frame(player: Player, showMarker: boolean, pointed: Thing | null
     else if (act?.kind === "spot") marker = { x: act.spot.x, z: act.spot.z, y: act.spot.markerY };
     else if (act?.kind === "board") marker = { x: b.x, z: b.z, y: 1.9 };
     else if (act?.kind === "arm" || act?.kind === "disarm") marker = { x: L.BUOYS[0].x, z: L.BUOYS[0].z, y: 3.8 };
-    else if (act?.kind === "land") marker = { x: act.at.x, z: act.at.z, y: 1.2 };
-    else if (act?.kind === "climb") marker = { x: act.at.x, z: act.at.z, y: 1.7 };
+    else if (act?.kind === "land" || act?.kind === "climb") marker = { ...(st.outMark ?? act.at), y: act.kind === "land" ? 1.2 : 1.7 };
     // (what the mouse points at, or what a click sent him to, has the marker before what he stands next to)
     const thing = pointed ?? order.thing;
     if (thing && cs.phase !== "run") marker = { x: thing.x, z: thing.z, y: thing.y };

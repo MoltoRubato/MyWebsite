@@ -533,6 +533,20 @@ export function frameOrtho(camera: THREE.OrthographicCamera, look: THREE.Vector3
 }
 
 /**
+ * Move `at`, the middle of a card `w` x `h` texels that faces the camera, so that its edges fall on whole texels of
+ * the small picture: part-way between, the card loses or doubles a row or a column and changes shape as it moves.
+ */
+export function snapCard(at: THREE.Vector3, cam: THREE.OrthographicCamera, frame: PixelFrame, w: number, h: number): void {
+  const tx = (cam.right - cam.left) / (cam.zoom * frame.w), ty = (cam.top - cam.bottom) / (cam.zoom * frame.h);
+  // (a quarter off the round: a thing that stands on whole texels of the world would sit on the edge between two)
+  const snap = (v: number, size: number, n: number): number => (Math.round(v / size - (n % 2) / 2 + 0.25) + (n % 2) / 2) * size;
+  at.applyMatrix4(cam.matrixWorldInverse);
+  at.x = snap(at.x, tx, w);
+  at.y = snap(at.y, ty, h);
+  at.applyMatrix4(cam.matrixWorld);
+}
+
+/**
  * Where the island's ground scrolls to along one screen axis (texels), both views. The figure stands on whole
  * texels of the ground and the picture takes up its rounding (`want`: the view plus that rounding), so a figure the
  * view follows holds still while the ground steps a texel at a time under it. But where the view lags the figure

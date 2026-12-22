@@ -833,6 +833,28 @@ export function deckNear(x: number, z: number, reach = 1.5): { x: number; z: num
   return Math.hypot(cx - x, cz - z) <= reach + BODY ? { x: cx, z: cz } : null;
 }
 
+/** Where the marker stands on the dock: on its middle line, by the end or by the beach. */
+export const DOCK_MARKS: { x: number; z: number }[] = [
+  { x: 28, z: 49.7 },
+  { x: 28, z: 45 },
+];
+/** How far (tiles) off the marker may be and stay where it is: over a shore, and over the dock. */
+const MARK_KEEP = 3.4, DOCK_MARK_KEEP = 4.4;
+/** How far ahead (seconds of travel) a new one is put, so that it is not passed at once. */
+const MARK_AHEAD = 0.7;
+/**
+ * Where to float the marker for a way out at `out`, for someone in the water or the canoe at `from`. The way out
+ * moves along with them; the marker keeps the place it `held` for as long as that is near.
+ */
+export function wayOutMark(held: { x: number; z: number } | null, out: { x: number; z: number } | null, from: { x: number; z: number; vx: number; vz: number }): { x: number; z: number } | null {
+  if (!out) return null;
+  const off = (p: { x: number; z: number }): number => Math.hypot(p.x - from.x, p.z - from.z);
+  if (held && off(held) <= (onDock(held.x, held.z) ? DOCK_MARK_KEEP : MARK_KEEP)) return held;
+  if (onDock(out.x, out.z)) return DOCK_MARKS.reduce((a, b) => (Math.abs(b.z - out.z) < Math.abs(a.z - out.z) ? b : a));
+  const next = landingNear(from.x + from.vx * MARK_AHEAD, from.z + from.vz * MARK_AHEAD);
+  return next && !onDock(next.x, next.z) && off(next) <= MARK_KEEP ? next : out;
+}
+
 /** Corked bottles adrift on the lake, each with a note inside (the notes are in notes.ts). */
 export const BOTTLES: { x: number; z: number }[] = [
   { x: 36.5, z: 47.5 },
