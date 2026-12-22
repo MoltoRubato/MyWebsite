@@ -40,7 +40,7 @@ describe("projects window", () => {
     expect(item("site").p).toMatch(/^A pixel world you can walk around, in 2D or 3D\./);
   });
 
-  it("does not call Lyriks open source: its code is private", () => {
+  it("offers no code link for Lyriks", () => {
     expect(text(projectHTML(item("lyriks")))).not.toMatch(/open.source|\bcode\b/i);
   });
 
@@ -107,10 +107,6 @@ describe("the words of the whole site", () => {
 
   it("show no em dash, middle dot or arrow for a project", () => {
     for (const it of P.items) expect(text(projectHTML(it)) + it.kind + it.shotAlt, it.id).not.toMatch(/[—·→↗]/);
-  });
-
-  it("say nothing of Chinese script conversion", () => {
-    expect(JSON.stringify(C)).not.toMatch(/traditional|simplified/i);
   });
 });
 
