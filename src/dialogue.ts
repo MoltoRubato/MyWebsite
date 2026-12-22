@@ -4,14 +4,15 @@
    Motion (css/ui.css): the box pops in on a spring and drops out fast,
    the portrait hops on every new line, choices slide in as a wave and
    a pixel arrow taps while the box waits for you.
-   Typewriter: paced like speech — it lingers on full stops and commas,
-   hurries over spaces. Whoever speaks hums at each line (voices.ts), and
-   does not babble along with the letters. A choice ticks (fx.ts).
+   Typewriter: paced like speech (typing.ts). Whoever speaks babbles along
+   with the letters (voices.ts), and stops when the line is completed by a
+   press. A choice ticks (fx.ts).
    ============================================================ */
 import { drawPortraitFrame } from "./sprites";
 import { PIX_ICONS } from "./core/icons";
 import { chooseSound, clickSound } from "./fx";
-import { greet, speak } from "./voices";
+import { lineUnits, pauseAfter } from "./typing";
+import { greet, hush, talk } from "./voices";
 
 export interface DialogueChoice {
   label: string;
@@ -44,13 +45,7 @@ el.next.textContent = ""; // the arrow is a pixel sprite now (ui.css), not a gly
 el.next.setAttribute("aria-hidden", "true");
 el.close.setAttribute("aria-label", "Close");
 
-/* ---- typewriter pacing (seconds) ---- */
-const CHAR_S = 1 / 46; // a plain letter
-const SPACE_S = CHAR_S * 0.55; // spaces hurry
-const COMMA_S = 0.14; // , ; :
-const STOP_S = 0.27; // . ! ? …
-const DOT_S = 0.09; // a dot inside "..."
-const DASH_S = 0.17; // — –
+const LEAD_S = 0.05; // from one line to the first letter of the next
 const EXIT_MS = 170; // matches the #dialogue exit in ui.css
 /** Stagger for the choice buttons — the gaps shrink so it reads as a wave. */
 const CHOICE_DELAYS_MS = [70, 115, 150, 178, 200];
@@ -97,8 +92,10 @@ export function start(opts: DialogueOptions): void {
     inFrame = 0;
     el.root.classList.add("in");
   });
-  setLine(0, wasOpen ? 0.04 : 0.16); // let the box land before the first letter
+  const lead = wasOpen ? LEAD_S : 0.16; // let the box land before the first letter
+  setLine(0, lead);
   greet(speaker, lines[0]);
+  talk(speaker, lines[0], lead);
 }
 
 function hideChoices(): void {
@@ -107,9 +104,8 @@ function hideChoices(): void {
   kbIdx = -1;
 }
 
-function setLine(i: number, lead = 0.05): void {
-  // {ENTER} is one unit: it must never be seen half-typed as raw braces
-  units = (lines[i] || "").split(/(\{ENTER\})/).flatMap((p) => (p === "{ENTER}" ? [p] : Array.from(p)));
+function setLine(i: number, lead = LEAD_S): void {
+  units = lineUnits(lines[i] || "");
   shown = 0;
   typing = true;
   typeT = 0;
@@ -133,17 +129,6 @@ function render(): void {
   // are settled from the first letter and the box never changes height
   el.text.innerHTML =
     done + (typing ? '<span class="cursor" aria-hidden="true">▍</span>' : "") + (rest ? `<span class="ghost" aria-hidden="true">${rest}</span>` : "");
-}
-
-/** Pause after `c` before the next unit `n` appears. */
-function pauseAfter(c: string, n: string | undefined): number {
-  if (n === undefined) return 0;
-  if (c === " ") return SPACE_S;
-  if (c === "." && n === ".") return DOT_S;
-  if (".!?…".includes(c)) return n === " " ? STOP_S : CHAR_S;
-  if (",;:".includes(c)) return n === " " ? COMMA_S : CHAR_S;
-  if (c === "—" || c === "–") return DASH_S;
-  return CHAR_S;
 }
 
 function finishTyping(): void {
@@ -193,6 +178,7 @@ export function advance(): void {
 
 function step(fromKey: boolean): void {
   if (typing) {
+    hush();
     clickSound(0.6);
     finishTyping();
     return;
@@ -208,7 +194,7 @@ function step(fromKey: boolean): void {
   if (idx < lines.length - 1) {
     idx++;
     setLine(idx);
-    speak(speaker, lines[idx]);
+    if (!talk(speaker, lines[idx], LEAD_S)) clickSound(0.6);
   } else {
     clickSound();
     const fn = onDone;
@@ -221,6 +207,7 @@ export function closeNow(): void {
   if (!open) return;
   open = false;
   typing = false;
+  hush();
   if (inFrame) {
     cancelAnimationFrame(inFrame);
     inFrame = 0;

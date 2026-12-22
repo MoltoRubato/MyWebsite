@@ -1,21 +1,6 @@
-The voices of the characters and the pets. All sources are CC0 1.0 (public domain).
-Nobody said "mhm" for this site. Each hum is a held "m" from a recorded person: its single
-pitch periods are laid out again along a new pitch line, so the mouth and the nose are
-theirs and the tune is new. The breath between two hums is a recorded "h". Then a high-pass,
-a lift above 500 Hz for small speakers, a low-pass, mono 44.1 kHz Ogg Vorbis, all at one level.
-
-voice-bob-1..5      qubodup Dummy Long 6_5s.wav, 3.5-4.9 s          qubodup        https://opengameart.org/content/literal-dummy-game-dev-placeholder-sounds
-voice-alex-1..4     the same "m", higher and in a smaller mouth
-voice-alex-5        greet0.wav, a little higher                     wolfwoot (Brandon Song)  https://opengameart.org/content/voice-clip-pack-male-adventurer-rpg
-voice-dino-1..5     ghostly_humming.ogg, 41.6-42.5 s, much higher   Nocturnal_Vanguard (AuraVoice)  https://opengameart.org/content/ghostly-humming
-voice-drod-1..5     Overlord_Level_002.wav, 13.02-13.15 s           xathien        https://opengameart.org/content/steampunk-fantasy-voices
-voice-dj-1..5       Greeting05.wav, 0.12-0.25 s                     EmoPreben      https://opengameart.org/content/greeting-sounds-by-emopreben
-voice-gojo-1..5     mission_completed.ogg (male), 0.05-0.15 s       Kenney, voice of Jeffrey M. Smith  https://opengameart.org/content/voiceover-pack-40-lines
-voice-girl-1..4     no_problem.wav (mature female), 0.53-0.72 s     cicifyre       https://opengameart.org/content/voice-clip-packs-for-visual-novels-and-rpgs
-voice-girl-5        small_single_laugh.wav, as recorded             cicifyre
-voice-girl-6        anime_eh.wav, as recorded                       cicifyre
-the breaths         "h" of hold.ogg (male)                          Kenney, voice of Jeffrey M. Smith
-                    "h" of hello.wav (Dino and Amelia)              cicifyre
+The voices of the pets. All sources are CC0 1.0 (public domain).
+Cuts of the recordings as they are, mono 44.1 kHz Ogg Vorbis, all at one level.
+The people are in voice-a-credits.txt and voice-b-credits.txt.
 
 voice-mimi-1, -2    dog-frieda-grunt-96khz-01.flac, two cuts        qubodup        https://opengameart.org/content/dog-grunt
 voice-mimi-3, -4    Dog Bark 1.wav, Dog Bark 3.wav                  pauliuw        https://opengameart.org/content/dog-sounds

@@ -45,6 +45,11 @@ export function uiSound(name: string | string[], opts?: SFX.PlayOpts): void {
   if (armed) SFX.play(name, opts);
 }
 
+/** The same for a row of pieces of one file. Returns what stops them. */
+export function uiPieces(name: string, pieces: readonly SFX.Piece[], volume: number): () => void {
+  return armed ? SFX.playPieces(name, pieces, volume) : () => {};
+}
+
 let lastClickAt = -1e9;
 /** The tap of a press. `soft` (0..1) brings it down for a press that only moves things along. */
 export function clickSound(soft = 1): void {

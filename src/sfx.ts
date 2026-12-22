@@ -8,7 +8,7 @@
 
    House rule: every file is made from recordings of the real thing
    (wood on wood, cards, chips, iron, water, paper, a person who
-   hums), cut from CC0 packs, and nothing is synthesised. The notes
+   talks), cut from CC0 packs, and nothing is synthesised. The notes
    of the windows are a recorded bell and glass, in the few bits of
    an old sound chip.
 
@@ -193,8 +193,72 @@ export function play(name: string | string[], opts: PlayOpts = {}): void {
   else load(pick, fire);
 }
 
+/** One stretch of a file, and when it is heard. */
+export interface Piece {
+  /** Seconds from the call. */
+  at: number;
+  /** Where it starts in the file, and how long it is heard. */
+  from: number;
+  dur: number;
+  /** Playback rate at its start and at its end. */
+  rate: number;
+  to: number;
+  volume: number;
+}
+/** The rows of pieces that are heard or still to come, by what ends them. */
+const rows = new Set<() => void>();
+const EDGE_IN = 0.005, EDGE_OUT = 0.035;
+/**
+ * Play many pieces of one file, each at its own time. They all go on the audio clock at once, so they keep their
+ * time while the page is busy. If the file is not there yet, they join in as late as it is. Returns what stops them.
+ */
+export function playPieces(name: string, pieces: readonly Piece[], volume: number): () => void {
+  if (pieces[0]?.at < AT_ONCE) asked++;
+  if (muted || !ctx() || !pieces.length) return () => {};
+  const a = ac!, askedAt = performance.now(), route = routeOf(name), group = a.createGain();
+  group.gain.value = volume * route.gain;
+  (route.lowpass ? group.connect(lowpass(a, route.lowpass)) : group).connect(bus(a, route.bus));
+  let on = true;
+  let left = 0;
+  const stop = (): void => {
+    if (!on) return;
+    on = false;
+    rows.delete(stop);
+    group.gain.setTargetAtTime(0, a.currentTime, SOLO_FADE / 3);
+    setTimeout(() => group.disconnect(), SOLO_FADE * 4000);
+  };
+  rows.add(stop);
+  load(name, () => {
+    const buf = buffers.get(name);
+    if (!on || !buf || typeof buf === "string") return;
+    const start = a.currentTime - (performance.now() - askedAt) / 1000;
+    for (const p of pieces) {
+      const at = Math.max(a.currentTime, start + p.at), end = at + p.dur;
+      if (start + p.at < a.currentTime - AT_ONCE) continue; // its moment passed while the file was on its way
+      const src = a.createBufferSource(), edge = a.createGain();
+      src.buffer = buf;
+      src.playbackRate.setValueAtTime(p.rate, at);
+      src.playbackRate.linearRampToValueAtTime(p.to, end);
+      edge.gain.setValueAtTime(0, at);
+      edge.gain.linearRampToValueAtTime(p.volume, at + EDGE_IN);
+      edge.gain.setValueAtTime(p.volume, end - Math.min(EDGE_OUT, p.dur * 0.4));
+      edge.gain.linearRampToValueAtTime(0, end);
+      src.connect(edge).connect(group);
+      src.start(at, p.from);
+      src.stop(end);
+      left++;
+      src.onended = () => {
+        if (!--left) stop();
+      };
+    }
+    if (!left) stop();
+  });
+  return stop;
+}
+
 export function setMuted(m: boolean): void {
   muted = !!m;
+  if (muted) rows.forEach((stop) => stop());
   if (master && ac) master.gain.setTargetAtTime(muted ? 0 : 1, ac.currentTime, 0.03);
 }
 export function isMuted(): boolean {

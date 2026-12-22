@@ -1,15 +1,20 @@
 The recordings behind the voices that came without a licence file of their own.
-The page of each one gives a single licence, CC0 1.0 Universal (public domain):
+The page of each one gives CC0 1.0 Universal (public domain), or a choice
+that holds it, and that is the one used here:
 https://creativecommons.org/publicdomain/zero/1.0/
 Read on each page on 23 December 2026.
 
-Literal dummy game dev placeholder sounds   qubodup                       https://opengameart.org/content/literal-dummy-game-dev-placeholder-sounds
-Ghostly humming                             Nocturnal_Vanguard (AuraVoice)  https://opengameart.org/content/ghostly-humming
-Steampunk fantasy voices                    xathien                       https://opengameart.org/content/steampunk-fantasy-voices
-Voice clip pack, male adventurer (RPG)      wolfwoot (Brandon Song)       https://opengameart.org/content/voice-clip-pack-male-adventurer-rpg
-Greeting sounds                             EmoPreben                     https://opengameart.org/content/greeting-sounds-by-emopreben
-Voice clip packs for visual novels and RPGs cicifyre                      https://opengameart.org/content/voice-clip-packs-for-visual-novels-and-rpgs
-Voiceover pack, 40 lines                    Kenney                        https://opengameart.org/content/voiceover-pack-40-lines
-Cat purr and meow                           Kerzoven                      https://opengameart.org/content/cat-purr-meow
-Dog sounds                                  pauliuw                       https://opengameart.org/content/dog-sounds
-Dog grunt                                   qubodup                       https://opengameart.org/content/dog-grunt
+Voice acting sketch, Open Dungeons    eugeneloza                  https://opengameart.org/content/voice-acting-sketch-open-dungeons
+Airport announcement voice acting     eugeneloza                  https://opengameart.org/content/airport-announcement-voice-acting-stk
+German voices                         Manuel Senfft, Andrettin    https://opengameart.org/content/german-voices-0
+Proto-Germanic voices                 Manuel Senfft, Andrettin    https://opengameart.org/content/proto-germanic-voices
+Voiceover pack, 40 lines              Kenney                      https://opengameart.org/content/voiceover-pack-40-lines
+Jug instrument                        AntumDeluge                 https://opengameart.org/content/jug-instrument
+Kalimba, two notes                    railkill                    https://opengameart.org/content/kalimba-two-notes
+Mystery sting                         railkill                    https://opengameart.org/content/mystery-sting
+Raw pan flute audio                   pattingthestar              https://opengameart.org/content/wip-raw-pan-flute-audio
+100 CC0 SFX                           rubberduck                  https://opengameart.org/content/100-cc0-sfx
+100 CC0 SFX #2                        rubberduck                  https://opengameart.org/content/100-cc0-sfx-2
+Cat purr and meow                     Kerzoven                    https://opengameart.org/content/cat-purr-meow
+Dog sounds                            pauliuw                     https://opengameart.org/content/dog-sounds
+Dog grunt                             qubodup                     https://opengameart.org/content/dog-grunt

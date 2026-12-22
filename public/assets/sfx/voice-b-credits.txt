@@ -1,0 +1,12 @@
+The people of the site, voice style B. All sources are CC0 1.0 (public domain).
+Every file holds one to three notes of a recorded instrument or object, softened and faded,
+mono 44.1 kHz Ogg Vorbis. The page changes only their speed. src/voice-b.ts says where each starts.
+
+voice-b-bob      a jug that is blown: jug-1.wav, three cuts              AntumDeluge       https://opengameart.org/content/jug-instrument
+voice-b-dino     a kalimba: kalimba.wav                                  railkill          https://opengameart.org/content/kalimba-two-notes
+voice-b-drod     a knock on wood: wooden_01                              rubberduck        https://opengameart.org/content/100-cc0-sfx
+voice-b-alex     a piano: Upright Piano KW, F#4 and C5                   FreePats project  https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html
+voice-b-dj       a steel tongue drum: mystery_sting.ogg                  railkill          https://opengameart.org/content/mystery-sting
+voice-b-amelia   a glass: glass_02                                       rubberduck        https://opengameart.org/content/100-cc0-sfx
+                 sfx100v2_glass_01                                       rubberduck        https://opengameart.org/content/100-cc0-sfx-2
+voice-b-gojo     a pan flute: Pan Flute G4 1.wav, three cuts             pattingthestar    https://opengameart.org/content/wip-raw-pan-flute-audio
