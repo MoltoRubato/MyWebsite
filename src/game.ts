@@ -95,10 +95,10 @@ let doorHold = false; // just came in through it: ignore it until the player let
 // The game state is the same in both; only the renderer changes. The 3D
 // renderer is a lazy chunk (three.js) fetched the first time it is wanted.
 type ViewMode = "2d" | "3d";
-const MODE_KEY = "ryanworld_view_mode";
 /** Set once the player has first walked with the touch stick: its "drag to move" plate is not shown again. */
 const STICK_KEY = "ryanworld_stick_used";
 const REDUCED_MOTION = "matchMedia" in window && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Every visit opens in 2D. 3D is a switch away, and is not kept for the next visit. */
 let mode: ViewMode = "2d";
 let view3d: View3D | null = null;
 let view3dLoad: Promise<View3D | null> | null = null;
@@ -112,12 +112,11 @@ const orbit = { yaw: 0, pitch: 0, drag: false };
  */
 const SWING = { s: 4, yaw: 0.34, pitch: -0.1 };
 let swingT = -1; // seconds into the swing (-1: none)
-/** Set once the visitor has turned the 3D view with a drag: the hint that says so is not shown again. */
-const LOOK_KEY = "ryanworld_looked";
-const LOOK_HINT_S = 12; // how long the hint stays up each time 3D comes on
+/** The hint that a drag turns the 3D view comes up each time 3D comes on, for this long (s) or until they have turned it. */
+const LOOK_HINT_S = 12;
 const LOOK_PX = 40; // a drag this long has turned the view
 let lookHintT = 0; // seconds of it left
-let lookedPx = saved(LOOK_KEY) ? LOOK_PX : 0;
+let lookedPx = 0; // how far they have dragged since 3D came on
 
 // ---------- the island outside the front door ----------
 // Both of its modes are drawn by the 3D view: 2D is the same scene as a flat pixel picture.
@@ -1198,14 +1197,15 @@ function setHintText(txt: string): void {
 }
 /** How to walk, for a visitor with keys and a mouse who has not yet: once the walk in is over, until the first step. */
 function updateMoveHint(): void {
-  const show = !TOUCH && !hasMoved && running && !intro && !outside && !paused && !transitioning && !DIALOGUE.isOpen() && !anyOverlayOpen();
+  // (one thing at a time: just after the switch to 3D, how to turn it comes first)
+  const looking = !lookHintEl.classList.contains("hidden");
+  const show = !TOUCH && !hasMoved && !looking && running && !intro && !outside && !paused && !transitioning && !DIALOGUE.isOpen() && !anyOverlayOpen();
   moveHintEl.classList.toggle("hidden", !show);
 }
-/** "Drag: look around", for anyone who has not yet, while there is a 3D view in front of them to turn. */
+/** "Drag: look around", each time 3D comes on. */
 function updateLookHint(dt: number): void {
-  // (one thing at a time: how to walk comes first)
   const show =
-    mode === "3d" && modeT > 0.5 && lookedPx < LOOK_PX && lookHintT > 0 && (TOUCH || hasMoved) &&
+    mode === "3d" && modeT > 0.5 && lookedPx < LOOK_PX && lookHintT > 0 &&
     !intro && !paused && !transitioning && !DIALOGUE.isOpen() && !anyOverlayOpen();
   if (show) lookHintT -= dt;
   lookHintEl.classList.toggle("hidden", !show);
@@ -1258,23 +1258,20 @@ function canRun3d(): boolean {
 /** The first room has been built and compiled for the 3D view: the switch can start to move. */
 let view3dReady = false;
 let view3dWarm: Promise<boolean> | null = null;
-/**
- * Start the 3D view and build and compile the current room's scene for it, once: on the first switch to 3D, or
- * behind the title screen when 3D is the saved choice, so the world opens in 3D from its first frame.
- */
+/** Start the 3D view and build and compile the current room's scene for it, once: on the first switch to 3D. */
 function warmView3d(): Promise<boolean> {
   view3dWarm ??= loadView3d()
     .then(async (v) => {
       if (!v) return false;
       v.resize();
       // The room is built and its programs compiled before the view starts to move, each a task of its own, and
-      // then (in the world) drawn once unseen: done in the first frame of the switch, all of that held the picture
+      // then drawn once unseen: done in the first frame of the switch, all of that held the picture
       // still for most of a second, halfway into the fade. (The other rooms are built the first time they are
       // entered, behind the veil of the room change. Building them ahead, "while idle", froze the picture for a
       // quarter of a second per room on a fast laptop and a second on a slow one, just after 3D came on.)
       await (outside ? v.prepareYard() : v.prepare(curRoom));
       await new Promise((r) => setTimeout(r, 0));
-      if (running && !outside) render3d(0);
+      if (!outside) render3d(0);
       await new Promise((r) => setTimeout(r, 0));
       view3dReady = true;
       return true;
@@ -1302,10 +1299,6 @@ function save(key: string, value: string): void {
   } catch {
     /* private mode: it holds for this visit only */
   }
-}
-/** 3D is the saved choice (or the address asks for it) and this browser can draw it. */
-function wants3d(): boolean {
-  return (saved(MODE_KEY) === "3d" || /[?&]view=3d\b/.test(location.search)) && canRun3d();
 }
 function loadView3d(): Promise<View3D | null> {
   if (!view3dLoad)
@@ -1351,6 +1344,7 @@ function setMode(m: ViewMode): void {
     if (showHitboxes) setHitboxes(false);
     mode = "3d";
     lookHintT = LOOK_HINT_S;
+    lookedPx = 0;
     syncModeButtons(!view3dReady);
     void warmView3d().then((ok) => {
       if (!ok) mode = "2d"; // could not start: stay in 2D
@@ -1363,7 +1357,6 @@ function setMode(m: ViewMode): void {
     yardCam.yaw = Math.atan2(Math.sin(yardCam.yaw), Math.cos(yardCam.yaw));
     syncModeButtons();
   }
-  save(MODE_KEY, mode);
 }
 /** Ease the 2D <-> 3D transition and cross-fade the two canvases. */
 function stepMode(dt: number): void {
@@ -1490,7 +1483,7 @@ function bindView3d(): void {
       orbit.yaw = Math.max(-0.42, Math.min(0.42, orbit.yaw - (e.clientX - px) * 0.004));
       orbit.pitch = Math.max(-0.2, Math.min(0.24, orbit.pitch + (e.clientY - py) * 0.003));
     }
-    if (lookedPx < LOOK_PX && (lookedPx += Math.abs(e.clientX - px)) >= LOOK_PX) save(LOOK_KEY, "1");
+    lookedPx += Math.abs(e.clientX - px);
     px = e.clientX;
     py = e.clientY;
   });
@@ -1502,13 +1495,6 @@ function bindView3d(): void {
   canvas3d.addEventListener("pointerup", end);
   canvas3d.addEventListener("pointercancel", end);
   syncModeButtons();
-  if (wants3d()) {
-    setMode("3d");
-    // (opened in 3D: straight in, with no cross-fade from the 2D picture. The title screen built it, main.ts;
-    // switched over a second into the walk-in, the doorway and the player's legs went and came back as the
-    // two pictures crossed, and the camera jumped into its opening swoop halfway through)
-    if (view3dReady) modeT = 1;
-  }
 }
 
 // ---------- loop ----------
@@ -1597,8 +1583,8 @@ function frame(ts: number): void {
       drawnModeT = modeT;
     }
     updateHint();
-    updateMoveHint();
     updateLookHint(dt);
+    updateMoveHint();
     DIALOGUE.tick(ts);
   } catch (err) {
     console.error("frame error", err);
@@ -1636,7 +1622,7 @@ function start(): void {
   }, 90);
 }
 
-export const GAME: GameApi & { wants3d(): boolean; warm3d(): Promise<boolean>; ready3d(): boolean; _dbg(): unknown; _tp(x: number, y: number): void; _freezeMode(t: number): void; _yard: typeof YARD; _yardCam: typeof yardCam; _live(): { player: typeof player; npcs: NPC[]; pets: Pet[] }; _spot(x: number, y: number, h?: number): Point | null } = {
+export const GAME: GameApi & { _dbg(): unknown; _tp(x: number, y: number): void; _freezeMode(t: number): void; _yard: typeof YARD; _yardCam: typeof yardCam; _live(): { player: typeof player; npcs: NPC[]; pets: Pet[] }; _spot(x: number, y: number, h?: number): Point | null } = {
   start,
   isOutside: () => outside,
   // dev: the live player, NPC and pet objects of the current room (for recording motion in tests)
@@ -1649,9 +1635,6 @@ export const GAME: GameApi & { wants3d(): boolean; warm3d(): Promise<boolean>; r
     modeFreeze = t;
   },
   viewMode: () => mode,
-  wants3d,
-  warm3d: warmView3d,
-  ready3d: () => view3dReady,
   setViewMode: setMode,
   toggleViewMode: () => setMode(mode === "3d" ? "2d" : "3d"),
   resize,

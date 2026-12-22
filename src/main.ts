@@ -154,8 +154,6 @@ function showReady(): void {
   setFill(1);
   statusEl.textContent = "READY";
   enterBtn.classList.remove("hidden");
-  // 3D is the saved choice: start building it while the title waits, so the world opens in 3D (game.ts warmView3d)
-  if (GAME.wants3d()) void GAME.warm3d();
 }
 
 // status flavor text
@@ -174,22 +172,12 @@ function enterWorld(): void {
   if (entered) return;
   entered = true;
   clearInterval(flavorTimer);
-  // 3D not built yet: the title stays up until it is (or a few seconds pass), and the world opens in 3D
-  if (GAME.wants3d() && !GAME.ready3d()) {
-    statusEl.textContent = "BUILDING 3D…";
-    enterBtn.setAttribute("disabled", "");
-    void Promise.race([GAME.warm3d(), new Promise((r) => setTimeout(r, 6000))]).then(openWorld);
-    return;
-  }
-  openWorld();
-}
-function openWorld(): void {
   opened = true;
   HEADER.init(GAME);
   HEADER.reveal();
   EDITOR.init(GAME);
   GAME.start();
-  open(loader, lc, GAME.openingAt); // the same in 2D and 3D (opening.ts)
+  open(loader, lc, GAME.openingAt);
   // once the first room has been drawn, fetch in the background what comes next (the 3D
   // view, the island, sounds, the chess engine): see preload.ts
   requestAnimationFrame(() =>
