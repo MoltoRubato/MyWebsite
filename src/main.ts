@@ -23,6 +23,7 @@ import { initCursor } from "./cursor";
 
 initUISounds();
 initCursor(); // the pixel mouse pointer (mouse only)
+if (new URLSearchParams(location.search).has("sounds")) void import("./sound-board").then((m) => m.open()); // a page to hear them all
 
 // Focus rings are for a visitor who moves with Tab. The browser also draws one when a
 // clicked button is still focused as a walk key goes down (css/ui.css, .by-pointer).
