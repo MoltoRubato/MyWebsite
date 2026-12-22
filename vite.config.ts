@@ -33,7 +33,13 @@ export default defineConfig(({ command, mode }) => {
       target: "es2020",
       outDir: "dist",
       assetsDir: "bundle",
-      rollupOptions: { output: { assetFileNames: "bundle/style-[hash][extname]" } },
+      rollupOptions: {
+        output: {
+          assetFileNames: "bundle/style-[hash][extname]",
+          // three.js keeps a chunk of its own, apart from the 3D view that loads it
+          manualChunks: (id: string) => (/node_modules[\\/]three[\\/]/.test(id) ? "three" : undefined),
+        },
+      },
       sourcemap: false,
       // three.js is one ~620 kB chunk; it only loads with the 3D view, never before the first room
       chunkSizeWarningLimit: 700,

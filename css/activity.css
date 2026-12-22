@@ -194,8 +194,6 @@
 .pl-frame{position:relative;overflow:hidden;
   border-style:solid;border-color:transparent;border-width:8px 10px 10px 8px;
   border-image:var(--kit-lcd) 8 10 10 8;background:var(--kit-outline) padding-box;image-rendering:pixelated}
-#plTable{display:block;width:684px;max-width:min(70vw,684px);height:auto;
-  image-rendering:auto;cursor:crosshair;touch-action:none}
 .pl-status{font-size:18px;line-height:24px;color:var(--ui-ink);font-weight:600;letter-spacing:.4px;min-height:24px;text-align:center}
 .pool-right{position:relative;width:300px;display:flex;flex-direction:column;gap:14px}
 .pool-play{display:flex;flex-direction:column;gap:14px}
@@ -205,18 +203,11 @@
 .pl-side.active{border-image-source:var(--kit-card);background-color:var(--kit-cream)}
 .pl-who{font-size:12px;letter-spacing:1.5px;color:var(--ui-ink-soft);font-weight:700}
 .pl-side.active .pl-who{color:var(--ui-gold-ink)}
-.pl-balls{display:flex;flex-wrap:wrap;gap:4px;min-height:22px;align-content:flex-start}
+.pl-balls{display:flex;flex-wrap:wrap;gap:4px;min-height:52px;align-content:flex-start}   /* two rows, so a potted ball never moves the panel */
 .pl-open{font-size:12px;color:var(--ui-ink-soft);font-style:italic}
-/* potted balls: a 10-pixel disc stepped on the kit's grid (2px per art pixel),
-   shaded along the bottom two rows */
-.pl-chip{width:20px;height:20px;display:grid;place-items:center;
-  font-family:'Silkscreen',monospace;font-size:9px;line-height:1;color:#fff4e6;
-  text-shadow:1px 0 #1c1c1f,-1px 0 #1c1c1f,0 1px #1c1c1f,0 -1px #1c1c1f;   /* outlined, so it reads on every ball colour */
-  --shade:linear-gradient(transparent 0 14px,rgba(16,19,28,.28) 14px);
-  background:var(--shade),var(--bc);
-  clip-path:polygon(6px 0,14px 0,14px 2px,18px 2px,18px 6px,20px 6px,20px 14px,18px 14px,18px 18px,14px 18px,14px 20px,
-    6px 20px,6px 18px,2px 18px,2px 14px,0 14px,0 6px,2px 6px,2px 2px,6px 2px)}
-.pl-chip.stripe{background:var(--shade),linear-gradient(#f4f1e8 0 6px,var(--bc) 6px 14px,#f4f1e8 14px)}
+/* balls left to pot: the table's own ball sprites (--i is the ball's column on the
+   sheet), on the kit's grid (2px per art pixel) */
+.pl-chip{width:24px;height:24px;background:url("/assets/pool/balls.png") calc(var(--i)*-24px) 0/384px 96px no-repeat;image-rendering:pixelated}
 .pl-turn{align-self:center;flex:none;width:4px;height:4px;overflow:hidden;font-size:0;background:var(--kit-brown);user-select:none}
 /* power meter: the kit's grooved bar. The fill is one strip the width of the
    whole bar — green, then gold, then red — and the moving edge uncovers it, so
@@ -284,9 +275,6 @@
 .wk-stat{flex:1;display:flex;flex-direction:column;align-items:center;gap:0;padding:0 2px}
 .wk-stat .wk-k{font-size:12px;line-height:16px;letter-spacing:1px;text-transform:uppercase;color:var(--ui-ink-soft)}
 .wk-stat b{font-size:22px;line-height:24px;color:var(--ui-ink)}
-.wk-dpad{display:flex;flex-direction:column;align-items:center;gap:4px}
-.wk-dmid{display:flex;gap:42px}
-body:not(.touch) .wk-dpad{display:none}
 /* comic "POW!" hit bursts */
 .wk-left{position:relative;overflow:hidden}
 .wk-pop{position:absolute;transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(0.3);
@@ -315,20 +303,19 @@ body:not(.touch) .wk-dpad{display:none}
 
 /* ============================================================
    Mobile fit — keep the game canvases inside the overlay.
-   The board/table carry an intrinsic pixel size (chess 426²,
-   pool 684×372); on a narrow phone that overflows its column and
-   the board gets clipped on both edges. min-width:0 lets the flex
-   column shrink below the canvas's content size, and max-width:100%
-   scales the canvas to fit. Declared last so these win over the
-   fixed-size base rules above. Click math already uses
-   getBoundingClientRect scaling, so a shrunk canvas stays accurate.
+   The chess board carries an intrinsic pixel size (426²); on a narrow
+   phone that overflows its column and the board gets clipped on both
+   edges. min-width:0 lets the flex column shrink below the canvas's
+   content size, and max-width:100% scales the canvas to fit. Declared
+   last so these win over the fixed-size base rules above. Click math
+   already uses getBoundingClientRect scaling, so a shrunk canvas stays
+   accurate. (The pool and poker tables size their own canvases.)
    ============================================================ */
 @media(max-width:760px){
   .chess-wrap,.pool-wrap,.mz-wrap,.wk-wrap{min-width:0;padding:4px}
   .chess-left,.pool-left{width:100%;min-width:0}
   .cb-frame,.pl-frame{max-width:100%}
   #cbBoard{max-width:100%;height:auto}
-  #plTable{max-width:100%}
 }
 
 /* ---- piano (RagnaPixel keyboard; piano.ts sizes both canvases to whole pixels) ---- */

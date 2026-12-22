@@ -14,7 +14,7 @@ import * as S from "./sprites";
 import { GAME } from "./game";
 import * as HEADER from "./header";
 import * as EDITOR from "./editor";
-import { initUISounds } from "./fx";
+import { initUISounds, prefersReducedMotion } from "./fx";
 import { open } from "./opening";
 import { initCursor } from "./cursor";
 
@@ -115,25 +115,45 @@ function drawScene(now: number): void {
   }
 }
 
+/** The least a full bar takes. The title was always held this long; now the bar fills over it. */
+const FILL_MS = 900;
+/** A late frame moves the bar no further than this much time would: it goes on from where it was, with no jump. */
+const FRAME_CAP_MS = 34;
+let shown = 0; // the share of the bar that is filled
+let lastFrame = t0;
+let barW = 0; // the bar's inner width in CSS px (0: not measured)
+let fillW = "";
+window.addEventListener("resize", () => (barW = 0));
+/** The fill, in whole art pixels (2 CSS px each, as the bar is drawn). */
+function setFill(share: number): void {
+  if (!barW) barW = (fill.parentElement as HTMLElement).clientWidth;
+  const w = share >= 1 ? "100%" : Math.floor((share * barW) / 2) * 2 + "px";
+  if (w !== fillW) fill.style.width = fillW = w;
+}
+
 function loop(now: number): void {
   if (opened) return; // the picture is the world's door now (opening.ts)
   drawScene(now);
-  // the bar is the share of the title screen's and first room's pictures that are in (the
-  // script itself has arrived by now): no clock pushing it along
+  // The bar is the share of the title screen's and first room's pictures that are in (the script itself
+  // has arrived by now). It moves to that share at a steady pace and never back: set straight to it, a
+  // visitor who had every picture saved saw a full bar from the first frame, and one on a slow line saw it jump.
   const p = A.assetsProgress();
-  fill.style.width = Math.floor(p * 100) + "%";
+  if (!ready) {
+    const step = prefersReducedMotion() ? 1 : Math.min(now - lastFrame, FRAME_CAP_MS) / FILL_MS;
+    if (p > shown) shown = Math.min(p, shown + step);
+    setFill(shown);
+  }
+  lastFrame = now;
   // a picture that never comes must not hold the door shut: after a long stall, let them in
-  if (!ready && ((p >= 1 && now - t0 > 900) || A.stalledFor() > STALL_MS)) showReady();
+  if (!ready && ((shown >= 1 && now - t0 > FILL_MS) || A.stalledFor() > STALL_MS)) showReady();
   if (!opened) requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 function showReady(): void {
   ready = true;
-  fill.style.width = "100%";
+  setFill(1);
   statusEl.textContent = "READY";
   enterBtn.classList.remove("hidden");
-  // 3D is the saved choice: start building it while the title waits, so the world opens in 3D (game.ts warmView3d)
-  if (GAME.wants3d()) void GAME.warm3d();
 }
 
 // status flavor text
@@ -152,22 +172,12 @@ function enterWorld(): void {
   if (entered) return;
   entered = true;
   clearInterval(flavorTimer);
-  // 3D not built yet: the title stays up until it is (or a few seconds pass), and the world opens in 3D
-  if (GAME.wants3d() && !GAME.ready3d()) {
-    statusEl.textContent = "BUILDING 3D…";
-    enterBtn.setAttribute("disabled", "");
-    void Promise.race([GAME.warm3d(), new Promise((r) => setTimeout(r, 6000))]).then(openWorld);
-    return;
-  }
-  openWorld();
-}
-function openWorld(): void {
   opened = true;
   HEADER.init(GAME);
   HEADER.reveal();
   EDITOR.init(GAME);
   GAME.start();
-  open(loader, lc, GAME.openingAt); // the same in 2D and 3D (opening.ts)
+  open(loader, lc, GAME.openingAt);
   // once the first room has been drawn, fetch in the background what comes next (the 3D
   // view, the island, sounds, the chess engine): see preload.ts
   requestAnimationFrame(() =>

@@ -18,11 +18,13 @@ import { PITCH, SY, SZ, U } from "./materials";
 import { CARD_LAYER, MARKER_LAYER, CharActor, PetActor, RedButton, SpeakerActor, TvScreen, makeMarker } from "./actors";
 import { pixelSnap } from "./charpixel";
 import { RoomGrid, stageBackdrop, type FlatCanvas } from "./roomgrid";
+import { makeFloorMark, showFloorMark, type MarkPicture } from "./floormark";
 import * as YL from "../yard/layout";
 import type { YardFrame } from "../yard/types";
 import { YARD_PITCH, buildYardParts, createYard, type Yard, type YardParts } from "./yard";
 import { createFlat, type Flat } from "./yard/flat";
 import { PixelPass, compileInSteps, frameOrtho, islandTexel, scrollOneWay, type PixelFrame } from "./yard/pixel";
+import { shared as yardShared } from "./yard/world";
 
 export interface FrameState {
   room: RoomKey;
@@ -35,6 +37,11 @@ export interface FrameState {
   objs: GameObject[];
   /** Where to float the "you can use this" marker, in room px (off = height above the floor). */
   marker: { x: number; y: number; off: number } | null;
+  /**
+   * The ring on the floor where a click sent the player: its middle (room px; out on the island tiles, x and z),
+   * its frame and its picture (walkmark.ts).
+   */
+  goal: ({ x: number; y: number; frame: number } & MarkPicture) | null;
   /** Lounge TV: sheet key of the live channel, or null when off. */
   tvKey: string | null;
   tvT: number;
@@ -80,6 +87,12 @@ export interface View3D {
   setOrbit(yaw: number, pitch: number): void;
   /** Stage position (CSS px) of a point in the room. */
   project(px: number, py: number, hPx?: number): { x: number; y: number };
+  /** The other way: the point of the room's floor under a stage position (room px). Null if the view does not look down on the floor. */
+  pick(sx: number, sy: number): { x: number; y: number } | null;
+  /** The island's ground or water under a stage position (tiles), as the island was last drawn. Null off the island, or where there is only sky. */
+  pickYard(sx: number, sy: number): { x: number; z: number } | null;
+  /** Stage position of a point of the island, `up` tiles over its ground or water. Null while the island is not drawn. */
+  projectYard(x: number, z: number, up: number): { x: number; y: number } | null;
   /** Build the island and load its models; resolves when it can be shown without a hitch. */
   prepareYard(): Promise<void>;
   /** Island camera: free yaw around the player and a pitch offset, both in radians. */
@@ -189,7 +202,10 @@ export function create(canvas: HTMLCanvasElement, stage: HTMLElement): View3D {
   const tv = new TvScreen(TV_RECT, TV_PLANE);
   const button = new RedButton();
   const marker = makeMarker();
-  actors.add(speaker.group, tv.mesh, button.group, marker);
+  // (an art pixel of the rooms is 2 room px; on the floor, just over the figures' shadows)
+  const goal = makeFloorMark(2 * U, 2 * U * SZ);
+  goal.position.y = 0.014;
+  actors.add(speaker.group, tv.mesh, button.group, marker, goal);
 
 
   /** Rooms part-built ahead (prepare), finished by whatever needs them first. */
@@ -471,6 +487,8 @@ export function create(canvas: HTMLCanvasElement, stage: HTMLElement): View3D {
       const bob = Math.sin(s.time * 4.2) * 3;
       marker.position.set(s.marker.x * U, (s.marker.off - 4.5 - bob) * U * SY, s.marker.y * U * SZ + 0.05);
     }
+    showFloorMark(goal, s.goal);
+    if (s.goal) goal.position.set(s.goal.x * U, goal.position.y, s.goal.y * U * SZ);
   }
 
   // ---- the island ----
@@ -661,6 +679,7 @@ export function create(canvas: HTMLCanvasElement, stage: HTMLElement): View3D {
     yardTurn.pitch = fl.pitch;
     yardTurn.squeeze = fl.squeeze;
     frameOrtho(yardCam, fl.look, fl.yaw, fl.pitch, fl.scale, fl.squeeze, YARD_EYE, bufSize.x, bufSize.y, pixFrame, yardPivot);
+    Y.ring(s.goal ? s.goal.frame : -1, s.goal?.x, s.goal?.y);
     Y.update(y, s.player, s.time, s.dt, fl.yaw, fl.sun ?? yardFocus, yardCam, pixFrame);
     // The figure stands on whole texels of the small picture (charpixel.ts): with the eye's fraction put back
     // as the picture is scaled up, the ground slid smoothly under a figure that stepped a texel at a time, and
@@ -763,6 +782,16 @@ export function create(canvas: HTMLCanvasElement, stage: HTMLElement): View3D {
   }
 
   const proj = new THREE.Vector3(), tmpLook = new THREE.Vector3();
+  const sightA = new THREE.Vector3(), sightB = new THREE.Vector3(), onBuf = new THREE.Vector2();
+  /** The island's ground or water (its level 0) under (x, z), and how fine the line of sight is searched for it (tiles). */
+  const yardFloor = (x: number, z: number): number => Math.max(0, YL.groundAt(x, z));
+  const SIGHT_STEP = 0.2;
+  /**
+   * The house stands about this high over its ground (tiles). The line of sight stops on it: a click on a wall is
+   * for the foot of that wall, not for the grass the wall hides. (Not while the house is seen through: then the
+   * player is behind it, and so is the ground he clicks.)
+   */
+  const HOUSE_TOP = 5;
   const api: View3D = {
     render(s) {
       if (s.yard) {
@@ -853,6 +882,50 @@ export function create(canvas: HTMLCanvasElement, stage: HTMLElement): View3D {
     project(px, py, hPx = 0) {
       proj.set(px * U, hPx * U * SY, py * U * SZ).project(camera);
       return { x: (proj.x * 0.5 + 0.5) * width, y: (-proj.y * 0.5 + 0.5) * height };
+    },
+    pick(sx, sy) {
+      const nx = (sx / width) * 2 - 1, ny = 1 - (sy / height) * 2;
+      sightA.set(nx, ny, -1).unproject(camera);
+      sightB.set(nx, ny, 1).unproject(camera);
+      const fall = sightA.y - sightB.y;
+      if (fall < 1e-6) return null;
+      const t = sightA.y / fall;
+      return { x: (sightA.x + (sightB.x - sightA.x) * t) / U, y: (sightA.z + (sightB.z - sightA.z) * t) / (U * SZ) };
+    },
+    pickYard(sx, sy) {
+      if (!inYard || !flat || !pixel) return null;
+      renderer.getDrawingBufferSize(onBuf);
+      const fx = (sx / width) * onBuf.x, fy = (1 - sy / height) * onBuf.y;
+      if (!(yardFlat >= 0.5 ? flat.ray(fx, fy, sightA, sightB) : pixel.ray(fx, fy, sightA, sightB))) return null;
+      // down the line of sight, a step at a time, to the first point at or under the ground; then halved in to it
+      const len = sightA.distanceTo(sightB), dir = sightB.sub(sightA).divideScalar(len || 1);
+      if (dir.y > -1e-3) return null;
+      const house = yardShared.uFadeHouse.value < 0.5 ? HOUSE_TOP : 0;
+      const clear = (t: number): boolean => {
+        const x = sightA.x + dir.x * t, z = sightA.z + dir.z * t;
+        return sightA.y + dir.y * t > yardFloor(x, z) + (house && YL.inHouse(x, z) ? house : 0);
+      };
+      // (nothing out there stands 40 tiles high: the search starts no higher)
+      let before = Math.max(0, (sightA.y - 40) / -dir.y);
+      for (let t = before; t <= len; before = t, t += SIGHT_STEP) {
+        if (clear(t)) continue;
+        let over = before, under = t;
+        for (let i = 0; i < 8; i++) {
+          const m = (over + under) / 2;
+          if (clear(m)) over = m;
+          else under = m;
+        }
+        return { x: sightA.x + dir.x * under, z: sightA.z + dir.z * under };
+      }
+      return null;
+    },
+    projectYard(x, z, up) {
+      if (!inYard || !flat || !pixel) return null;
+      proj.set(x, yardFloor(x, z) + up, z);
+      if (!(yardFlat >= 0.5 ? flat.spot(proj, onBuf) : pixel.spot(proj, onBuf))) return null;
+      const at = { x: onBuf.x, y: onBuf.y };
+      renderer.getDrawingBufferSize(onBuf);
+      return { x: (at.x / onBuf.x) * width, y: (1 - at.y / onBuf.y) * height };
     },
     prepareYard() {
       if (!yardReady) {

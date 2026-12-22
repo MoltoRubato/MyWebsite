@@ -1,7 +1,7 @@
 /* ============================================================
    WORKOUT — refinements scoped to the combo trainer (.wk2).
    Shared window / button styles live in css/activity.css; this
-   file adds the sprite stage, the sprite arrows and touch pad,
+   file adds the sprite stage, the sprite arrows and their pad,
    the hit counter, the round summary and their motion.
    Sprite sheets are set inline from the module (background-image),
    so only sizes and positions live here. Arrow buttons are 16x19
@@ -67,9 +67,17 @@ body.touch .wk-hint-key,body:not(.touch) .wk-hint-touch{display:none}
 .wk2 #wkStart{min-height:44px}
 .wk2 #wkStart.off{visibility:hidden}
 
-/* ---- touch pad: the same sprite buttons, laid out like arrow keys ---- */
-.wk2 .wk-pad{gap:6px}
-.wk2 .wk-pad .wk-dmid{gap:6px}
+/* ---- the pad: the same sprite buttons, to click or to tap. With a mouse it is one row in a dance mat's order,
+   and it takes the start button's place for the round: the pointer that pressed start is already on it, and the
+   window is the same height before the round and during it. Under a thumb it is laid out like arrow keys ---- */
+.wk2 .wk-pad{display:flex;justify-content:center;gap:6px}
+body:not(.touch) .wk2 #wkStart{margin-block:6px 7px}   /* (as tall as the pad's row) */
+body:not(.touch) .wk2 #wkStart.off,body:not(.touch) .wk2 #wkStart:not(.off)+.wk-pad{display:none}
+body.touch .wk2 .wk-pad{display:grid;grid-template-areas:". u ." "l d r"}
+body.touch .wk2 .wk-pad [data-d="up"]{grid-area:u}
+body.touch .wk2 .wk-pad [data-d="left"]{grid-area:l}
+body.touch .wk2 .wk-pad [data-d="down"]{grid-area:d}
+body.touch .wk2 .wk-pad [data-d="right"]{grid-area:r}
 .wk2 .wk-pad button{width:48px;height:57px;padding:0;border:0;border-radius:0;box-shadow:none;
   background-color:transparent;background-repeat:no-repeat;image-rendering:pixelated;
   background-size:624px 324px;background-position:calc((var(--d)*3 + var(--f,0))*-48px) -126px;
