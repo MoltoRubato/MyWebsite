@@ -7,6 +7,8 @@ import { BOTTLE_NOTES } from "./notes";
 const lake: BoatEnv = { free: L.hullFree, edge: L.lakeR, home: { x: L.LAKE.x, z: L.LAKE.z }, aground: L.hullAground, glance: L.buoyShove, dip: (x, z) => L.bladeFree(x, z) };
 const open: BoatEnv = { free: () => true, edge: () => 0, home: { x: 0, z: 0 } };
 const DT = 1 / 60;
+/** The canoe's speed under a steady paddle, tiles a second. */
+const PADDLE = 4.6;
 
 /** Paddle toward a point for up to `seconds`; returns true once within `near` tiles. */
 function paddleTo(b: ReturnType<typeof makeBoat>, x: number, z: number, env: BoatEnv, seconds: number, near = 1.5): boolean {
@@ -87,6 +89,36 @@ describe("the lake", () => {
     expect(at).not.toBeNull();
     expect(L.freeAt(at!.x, at!.z)).toBe(true);
     expect(L.landingNear(40, 66)).toBeNull();
+  });
+
+  it("keeps the marker over the way ashore in one place while the canoe goes past", () => {
+    // [name, from, to, places it may take]: past the end of the dock it never moves, along a side it changes once
+    // (and once more for the beach); round the first islet it moves on now and then
+    const isle = L.ISLETS[0];
+    const ring = (i: number): [number, number] => [isle.x + Math.cos(i / 80) * (isle.r - 1), isle.z + Math.sin(i / 80) * (isle.r - 1)];
+    const line = (a: [number, number], b: [number, number]) => (i: number): [number, number] => [a[0] + ((b[0] - a[0]) * i) / 400, a[1] + ((b[1] - a[1]) * i) / 400];
+    const ways: [string, (i: number) => [number, number], number][] = [
+      ["the end of the dock", line([22, 52.4], [34, 52.4]), 1],
+      ["the east side of the dock", line([31.2, 55], [31.2, 44]), 3],
+      ["the west side of the dock", line([24.8, 44], [24.8, 55]), 3],
+      ["an islet", ring, 8],
+    ];
+    for (const [name, at, most] of ways) {
+      let held: { x: number; z: number } | null = null, shown = 0, places = 0;
+      for (let i = 0; i <= 400; i++) {
+        const [x, z] = at(i), [nx, nz] = at(i + 1), d = Math.hypot(nx - x, nz - z);
+        const was = held, out = L.landingNear(x, z);
+        held = L.wayOutMark(held, out, { x, z, vx: ((nx - x) / d) * PADDLE, vz: ((nz - z) / d) * PADDLE });
+        expect(!!held, name).toBe(!!out);
+        if (!held) continue;
+        shown++;
+        expect(L.dryAt(held.x, held.z), name).toBe(true);
+        expect(Math.hypot(held.x - x, held.z - z), name).toBeLessThan(5);
+        if (!was || was.x !== held.x || was.z !== held.z) places++;
+      }
+      expect(shown, name).toBeGreaterThan(100);
+      expect(places, name).toBeLessThanOrEqual(most);
+    }
   });
 
   it("leaves the main island's props where they were", () => {
