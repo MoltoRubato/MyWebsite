@@ -590,7 +590,7 @@ function jukeboxShell(): string {
       <button class="chess-x" id="jkClose" aria-label="Close">✕</button>
       <div class="jk-head">
         <div class="mz-kick">JUKEBOX</div>
-        <button class="ctl-btn ghost jk-stop" id="jkStop" data-sfx="none"><i class="px-stop"></i>Stop</button>
+        <button class="ctl-btn ghost jk-stop" id="jkStop"><i class="px-stop"></i>Stop</button>
       </div>
       <div class="jk-deck" id="jkDeck">
         <div class="jk-spk" aria-hidden="true"><i></i></div>
@@ -787,17 +787,17 @@ function beatpadShell(): string {
       <div class="bp-pads">
         <div class="bp-pad">
           <div class="bp-pad-h"><i class="bp-spr bp-spr-synth" aria-hidden="true"></i>Keys <span class="mz-hint">a note per row</span></div>
-          <div class="mz-grid keys" id="mzGridKeys"></div>
+          <div class="mz-grid keys" id="mzGridKeys" data-sfx="none"></div>
         </div>
         <div class="bp-pad">
           <div class="bp-pad-h"><i class="bp-spr bp-spr-kit" aria-hidden="true"></i>Drums <span class="mz-hint">tap a groove</span></div>
-          <div class="mz-grid drums" id="mzGrid"></div>
+          <div class="mz-grid drums" id="mzGrid" data-sfx="none"></div>
         </div>
       </div>
       <div class="mz-padctl">
         <button class="ctl-btn" id="mzPlay" data-sfx="none" aria-pressed="false"><i class="px-ic ic-play"></i>Run</button>
-        <button class="ctl-btn ghost" id="mzDice" data-sfx="none"><i class="px-ic ic-refresh"></i>Shuffle</button>
-        <button class="ctl-btn ghost" id="mzClear" data-sfx="none"><i class="px-ic ic-trash"></i>Clear</button>
+        <button class="ctl-btn ghost" id="mzDice"><i class="px-ic ic-refresh"></i>Shuffle</button>
+        <button class="ctl-btn ghost" id="mzClear"><i class="px-ic ic-trash"></i>Clear</button>
         <button class="ctl-btn ghost" id="mzDl"><i class="px-ic ic-down"></i>Save beat</button>
         <label class="mz-bpm">BPM <output id="mzBpmVal">110</output><input type="range" id="mzBpm" min="${BPM_MIN}" max="${BPM_MAX}" value="110"></label>
       </div>

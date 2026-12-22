@@ -1,0 +1,12 @@
+/* The page to hear every new sound (?sounds), over the title screen: src/sound-board.ts. */
+#soundBoard{position:fixed;inset:0;z-index:999;overflow-y:auto;touch-action:pan-y;background:var(--night);color:var(--cream);padding:24px 20px 60px}
+#soundBoard>div{max-width:1040px;margin:0 auto}
+#soundBoard h1{font-size:30px;font-weight:400;margin:0 0 4px}
+#soundBoard h2{font-size:20px;font-weight:400;margin:26px 0 8px;color:var(--accent)}
+#soundBoard p{margin:0 0 10px;font-size:16px;color:var(--cream-d)}
+#soundBoard section{display:grid;grid-template-columns:170px 1fr;gap:6px 16px;align-items:center;padding:8px 0;border-top:2px solid rgba(239,226,194,.12)}
+#soundBoard section>b{font-size:18px;font-weight:400}
+#soundBoard section>b small{display:block;font-size:14px;color:var(--cream-d)}
+#soundBoard section>div{display:flex;flex-wrap:wrap;gap:8px}
+#soundBoard .px-btn{min-height:44px;padding:2px 12px;font-size:16px}
+@media(max-width:640px){#soundBoard section{grid-template-columns:1fr}}

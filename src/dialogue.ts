@@ -5,12 +5,13 @@
    the portrait hops on every new line, choices slide in as a wave and
    a pixel arrow taps while the box waits for you.
    Typewriter: paced like speech — it lingers on full stops and commas,
-   hurries over spaces. It types in silence; the only sound is one soft
-   tick when a choice is picked (sample via src/sfx.ts).
+   hurries over spaces. Whoever speaks hums at each line (voices.ts), and
+   does not babble along with the letters. A choice ticks (fx.ts).
    ============================================================ */
 import { drawPortraitFrame } from "./sprites";
 import { PIX_ICONS } from "./core/icons";
-import { uiSound } from "./fx";
+import { chooseSound, clickSound } from "./fx";
+import { greet, speak } from "./voices";
 
 export interface DialogueChoice {
   label: string;
@@ -62,7 +63,7 @@ let shown = 0;
 let typeT = 0;
 let nextAt = 0; // typeT at which the next unit appears
 let typing = false;
-let portKey = "port_Player";
+let speaker = "";
 let portT = 0;
 let onDone: (() => void) | null = null;
 let onChoice: ((value: string) => void) | null = null;
@@ -81,7 +82,7 @@ export function start(opts: DialogueOptions): void {
   }
   const wasOpen = open;
   open = true;
-  portKey = "port_" + (opts.charKey || "Player");
+  speaker = opts.charKey || "Player";
   el.name.textContent = opts.name || "";
   el.name.style.color = opts.color || "var(--accent)";
   lines = opts.lines || [""];
@@ -97,6 +98,7 @@ export function start(opts: DialogueOptions): void {
     el.root.classList.add("in");
   });
   setLine(0, wasOpen ? 0.04 : 0.16); // let the box land before the first letter
+  greet(speaker, lines[0]);
 }
 
 function hideChoices(): void {
@@ -191,13 +193,14 @@ export function advance(): void {
 
 function step(fromKey: boolean): void {
   if (typing) {
+    clickSound(0.6);
     finishTyping();
     return;
   }
   if (!el.choices.classList.contains("hidden")) {
     // waiting on a choice: Enter picks the one the arrow keys highlighted
     if (fromKey && kbIdx >= 0) {
-      uiSound("ui-tick", { volume: 0.3 });
+      chooseSound();
       choose(kbIdx);
     }
     return;
@@ -205,7 +208,9 @@ function step(fromKey: boolean): void {
   if (idx < lines.length - 1) {
     idx++;
     setLine(idx);
+    speak(speaker, lines[idx]);
   } else {
+    clickSound();
     const fn = onDone;
     closeNow();
     if (fn) fn();
@@ -262,7 +267,7 @@ export function tick(ts: number): void {
   // portrait talking animation
   portT += dt;
   const fps = talking ? 14 : 5;
-  drawPortraitFrame(pctx, portKey, talking ? Math.floor(portT * fps) : 0, el.port.width, el.port.height);
+  drawPortraitFrame(pctx, "port_" + speaker, talking ? Math.floor(portT * fps) : 0, el.port.width, el.port.height);
 }
 
 // input wiring

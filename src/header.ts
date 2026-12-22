@@ -6,7 +6,7 @@
 import { CONTENT as C } from "./content";
 import { projectsHTML, startConsole, type Console } from "./projects";
 import * as MAP from "./map";
-import { animate, consoleSound, EASE_OUT, prefersReducedMotion, warmConsole } from "./fx";
+import { animate, consoleSound, EASE_OUT, enterSound, prefersReducedMotion, tabSound, warmTabs } from "./fx";
 import { trophiesHTML as trophiesPanelHTML, wireTrophies } from "./journal";
 import { dismissOverlay, holdOverlay, isOverlayOpen } from "./activities/base";
 import type { GameApi, PanelKey } from "./core/types";
@@ -20,6 +20,7 @@ const panelClose = document.getElementById("panelClose") as HTMLElement;
 let game: GameApi | null = null;
 
 export function reveal(): void {
+  enterSound();
   header.classList.remove("hidden");
   requestAnimationFrame(() => header.classList.add("in"));
 }
@@ -175,7 +176,6 @@ function holdScrollBar(card: HTMLElement): void {
 /** The projects window goes: whatever runs in it stops. */
 function dropConsole(): void {
   if (!projects) return;
-  consoleSound("off");
   projects.close();
   projects = null;
 }
@@ -204,13 +204,11 @@ export function openPanel(kind: PanelKey, focus?: string): void {
   openKind = kind;
   panel.dataset.kind = kind;
   syncNav();
+  tabSound(kind);
   holdOverlay(true); // a game that is open waits behind the window
   panelInner.innerHTML = render();
   if (kind === "trophies") wireTrophies(panelInner, updatePanelFade);
-  if (kind === "projects") {
-    projects = startConsole(panelInner, C.projects.items, { first: focus, explore: closePanel, sound: consoleSound });
-    consoleSound("on");
-  }
+  if (kind === "projects") projects = startConsole(panelInner, C.projects.items, { first: focus, explore: closePanel, sound: consoleSound });
   requestAnimationFrame(updatePanelFade);
   panel.setAttribute("aria-hidden", "false");
   panel.setAttribute("aria-label", PANEL_KICKER[kind] || "Section");
@@ -237,6 +235,7 @@ export function openPanel(kind: PanelKey, focus?: string): void {
 export function closePanel(): void {
   if (!openKind) return;
   openKind = null;
+  tabSound(null);
   syncNav();
   panel.classList.replace("in", "out");
   scrim.classList.remove("in");
@@ -331,9 +330,9 @@ export function init(g: GameApi): void {
   // rows rise into place as a window opens, and while they rise they reach past the bottom: check again once they land
   panelInner.addEventListener("animationend", updatePanelFade);
   window.addEventListener("resize", updatePanelFade);
-  // fetch the pictures and sounds while the visitor looks around, so the projects window opens with them in place
+  // fetch the pictures and sounds while the visitor looks around, so a window opens with them in place
   const warm = (): void => {
-    warmConsole();
+    warmTabs();
     C.projects.items.forEach((it) => [it.shot, it.cart].forEach((src) => {
       const img = new Image();
       img.src = src;

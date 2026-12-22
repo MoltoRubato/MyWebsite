@@ -6,12 +6,11 @@
    Every play gets a little pitch and volume variation so repeated
    hits never sound machine-stamped. Respects the header mute.
 
-   House rule: every file is a recording of the real thing (wood on
-   wood, cards, chips, iron, water, paper), cut from a CC0 pack, and
-   nothing is synthesised. Plain navigation is silent; sound is kept
-   for things that physically happen in the world. The one machine
-   with a voice is the console in the projects window: its notes are
-   a recorded bell and glass, in the few bits of an old sound chip.
+   House rule: every file is made from recordings of the real thing
+   (wood on wood, cards, chips, iron, water, paper, a person who
+   hums), cut from CC0 packs, and nothing is synthesised. The notes
+   of the windows are a recorded bell and glass, in the few bits of
+   an old sound chip.
 
    Each sample plays through a bus picked by its name (sfx-mix.ts):
    footsteps, water and other repeated movement sounds sit quiet and
@@ -32,6 +31,8 @@ let muted = false;
 const buffers = new Map<string, Buf>();
 const waiting = new Map<string, (() => void)[]>();
 const buses = new Map<BusName, AudioNode>();
+/** The last sound of each solo group (PlayOpts.solo). */
+const solos = new Map<string, { src: AudioBufferSourceNode; gain: GainNode }>();
 
 export interface PlayOpts {
   /** 0..1, default 0.6 */
@@ -44,6 +45,8 @@ export interface PlayOpts {
   pan?: number;
   /** seconds to wait before the sound starts */
   delay?: number;
+  /** only one sound of this group is heard at a time: a new one ends the last */
+  solo?: string;
 }
 
 function ctx(): AudioContext | null {
@@ -60,6 +63,18 @@ function ctx(): AudioContext | null {
   }
   if (ac.state === "suspended") void ac.resume().catch(() => {});
   return ac;
+}
+
+/**
+ * What turns a file into a sound. An offline context does it before the visitor's first input, when a live one
+ * would be blocked: so the sound of that first press is ready when it comes.
+ */
+let offline: BaseAudioContext | null = null;
+const OfflineCtor = (window as { OfflineAudioContext?: typeof OfflineAudioContext }).OfflineAudioContext;
+function decoder(): BaseAudioContext | null {
+  if (ac) return ac;
+  if (navigator.userActivation?.hasBeenActive || !OfflineCtor) return ctx();
+  return (offline ??= new OfflineCtor(1, 1, 44100));
 }
 
 function lowpass(a: AudioContext, hz: number): BiquadFilterNode {
@@ -101,7 +116,7 @@ function load(name: string, then?: () => void): void {
     waiting.set(name, q);
   }
   if (cur === "loading") return;
-  const a = ctx();
+  const a = decoder();
   if (!a) return;
   buffers.set(name, "loading");
   fetch(url(name))
@@ -124,17 +139,24 @@ function load(name: string, then?: () => void): void {
 
 /** Warm the decode cache so the first hit is instant. Safe to call early. */
 export function preload(names: string[]): void {
-  // decoding needs an AudioContext, which browsers only allow after input —
-  // if there is none yet, the first play() loads on demand instead.
-  if (!ac && !navigator.userActivation?.hasBeenActive) return;
+  // before the first input only an offline context may decode: without one, the first play() loads on demand instead
+  if (!ac && !navigator.userActivation?.hasBeenActive && !OfflineCtor) return;
   names.forEach((n) => load(n));
 }
+
+/** How many sounds were asked for so far. A press reads it before and after, to know if what it did has a sound of its own. */
+let asked = 0;
+export const soundsAsked = (): number => asked;
+/** A sound that waits longer than this is not the sound of the press (s). */
+const AT_ONCE = 0.08;
+const SOLO_FADE = 0.03;
 
 /**
  * Play a sample. Pass an array to pick one at random (use the numbered
  * variants a pack ships, e.g. ["card-slide-1", "card-slide-2"]).
  */
 export function play(name: string | string[], opts: PlayOpts = {}): void {
+  if ((opts.delay ?? 0) < AT_ONCE) asked++;
   if (muted) return;
   const a = ctx();
   if (!a || !master) return;
@@ -158,6 +180,12 @@ export function play(name: string | string[], opts: PlayOpts = {}): void {
     }
     src.connect(g);
     tail.connect(bus(a, route.bus));
+    if (opts.solo) {
+      const last = solos.get(opts.solo);
+      last?.gain.gain.setTargetAtTime(0, a.currentTime, SOLO_FADE / 3);
+      last?.src.stop(a.currentTime + SOLO_FADE * 2);
+      solos.set(opts.solo, { src, gain: g });
+    }
     src.start(a.currentTime + (opts.delay ?? 0));
   };
   const cur = buffers.get(pick);
