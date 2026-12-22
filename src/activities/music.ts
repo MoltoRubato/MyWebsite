@@ -14,6 +14,7 @@ import * as P from "../progress";
 import { serializePattern, parsePattern, BPM_MIN, BPM_MAX } from "./beat-util";
 import { openOverlay, closeOverlay, isOverlayOpen, startLoop, type LoopHandle } from "./base";
 import * as SFX from "../sfx";
+import { MUSIC_MIX, trackGain } from "../sfx-mix";
 import { uiSound, animate, prefersReducedMotion, EASE_OUT, SPRING } from "../fx";
 
 interface OpenOpts {
@@ -31,8 +32,8 @@ let curTrack = -1;
 let playing = false; // jukebox state
 let muted = false; // global (header) mute
 let padDuck = false; // beat pad ducking the bg music
+let underTalk = false; // somebody talks: the bg music steps back
 let fadeRAF = 0; // in-flight volume fade
-const FULL_VOL = 0.82;
 
 let onChange: (() => void) | null = null; // open window live-sync
 
@@ -76,15 +77,16 @@ interface DrumDef {
   key: string;
   label: string;
   file: string;
+  /** Evens out the recordings: the shaker is recorded 25 dB quieter than the snare. */
   gain: number;
   synth(when: number): void;
 }
 const KIT: DrumDef[] = [
-  { key: "shaker", label: "SHK", file: asset("assets/audio/drums/shaker.wav"), gain: 0.5, synth: (w) => synthNoise(w, 5000, "bandpass", 0.12, 0.1) },
-  { key: "openhat", label: "OHH", file: asset("assets/audio/drums/openhat.wav"), gain: 0.5, synth: (w) => synthNoise(w, 7000, "highpass", 0.4, 0.12) },
-  { key: "hat", label: "HAT", file: asset("assets/audio/drums/hat.wav"), gain: 0.55, synth: (w) => synthNoise(w, 7000, "highpass", 0.06, 0.14) },
+  { key: "shaker", label: "SHK", file: asset("assets/audio/drums/shaker.wav"), gain: 6, synth: (w) => synthNoise(w, 5000, "bandpass", 0.12, 0.1) },
+  { key: "openhat", label: "OHH", file: asset("assets/audio/drums/openhat.wav"), gain: 1.25, synth: (w) => synthNoise(w, 7000, "highpass", 0.4, 0.12) },
+  { key: "hat", label: "HAT", file: asset("assets/audio/drums/hat.wav"), gain: 1.35, synth: (w) => synthNoise(w, 7000, "highpass", 0.06, 0.14) },
   { key: "snare", label: "SNR", file: asset("assets/audio/drums/snare.wav"), gain: 0.9, synth: synthSnare },
-  { key: "kick", label: "KCK", file: asset("assets/audio/drums/kick.wav"), gain: 1.0, synth: synthKick },
+  { key: "kick", label: "KCK", file: asset("assets/audio/drums/kick.wav"), gain: 3, synth: synthKick },
 ];
 const drumBufs: (AudioBuffer | null)[] = KIT.map(() => null);
 let drumsRequested = false;
@@ -95,8 +97,11 @@ function ensureDrumGraph(): void {
   ensureAC();
   if (!drumGain) {
     drumGain = ac!.createGain();
-    drumGain.gain.value = 0.9;
-    drumGain.connect(analyser!); // same graph as everything else (iOS-safe)
+    drumGain.gain.value = 0.9; // (a saved beat is taken from here)
+    const lift = ac!.createGain();
+    lift.gain.value = MUSIC_MIX.pad;
+    drumGain.connect(lift);
+    lift.connect(analyser!); // same graph as everything else (iOS-safe)
   }
 }
 function loadDrums(): void {
@@ -229,12 +234,16 @@ function ensureAC(): AudioContext {
     // master gain for the background track. iOS Safari ignores
     // HTMLMediaElement.volume (hardware-controlled), so all volume, ducking and
     // muting must go through a Web Audio GainNode instead.
-    // graph: bgSrc -> bgGain -> analyser -> destination
-    // (beat-pad blips connect straight to the analyser, so they're never ducked)
+    // graph: bgSrc -> bgGain -> analyser -> out -> destination
+    // (beat-pad blips connect straight to the analyser, so they're never ducked;
+    // `out` comes after it, so the visualizer does not shrink with the volume)
     bgGain = ac.createGain();
-    bgGain.gain.value = FULL_VOL;
+    bgGain.gain.value = 0;
     bgGain.connect(analyser);
-    analyser.connect(ac.destination);
+    const out = ac.createGain();
+    out.gain.value = MUSIC_MIX.out;
+    analyser.connect(out);
+    out.connect(ac.destination);
   }
   if (ac.state === "suspended") void ac.resume();
   return ac;
@@ -271,6 +280,12 @@ function fadeTo(target: number, ms: number, cb?: () => void): void {
   fadeRAF = requestAnimationFrame(tick);
 }
 
+/** What the background music plays at now. */
+function bgLevel(): number {
+  if (muted || padDuck || curTrack < 0) return 0;
+  return trackGain(C.tracks[curTrack].lufs) * (underTalk ? MUSIC_MIX.underTalk : 1);
+}
+
 // play track i as the looping, site-wide background music
 function playTrack(i: number): void {
   ensureAC();
@@ -294,16 +309,16 @@ function playTrack(i: number): void {
   bgAudio = new Audio(C.tracks[i].file);
   bgAudio.crossOrigin = "anonymous";
   bgAudio.loop = true;
-  // volume is driven entirely by bgGain (see ensureAC) — leave the element at 1
+  // volume is driven entirely by bgGain (see ensureAC): leave the element at 1
   try {
     bgSrc = ac!.createMediaElementSource(bgAudio);
     bgSrc.connect(bgGain!);
   } catch {
     /* source already created for this element */
   }
-  bgGain!.gain.value = muted || padDuck ? 0 : 0.0001;
+  bgGain!.gain.value = 0;
   void bgAudio.play().catch(() => {});
-  if (!muted && !padDuck) fadeTo(FULL_VOL, 450);
+  fadeTo(bgLevel(), 450);
   emit();
 }
 export function stop(): void {
@@ -320,15 +335,21 @@ function toggleTrack(i: number): void {
   else playTrack(i);
 }
 
-// instrument ducking — fade music down/out while an instrument is open
-// (beat pad here, piano in piano.ts), back in after it closes.
+// ducking: fade the music out while something else plays its own (the beat pad
+// here, the piano, a live site in the projects window), back in after it closes.
 export function duckBg(): void {
   padDuck = true;
-  if (bgAudio && playing) fadeTo(0, 340);
+  if (bgAudio && playing) fadeTo(bgLevel(), 340);
 }
 export function unduckBg(): void {
+  if (!padDuck) return;
   padDuck = false;
-  if (bgAudio && playing && !muted) fadeTo(FULL_VOL, 750);
+  if (bgAudio && playing) fadeTo(bgLevel(), 750);
+}
+/** Somebody starts or ends a talk: the music steps back for as long as it is open. */
+export function stepBack(on: boolean): void {
+  underTalk = on;
+  if (bgAudio && playing) fadeTo(bgLevel(), on ? 260 : 900);
 }
 const duckForPad = duckBg;
 const unduckAfterPad = unduckBg;
@@ -353,8 +374,7 @@ export function drawVizTo(cnv: HTMLCanvasElement | null): void {
 export function setMuted(m: boolean): void {
   muted = !!m;
   SFX.setMuted(muted); // the header mute silences UI/game samples too
-  if (muted) fadeTo(0, 240);
-  else if (bgAudio && playing && !padDuck) fadeTo(FULL_VOL, 400);
+  if (muted || (bgAudio && playing)) fadeTo(bgLevel(), muted ? 240 : 400);
 }
 
 // state queries
@@ -1083,7 +1103,7 @@ export function klaxon(): void {
     o.type = "square";
     o.frequency.value = i % 2 === 0 ? 620 : 470;
     g.gain.setValueAtTime(0.0001, t0 + i * seg);
-    g.gain.exponentialRampToValueAtTime(0.12, t0 + i * seg + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.5, t0 + i * seg + 0.015);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + (i + 1) * seg);
     o.connect(g);
     g.connect(soft);

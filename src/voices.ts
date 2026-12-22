@@ -60,7 +60,7 @@ export const PEOPLE: Readonly<Record<string, Person>> = {
     greetings: [[["m", -1, 0.19], ["o", 3, 0.33, -4]], [["m", -2, 0.2], ["a", 2.5, 0.32, -3.5]], [["m", 0, 0.18], ["u", 4, 0.33, -5]], [["m", -1, 0.32, 2]]],
   },
 };
-const TALK_LEVEL = 0.095, GREET_LEVEL = 0.115;
+const TALK_LEVEL = 0.365, GREET_LEVEL = 0.44;
 /** Between a greeting and the talk that follows it (s). */
 const TURN_S = 0.06;
 
@@ -70,7 +70,7 @@ export const PETS: Readonly<Record<string, { file: string; takes: number }>> = {
   Mimi: { file: "mimi", takes: 4 },
   Batman: { file: "batman", takes: 4 },
 };
-export const PET_LEVEL = 0.4;
+export const PET_LEVEL = 0.9;
 
 /* ---------------- who speaks now ---------------- */
 /** They are not greeted again this soon after a click on them (ms). A person has to be walked to first. */

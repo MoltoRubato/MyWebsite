@@ -1618,6 +1618,7 @@ function frame(ts: number): void {
 }
 
 function start(): void {
+  DIALOGUE.whileOpen(MUSIC.stepBack);
   ensureRoom("lounge");
   P.flag("room_lounge");
   placeAtSpawn("lounge");

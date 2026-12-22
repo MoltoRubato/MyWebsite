@@ -15,6 +15,7 @@
 import { pick } from "../core/util";
 import { asset } from "../asset";
 import * as MUSIC from "./music";
+import { MUSIC_MIX } from "../sfx-mix";
 import * as P from "../progress";
 import { openOverlay, closeOverlay, isOverlayOpen, overlayHeight, startLoop, type LoopHandle } from "./base";
 import { animate, prefersReducedMotion, EASE_OUT, SPRING } from "../fx";
@@ -132,7 +133,7 @@ function ensureGain(): GainNode {
   const { ac, analyser } = MUSIC.audioGraph();
   if (!pianoGain) {
     pianoGain = ac.createGain();
-    pianoGain.gain.value = 0.9;
+    pianoGain.gain.value = MUSIC_MIX.piano;
     pianoGain.connect(analyser);
   }
   return pianoGain;

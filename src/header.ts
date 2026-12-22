@@ -9,6 +9,7 @@ import * as MAP from "./map";
 import { animate, consoleSound, EASE_OUT, enterSound, prefersReducedMotion, tabSound, warmTabs } from "./fx";
 import { trophiesHTML as trophiesPanelHTML, wireTrophies } from "./journal";
 import { dismissOverlay, holdOverlay, isOverlayOpen } from "./activities/base";
+import { duckBg, unduckBg } from "./activities/music";
 import type { GameApi, PanelKey } from "./core/types";
 
 const header = document.getElementById("siteHeader") as HTMLElement;
@@ -208,7 +209,7 @@ export function openPanel(kind: PanelKey, focus?: string): void {
   holdOverlay(true); // a game that is open waits behind the window
   panelInner.innerHTML = render();
   if (kind === "trophies") wireTrophies(panelInner, updatePanelFade);
-  if (kind === "projects") projects = startConsole(panelInner, C.projects.items, { first: focus, explore: closePanel, sound: consoleSound });
+  if (kind === "projects") projects = startConsole(panelInner, C.projects.items, { first: focus, explore: closePanel, sound: consoleSound, live: (on) => (on ? duckBg() : unduckBg()) });
   requestAnimationFrame(updatePanelFade);
   panel.setAttribute("aria-hidden", "false");
   panel.setAttribute("aria-label", PANEL_KICKER[kind] || "Section");

@@ -263,6 +263,8 @@ export interface Character {
 export interface Track {
   name: string;
   file: string;
+  /** How loud the file is, measured over the whole of it. The jukebox plays them all equally loud (sfx-mix.ts). */
+  lufs: number;
 }
 
 export interface Content {

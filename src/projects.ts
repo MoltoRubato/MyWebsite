@@ -220,10 +220,12 @@ export interface ConsoleWiring {
   explore(): void;
   /** What is to be heard: a cartridge that goes in, a picture that changes, a real site that starts, and one that stops. `at` is the project. */
   sound(what: "insert" | "sweep" | "start" | "stop", at: number): void;
+  /** A real site is in the screen, with a sound of its own, or it is gone. */
+  live(on: boolean): void;
 }
 
 /** Wire the window that projectsHTML() filled. */
-export function startConsole(root: HTMLElement, items: ProjectItem[], { first, explore, sound }: ConsoleWiring): Console {
+export function startConsole(root: HTMLElement, items: ProjectItem[], { first, explore, sound, live }: ConsoleWiring): Console {
   const $ = <T extends HTMLElement>(q: string): T => root.querySelector<T>(q)!;
   const all = <T extends HTMLElement>(q: string): T[] => [...root.querySelectorAll<T>(q)];
   const room = root.closest<HTMLElement>("#panel")!;
@@ -411,6 +413,7 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
     const was = state;
     state = step(state, e, items);
     if (state === was) return;
+    if ((was.live === "off") !== (state.live === "off")) live(state.live !== "off");
     if (was.live === "off" && state.live === "loading") {
       sound("start", state.at);
       openSite();

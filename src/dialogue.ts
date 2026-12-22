@@ -61,12 +61,18 @@ let typing = false;
 let speaker = "";
 let portT = 0;
 let onDone: (() => void) | null = null;
+let onTalk: (on: boolean) => void = () => {};
 let onChoice: ((value: string) => void) | null = null;
 let choices: DialogueChoice[] | null = null;
 let lastTs = 0;
 let hideTimer: ReturnType<typeof setTimeout> | null = null;
 let inFrame = 0;
 let kbIdx = -1; // choice highlighted with the arrow keys (-1 = none)
+
+/** `fn` hears when a talk opens and when it is over. */
+export function whileOpen(fn: (on: boolean) => void): void {
+  onTalk = fn;
+}
 
 export function start(opts: DialogueOptions): void {
   // a dialogue that starts inside the previous one's exit must not be hidden
@@ -77,6 +83,7 @@ export function start(opts: DialogueOptions): void {
   }
   const wasOpen = open;
   open = true;
+  onTalk(true);
   speaker = opts.charKey || "Player";
   el.name.textContent = opts.name || "";
   el.name.style.color = opts.color || "var(--accent)";
@@ -208,6 +215,7 @@ export function closeNow(): void {
   open = false;
   typing = false;
   hush();
+  onTalk(false);
   if (inFrame) {
     cancelAnimationFrame(inFrame);
     inFrame = 0;

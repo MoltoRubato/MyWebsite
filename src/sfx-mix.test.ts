@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BUSES, ROUTES, routeOf } from "./sfx-mix";
+import { CONTENT } from "./content";
+import { BUSES, MUSIC_MIX, ROUTES, routeOf, trackGain } from "./sfx-mix";
 
 // every shipped sample, by name (the glob only lists the files; nothing is loaded)
 const SAMPLES = Object.keys(import.meta.glob("../public/assets/sfx/*.ogg", { query: "?url" })).map((p) => p.replace(/^.*\/|\.ogg$/g, ""));
@@ -42,5 +43,14 @@ describe("sfx mix routing", () => {
     expect(BUSES.bed.gain).toBeLessThan(1);
     expect(BUSES.bed.lowpass).toBeGreaterThanOrEqual(3000);
     expect(BUSES.bed.lowpass).toBeLessThanOrEqual(5000);
+  });
+});
+
+describe("the jukebox", () => {
+  it("plays every track equally loud", () => {
+    for (const t of CONTENT.tracks) {
+      const heard = t.lufs + 20 * Math.log10(trackGain(t.lufs));
+      expect(Math.abs(heard - MUSIC_MIX.even), t.name).toBeLessThan(0.5); // (less than an ear can tell)
+    }
   });
 });
