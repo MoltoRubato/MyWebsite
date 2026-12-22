@@ -15,7 +15,7 @@ import type { Dir, PanelKey, Player } from "../core/types";
 import * as P from "../progress";
 import * as SFX from "../sfx";
 import * as L from "./layout";
-import { FISH, SWEET, cast, formatWeight, step as stepFishing, timeBand, type Fish, type Fishing } from "./fishing";
+import { FISH, SWEET, cast, castTo, formatWeight, step as stepFishing, timeBand, type Fish, type Fishing } from "./fishing";
 import { BOAT, boatSpeed, makeBoat, stepBoat, type Boat, type BoatEnv } from "./boat";
 import type { Push } from "../core/path";
 import { IslandWalk, type Spot as Place } from "./route";
@@ -1304,7 +1304,7 @@ function actionFor(player: Player): Action | null {
   // cast off whichever side has the deeper water
   const rx = -Math.cos(b.heading), rz = Math.sin(b.heading);
   const hr = L.heightAt(b.x + rx * 3.9, b.z + rz * 3.9), hl = L.heightAt(b.x - rx * 3.9, b.z - rz * 3.9);
-  if (Math.min(hr, hl) > -0.3) return null;
+  if (Math.min(hr, hl) > LINE_DEPTH) return null;
   return hr <= hl ? { kind: "fish", dx: rx, dz: rz } : { kind: "fish", dx: -rx, dz: -rz };
 }
 
@@ -1353,10 +1353,7 @@ export function interact(player: Player, host: YardHost): void {
       hud?.run.classList.add("hidden");
       return;
     case "fish":
-      st.walk.heading = Math.atan2(act.dx, act.dz);
-      st.boat.vx = st.boat.vz = 0;
-      st.fishing = cast(st.boat.x, st.boat.z, Math.random, act.dx, act.dz);
-      SFX.play("yard-cast", { volume: 0.5 });
+      throwLine(cast(st.boat.x, st.boat.z, Math.random, act.dx, act.dz), Math.atan2(act.dx, act.dz));
       return;
   }
   const spot = act.spot;
@@ -1365,10 +1362,7 @@ export function interact(player: Player, host: YardHost): void {
       host.goInside();
       break;
     case "fish":
-      st.walk.heading = 0;
-      st.walk.vx = st.walk.vz = 0;
-      st.fishing = cast(player.x / TILE, player.y / TILE, Math.random);
-      SFX.play("yard-cast", { volume: 0.5 });
+      throwLine(cast(player.x / TILE, player.y / TILE, Math.random), 0);
       break;
     case "fire":
     case "roast":
@@ -1418,6 +1412,54 @@ export function interact(player: Player, host: YardHost): void {
       break;
     }
   }
+}
+
+// ---------- a line cast with a click ----------
+// With a line on offer (on the end of the dock, in the canoe at rest) the left button on the water near him is for the
+// line, and it lands where the click was. Water further out is a way to go, as all of it is to the right button.
+
+/** Water this deep takes a line (tiles: the ground under it, against the surface at 0). */
+const LINE_DEPTH = -0.3;
+/** How near him a line lands, and how far out a click still casts one (tiles). */
+const CAST_NEAR = 2.4;
+const CAST_FAR = 5;
+/** The line is out: he turns `heading` to it and holds still. */
+function throwLine(line: Fishing, heading: number): void {
+  st.walk.heading = heading;
+  if (st.aboard) st.boat.vx = st.boat.vz = 0;
+  else st.walk.vx = st.walk.vz = 0;
+  st.fishing = line;
+  SFX.play("yard-cast", { volume: 0.5 });
+}
+/** A line is on offer where he is. */
+export function casts(player: Player): boolean {
+  const act = actionFor(player);
+  return act?.kind === "fish" || (act?.kind === "spot" && act.spot.type === "fish");
+}
+/** Where a line cast at the water at (x, z) lands, or null: none is on offer here, or that is no water in reach of one. */
+function castSpot(player: Player, x: number, z: number): Place | null {
+  if (!casts(player) || L.onDock(x, z) || L.heightAt(x, z) > LINE_DEPTH) return null;
+  const from = st.aboard ? st.boat : here(player);
+  const dx = x - from.x, dz = z - from.z, d = Math.hypot(dx, dz);
+  if (d > CAST_FAR || d < 1e-3) return null;
+  if (d >= CAST_NEAR) return { x, z };
+  // at his feet: the same way, a rod's length out
+  const out = { x: from.x + (dx / d) * CAST_NEAR, z: from.z + (dz / d) * CAST_NEAR };
+  return L.onDock(out.x, out.z) || L.heightAt(out.x, out.z) > LINE_DEPTH ? null : out;
+}
+/** A click on the water at (x, z) would cast a line from where he is. */
+export function castable(player: Player, x: number, z: number): boolean {
+  return !!castSpot(player, x, z);
+}
+/** Cast at the water at (x, z). False: that click is not for a line (it is a way to go). */
+export function castAt(player: Player, x: number, z: number): boolean {
+  const to = castSpot(player, x, z);
+  if (!to) return false;
+  const from = st.aboard ? st.boat : here(player);
+  stopWalk();
+  if (st.cardT > 0) hideCard();
+  throwLine(castTo(to.x, to.z, Math.random), Math.atan2(to.x - from.x, to.z - from.z));
+  return true;
 }
 
 /** Text for the action prompt, or null when there is nothing to do here. */

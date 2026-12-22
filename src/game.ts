@@ -615,11 +615,24 @@ function thingAt(cx: number, cy: number): Pointed | null {
   }
   return best;
 }
+/** The island's ground under a point of the page (tiles). */
+function islandAt(cx: number, cy: number): { x: number; z: number } | null {
+  const sb = stage.getBoundingClientRect();
+  return view3d?.pickYard(cx - sb.left, cy - sb.top) ?? null;
+}
+/** The water under a point of the page takes a line from where he stands. `go`: cast it there. */
+function castAt(cx: number, cy: number, go: boolean): boolean {
+  // (the ground is looked for under the pointer only while a line is on offer)
+  if (!outside || !YARD.casts(player)) return false;
+  const at = islandAt(cx, cy);
+  if (!at || !(go ? YARD.castAt(player, at.x, at.z) : YARD.castable(player, at.x, at.z))) return false;
+  if (go) goalMark.lift();
+  return true;
+}
 /** Send him to the ground under a point of the page. `fresh`: a new order, not one being dragged along. */
 function sendTo(cx: number, cy: number, fresh: boolean): void {
   if (outside) {
-    const sb = stage.getBoundingClientRect();
-    const at = view3d?.pickYard(cx - sb.left, cy - sb.top);
+    const at = islandAt(cx, cy);
     const end = at ? YARD.walkTo(player, at.x, at.z) : null;
     if (!end) return;
     // (on the island's own grain: a texel is a sixteenth of a tile)
@@ -674,6 +687,7 @@ const mouse = bindMouse<Pointed>(stage, {
   same: (a, b) => (inRoom(a) || inRoom(b) ? inRoom(a) && inRoom(b) && sameTarget(a, b) : a === b),
   point: (t) => (pointed = t),
   use: sendToUse,
+  useGround: castAt,
   walk: sendTo,
   turning: () => orbit.drag,
 });

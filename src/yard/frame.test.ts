@@ -188,3 +188,99 @@ describe("swimming, as the view is told about it", () => {
     expect(named.length).toBe(1);
   });
 });
+
+describe("a line cast with a click on the water", () => {
+  /** On the boards at the end of the dock, with no line out and no walk on order. */
+  function standOnTheDock(): void {
+    const s = Y._state();
+    s.aboard = false;
+    s.fishing = null;
+    Y.stopWalk();
+    put(28, 48.9);
+    run(0.3, null);
+    expect(Y.hint(player)).toBe("Cast a line");
+  }
+  const strayed = (from: { x: number; z: number }): number => Math.hypot(at().x - from.x, at().z - from.z);
+
+  it("drops the line where the water was clicked, and he stays on the boards", () => {
+    standOnTheDock();
+    const from = at();
+    expect(Y.castable(player, 29.5, 53)).toBe(true);
+    expect(Y.frame(player, true).fishing).toBeNull(); // (to ask is not to cast)
+    expect(Y.castAt(player, 29.5, 53)).toBe(true);
+    // (the throw takes 0.7 s, and the line can come back in once it has lain 0.4 s)
+    const { f } = run(1.3, null);
+    expect(f.fishing?.phase).toBe("wait");
+    expect(f.fishing?.bobber).toEqual({ x: 29.5, z: 53 });
+    expect(strayed(from)).toBeLessThan(0.05);
+    expect(Y.hint(player)).toBe("Reel in");
+  });
+
+  it("throws it a rod's length out when the click was at his feet", () => {
+    standOnTheDock();
+    const from = at();
+    expect(Y.castAt(player, from.x + 1.4, from.z)).toBe(true);
+    const b = run(1, null).f.fishing!.bobber;
+    expect(b.z).toBeCloseTo(from.z, 5);
+    expect(b.x - from.x).toBeGreaterThan(2);
+    expect(L.heightAt(b.x, b.z)).toBeLessThan(0);
+  });
+
+  it("is for the line alone: a walk that was on order is off", () => {
+    standOnTheDock();
+    const from = at();
+    expect(Y.walkTo(player, 28, 43)).not.toBeNull();
+    expect(Y.castAt(player, 28, 53)).toBe(true);
+    run(1.3, null);
+    // the line is reeled back in: he is still where he cast from
+    Y.interact(player, host);
+    const { f } = run(1.5, null);
+    expect(f.fishing).toBeNull();
+    expect(strayed(from)).toBeLessThan(0.05);
+  });
+
+  it("leaves a click far out, on the boards or on the sand as a way to go", () => {
+    standOnTheDock();
+    for (const [x, z] of [[28, 60], [28, 46], [22.5, 40.2]]) {
+      expect(Y.castable(player, x, z)).toBe(false);
+      expect(Y.castAt(player, x, z)).toBe(false);
+    }
+    expect(Y.frame(player, true).fishing).toBeNull();
+    expect(Y.walkTo(player, 28, 60)).not.toBeNull();
+    Y.stopWalk();
+  });
+
+  it("casts nothing from where no line is on offer", () => {
+    standOnTheDock();
+    put(28, 44);
+    run(0.3, null);
+    expect(Y.hint(player)).not.toBe("Cast a line");
+    expect(L.heightAt(33, 47)).toBeLessThan(-0.5);
+    expect(Y.castable(player, 33, 47)).toBe(false);
+    expect(Y.castAt(player, 33, 47)).toBe(false);
+    expect(Y.frame(player, true).fishing).toBeNull();
+  });
+
+  it("casts from the canoe at rest too, and a point across the lake is still one to paddle for", () => {
+    const s = Y._state();
+    s.aboard = false;
+    s.fishing = null;
+    Y.stopWalk();
+    s.boat.x = 26;
+    s.boat.z = 60;
+    s.boat.heading = 0.7;
+    s.boat.vx = s.boat.vz = s.boat.spin = 0;
+    put(29, 61.5);
+    run(0.3, null);
+    run(3, { x: 26, z: 60 }, { until: () => Y.hint(player) === "Climb into the canoe" });
+    Y.interact(player, host);
+    run(1.5, null);
+    expect(Y.isAboard()).toBe(true);
+    expect(Y.hint(player)).toBe("Cast a line");
+    const to = { x: s.boat.x + 3, z: s.boat.z + 2.5 };
+    expect(Y.castable(player, s.boat.x, s.boat.z + 14)).toBe(false);
+    expect(Y.castAt(player, to.x, to.z)).toBe(true);
+    expect(run(1, null).f.fishing?.bobber).toEqual(to);
+    s.fishing = null;
+  });
+});

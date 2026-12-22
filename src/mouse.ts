@@ -3,11 +3,13 @@
 
    A click on the floor sends the player there, with either
    button; a click on someone or something sends him up to it and
-   uses it. The right button orders on the press and can be held
-   and dragged to lead him along. The left orders when it is let
-   go, since a left drag turns the 3D view. While the pointer is on
-   something to use, the stage says so (the pointer becomes the
-   hand, cursor.ts) and the game marks it.
+   uses it. Where the ground itself is to be used from where he
+   stands (water, with a line to cast), the left button uses it,
+   and the right still sends him. The right button orders on the
+   press and can be held and dragged to lead him along. The left
+   orders when it is let go, since a left drag turns the 3D view.
+   While the pointer is on something to use, the stage says so
+   (the pointer becomes the hand, cursor.ts) and the game marks it.
 
    This is the pointer's side only: what is under it, and what a
    walk or a use is, belong to the game (the host). A finger never
@@ -38,6 +40,8 @@ export interface MouseHost<T> {
   point(t: T | null): void;
   /** Walk up to it and use it. */
   use(t: T): void;
+  /** The ground under this point of the page is to be used from where he stands (water, with a line to cast). `go`: use it. */
+  useGround(x: number, y: number, go: boolean): boolean;
   /** Walk to the ground under this point of the page. `fresh`: a new order, not one being dragged along. */
   walk(x: number, y: number, fresh: boolean): void;
   /** A drag is turning the 3D view. */
@@ -65,7 +69,7 @@ export function bindMouse<T>(stage: HTMLElement, host: MouseHost<T>): { tick(): 
     if (host.shut()) return;
     const t = fresh ? host.thingAt(x, y) : null;
     if (t) host.use(t);
-    else host.walk(x, y, fresh);
+    else if (button !== 0 || !host.useGround(x, y, true)) host.walk(x, y, fresh);
   };
 
   stage.addEventListener("pointerdown", (e) => {
@@ -121,8 +125,9 @@ export function bindMouse<T>(stage: HTMLElement, host: MouseHost<T>): { tick(): 
         pointed = t;
         host.point(t);
       }
-      if (hand !== (!!t || button)) {
-        hand = !!t || button;
+      const usable = !!t || button || (open && host.useGround(at.x, at.y, false));
+      if (hand !== usable) {
+        hand = usable;
         stage.classList.toggle("can-use", hand);
         refreshCursor();
       }
