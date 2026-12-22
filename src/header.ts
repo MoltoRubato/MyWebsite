@@ -4,9 +4,9 @@
    through a global, so the dependency is explicit.
    ============================================================ */
 import { CONTENT as C } from "./content";
-import { pickProject, projectsHTML, wireProjects } from "./projects";
+import { projectsHTML, startConsole, type Console } from "./projects";
 import * as MAP from "./map";
-import { animate, EASE_OUT, prefersReducedMotion } from "./fx";
+import { animate, EASE_OUT, prefersReducedMotion, uiSound } from "./fx";
 import { trophiesHTML as trophiesPanelHTML, wireTrophies } from "./journal";
 import { dismissOverlay, holdOverlay, isOverlayOpen } from "./activities/base";
 import type { GameApi, PanelKey } from "./core/types";
@@ -118,6 +118,10 @@ let openKind: PanelKey | null = null;
 /** What had the keys when the first window opened: they go back to it when the window closes. */
 let opener: HTMLElement | null = null;
 let mapIsOpen = false;
+/** The projects window, while it is the one that is open. */
+let projects: Console | null = null;
+/** How long a window takes to go (ui.css winShut, pjOff), and one frame. */
+const SHUT_MS = 200;
 
 /** The header stays in view over every window: light the control of the one that is open. */
 function syncNav(): void {
@@ -181,6 +185,8 @@ export function openPanel(kind: PanelKey, focus?: string): void {
   const card = panel.querySelector<HTMLElement>(".panel-card")!;
   const from = openKind ? card.offsetHeight : 0;
   const fromWidth = card.offsetWidth;
+  projects?.close();
+  projects = null;
   if (!openKind) {
     const held = document.activeElement;
     opener = held instanceof HTMLElement && held !== document.body && !panel.contains(held) ? held : null;
@@ -196,42 +202,39 @@ export function openPanel(kind: PanelKey, focus?: string): void {
   panelInner.innerHTML = render();
   if (kind === "trophies") wireTrophies(panelInner, updatePanelFade);
   if (kind === "projects") {
-    wireProjects(panelInner, closePanel);
-    pickProject(panelInner, focus ?? C.projects.items[0].id, false);
+    // a cartridge going into its slot is a real thing that happens, so it is heard: the one wooden tick
+    const tick = (delay: number): void => uiSound("ui-tick", { volume: 0.22, delay });
+    projects = startConsole(panelInner, C.projects.items, { first: focus, explore: closePanel, tick });
   }
   requestAnimationFrame(updatePanelFade);
   panel.setAttribute("aria-hidden", "false");
   panel.setAttribute("aria-label", PANEL_KICKER[kind] || "Section");
-  panel.classList.remove("hidden");
+  panel.classList.remove("hidden", "out");
+  scrim.classList.remove("hidden");
   // only now: a hidden panel has no box, so scrolling it does nothing
   panelInner.scrollTop = 0;
   holdScrollBar(card);
-  // the keys go into the window: to the project it was opened for, or else to Close, the first stop in it
-  const called = focus ? panelInner.querySelector<HTMLElement>(`.pj-view[data-id="${focus}"]`) : null;
-  called?.scrollIntoView({ block: "nearest" }); // on a phone it can be further down
-  (called?.querySelector<HTMLElement>(".pj-go") ?? panelClose).focus({ preventScroll: true });
-  scrim.classList.remove("hidden");
-  requestAnimationFrame(() => {
-    panel.classList.add("in");
-    scrim.classList.add("in");
-  });
+  // (the panel has been laid out just above, so the window starts to open on the frame of the click)
+  panel.classList.add("in");
+  scrim.classList.add("in");
+  // the keys go into the window: to the cartridge that is in, or else to Close, the first stop in it
+  (panelInner.querySelector<HTMLElement>('.pj-cart[aria-selected="true"]') ?? panelClose).focus({ preventScroll: true });
   game?.pause(true);
   if (from) {
     const to = card.offsetHeight;
-    if (prefersReducedMotion()) return;
-    // a window of another width (the projects window is wider) comes in afresh: a card that grew sideways would reflow every line on the way
-    if (card.offsetWidth !== fromWidth) animate(card, [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: EASE_OUT });
-    else if (from !== to) animate(card, [{ height: `${from}px` }, { height: `${to}px` }], { duration: 260, easing: EASE_OUT });
+    // a window of another width (the projects window is wider) opens afresh instead (ui.css): a card that grew sideways would reflow every line on the way
+    if (card.offsetWidth === fromWidth && from !== to && !prefersReducedMotion()) animate(card, [{ height: `${from}px` }, { height: `${to}px` }], { duration: 260, easing: EASE_OUT });
   }
 }
 export function closePanel(): void {
   if (!openKind) return;
   openKind = null;
   syncNav();
-  panel.classList.remove("in");
+  panel.classList.replace("in", "out");
   scrim.classList.remove("in");
   panel.setAttribute("aria-hidden", "true");
-  panelInner.querySelectorAll("video").forEach((v) => v.pause());
+  projects?.close();
+  projects = null;
   const back = opener;
   opener = null;
   const held = document.activeElement;
@@ -242,9 +245,10 @@ export function closePanel(): void {
   if (panelHideTimer) clearTimeout(panelHideTimer);
   panelHideTimer = setTimeout(() => {
     panel.classList.add("hidden");
+    panel.classList.remove("out");
     scrim.classList.add("hidden");
     panelHideTimer = null;
-  }, 360);
+  }, SHUT_MS);
   holdOverlay(false);
   game?.pause(isOverlayOpen());
 }
@@ -283,8 +287,8 @@ export function init(g: GameApi): void {
   // rows rise into place as a window opens, and while they rise they reach past the bottom: check again once they land
   panelInner.addEventListener("animationend", updatePanelFade);
   window.addEventListener("resize", updatePanelFade);
-  // fetch the screenshots while the visitor looks around, so the projects window opens with them in place
-  const warm = (): void => C.projects.items.forEach((it) => { new Image().src = it.shot; });
+  // fetch the pictures while the visitor looks around, so the projects window opens with them in place
+  const warm = (): void => C.projects.items.forEach((it) => { new Image().src = it.shot; new Image().src = it.cart; });
   if ("requestIdleCallback" in window) requestIdleCallback(warm, { timeout: 4000 });
   else setTimeout(warm, 2000);
   // a click or tap leaves the keys with the game: a button that kept the focus would
@@ -355,6 +359,6 @@ export function init(g: GameApi): void {
       closePanel();
       closeMap();
       setMenu(false);
-    }
+    } else projects?.key(e);
   });
 }

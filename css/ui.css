@@ -149,7 +149,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   border-image:var(--kit-lcd) 8 10 10 8 fill;background:var(--kit-outline) padding-box;image-rendering:pixelated}
 /* Stage: the same bezel around a game canvas (18px across, 18px down: the
    games' fit() budgets count on it). */
-.px-stage,.wk-left,.rk2 .rk-stage,.pn-stage,.pj-shot{
+.px-stage,.wk-left,.rk2 .rk-stage,.pn-stage,.pj-tv{
   border-style:solid;border-color:transparent;border-width:8px 10px 10px 8px;border-radius:0;box-shadow:none;
   border-image:var(--kit-lcd) 8 10 10 8 fill;background:var(--kit-outline) padding-box;image-rendering:pixelated}
 /* Dark plate: hints and consoles. */
@@ -374,12 +374,15 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 
 /* ---------------- Centered content modal ---------------- */
 /* Under the header, which stays lit: its links go from one window to the next. */
-/* Choreography (header.ts only toggles .in — everything here is CSS):
-     scrim   fades with the card, same family, so they read as one surface
-     card    LEAD — rises 26px on the spring; exit is a short 8px ease-out drop
-     title   letters settle as the card lands
-     rows    SUPPORT — rise 10px in a wave with shrinking gaps (see --sd below)
-   Base rules are the exit; `.in` carries the enter. */
+/* Choreography (header.ts only toggles .in and .out — everything here is CSS).
+   Every window opens like a screen that is switched on: in whole frames, on the
+   2px grid, with nothing between two frames (step-end).
+     scrim     fades with the card, so they read as one surface
+     card      LEAD — opens from a slit across its middle, in five frames
+     title     letters settle as the card lands
+     rows      SUPPORT — rise 10px in a wave with shrinking gaps (see --sd below)
+     projects  the console: it comes up, its cartridge goes in, its screen comes on
+   .in carries the enter and .out the shorter exit. */
 #panelScrim{position:absolute;inset:var(--hd-h) 0 0;z-index:39;background:rgba(8,7,5,.5);opacity:0;
   transition:opacity .17s ease-out;backdrop-filter:blur(3px)}
 #panelScrim.in{opacity:1;transition-duration:.26s}
@@ -389,32 +392,53 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
    to the 2px art grid and takes up the odd pixel of an odd-sized viewport: what
    is left to share out around the card is always even. */
 #panel{--pp:clamp(12px,2.6vh,28px);position:absolute;inset:var(--hd-h) 0 0;z-index:40;display:grid;place-items:center;padding:var(--pp);
-  opacity:0;pointer-events:none;transition:opacity .15s ease-out}
+  opacity:0;pointer-events:none}
 @supports (width:round(down,10px,2px)){
   #panel{--pp:clamp(12px,round(down,2.6vh,2px),28px);
     padding:var(--pp) calc(var(--pp) + mod(100vw,2px)) calc(var(--pp) + mod(100dvh,2px)) var(--pp)}
 }
-#panel.in{opacity:1;pointer-events:auto;transition-duration:.2s}
+#panel:is(.in,.out){opacity:1}
+#panel.in{pointer-events:auto}
 
 .panel-card{position:relative;width:min(620px,100%);min-width:0;--max-h:calc(100dvh - var(--hd-h) - 2*var(--pp));max-height:min(840px,var(--max-h));
   max-height:min(840px,round(down,var(--max-h),2px));
   display:flex;flex-direction:column;
-  transform:translateY(8px) scale(.985);
-  transition:transform .17s var(--motion-ease-out);
   timeline-scope:--panel-scroll}
-#panel.in .panel-card{transform:none;animation:cardRise .54s var(--motion-spring) backwards}
+#panel.in .panel-card{animation:winOpen .2s step-end}
+#panel.out .panel-card{animation:winShut .12s step-end forwards}
 /* text decides the height; round it up to the 2px grid so the frame is a whole
    number of art pixels tall (and the centring above stays on whole pixels) */
 @supports (height:calc-size(auto,size)){
   .panel-card{height:calc-size(auto,round(up,size,2px))}
 }
-@keyframes cardRise{from{transform:translateY(var(--rise-y,26px)) scale(var(--rise-s,.955))}}
-/* The projects window rises 16px and fades in on ease-out, with no spring and no scale: it is wide, and the
-   pictures in it would swim. It leaves the same way, 8px down. The keyframes are the same as above, so going
-   from one window to the next never starts the rise again. */
-#panel[data-kind="projects"]{--rise-y:16px;--rise-s:1}
-#panel[data-kind="projects"] .panel-card{transform:translateY(8px)}
-#panel[data-kind="projects"].in .panel-card{transform:none;animation-duration:.3s;animation-timing-function:var(--motion-ease-out)}
+@keyframes winOpen{0%{clip-path:inset(calc(50% - 4px) 0)}20%{clip-path:inset(38% 0)}40%{clip-path:inset(24% 0)}60%{clip-path:inset(12% 0)}80%{clip-path:inset(4% 0)}}
+@keyframes winShut{0%{clip-path:inset(14% 0)}33%{clip-path:inset(34% 0)}66%{clip-path:inset(calc(50% - 4px) 0)}100%{clip-path:inset(50% 0)}}
+
+/* The console, half a second from the click: the unit comes up in three steps, the cartridge drops into its
+   slot, a line of light crosses the dark screen, the picture opens from it in large pixels and sharpens
+   (src/projects.ts), and the words print. Its name is its own, so going from another window to this one, or back,
+   opens the next one afresh. */
+#panel[data-kind="projects"].in .panel-card{animation:pjUp .12s step-end}
+#panel[data-kind="projects"].out .panel-card{animation:pjOff .18s step-end forwards}
+@keyframes pjUp{0%{transform:translateY(24px)}33%{transform:translateY(16px)}66%{transform:translateY(8px)}}
+@keyframes pjOff{66%{transform:translateY(8px)}83%{transform:translateY(16px)}100%{transform:translateY(16px);opacity:0}}
+.pj-cart[aria-selected="true"]{animation:pjInsert .12s step-end}
+.is-booting .pj-cart[aria-selected="true"]{animation-delay:.1s;animation-fill-mode:backwards}
+@keyframes pjInsert{0%{transform:translateY(-8px)}33%{transform:none}66%{transform:translateY(8px)}}
+.is-booting .pj-deck i{animation:pjLight .2s step-end}
+@keyframes pjLight{0%{background:var(--kit-outline)}}
+.pj-screen::after{content:"";position:absolute;inset:0;background:var(--cream);clip-path:inset(50%);pointer-events:none}
+.is-booting .pj-screen::after{animation:pjBeam .12s .18s step-end}
+@keyframes pjBeam{0%{clip-path:inset(calc(50% - 2px) 40%)}33%{clip-path:inset(calc(50% - 2px) 0)}66%{clip-path:inset(calc(50% - 10px) 0)}}
+.is-booting .pj-pic{animation:pjTube .4s step-end}
+@keyframes pjTube{0%{clip-path:inset(50% 0)}75%{clip-path:inset(32% 0)}84%{clip-path:inset(18% 0)}93%{clip-path:inset(6% 0)}}
+.pj-card.on :is(.pj-name,.pj-kind,.pj-desc){animation:pjPrint .18s steps(6) backwards}
+.is-booting .pj-card.on :is(.pj-name,.pj-kind,.pj-desc){animation-delay:.3s}
+.is-booting :is(.pj-acts,.pj-clip){animation:pjHold .4s step-end}
+@keyframes pjHold{0%{opacity:0}}
+@keyframes pjPrint{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+#panel.out .pj-pic{animation:pjDark .12s step-end forwards}
+@keyframes pjDark{0%{clip-path:inset(24% 0)}33%{clip-path:inset(calc(50% - 4px) 0)}66%{clip-path:inset(calc(50% - 2px) 40%)}100%{clip-path:inset(50%)}}
 
 .panel-close{top:0;right:0}
 
@@ -546,120 +570,130 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 .xp-desc{margin:0;font-size:14.5px;line-height:22px;color:var(--ui-ink-soft);max-width:56ch}
 
 /* ===== Projects ===== */
-/* One project large, a list of all four beside it, and its words and buttons under both (src/projects.ts).
-   The picture takes the room there is: --pw is its width, held by the window's width and by its height (16:10),
-   and the window is as wide as the picture and the list. --words is the height of what stands under them,
-   --list the list's width, and --more the height the list needs where it stands under the picture instead.
+/* A game console (src/projects.ts): the screen, the words and buttons beside it, and under both the shelf of
+   four cartridges.
+   The screen takes the room there is: --pw is its width, held by the window's width and by its height (16:10),
+   and the window is as wide as the screen and the words. --rest is the height of all the rest.
    Every size is a whole number of art pixels (2px), so no frame lands on half a pixel. */
-#panel[data-kind="projects"]{--list:292px;--thumb:100px;--gap:16px;--words:94px;--more:0px;
-  --room-w:calc(100vw - 2*var(--pp) - 90px - var(--gap) - var(--list));   /* 90: the window's frame and padding, the picture's frame */
-  --room-h:calc(100dvh - var(--hd-h) - 2*var(--pp) - 144px - var(--words) - var(--more));   /* 144: the same, and the title */
-  --pw:clamp(300px,min(var(--room-w),1.6*var(--room-h)),1200px);--ph:calc(var(--pw)/1.6)}
+#panel[data-kind="projects"]{--info:264px;--rest:276px;--pmax:688px;
+  --room-w:calc(100vw - 2*var(--pp) - 90px - var(--info));   /* 90: the window's frame and padding, the screen's frame */
+  --room-h:calc(100dvh - var(--hd-h) - 2*var(--pp) - var(--rest));
+  --pw:clamp(256px,min(var(--room-w),1.6*var(--room-h)),var(--pmax));--ph:calc(var(--pw)/1.6)}
 @supports (width:round(down,10px,2px)){
-  /* with its 18px frame the picture is a multiple of 8, so a quarter of it (a place in the list) is whole art pixels too */
-  #panel[data-kind="projects"]{--pw:calc(round(down,clamp(300px,min(var(--room-w),1.6*var(--room-h)),1200px) + 18px,8px) - 18px);
-    --ph:calc(round(down,var(--pw)/1.6 + 18px,8px) - 18px)}
+  #panel[data-kind="projects"]{--pw:round(down,clamp(256px,min(var(--room-w),1.6*var(--room-h)),var(--pmax)),16px)}
 }
-@media (min-width:1280px) and (min-height:780px){
-  #panel[data-kind="projects"]{--list:324px;--thumb:132px;--words:70px}
-}
-@media (min-width:1700px) and (min-height:1000px){
-  #panel[data-kind="projects"]{--list:400px;--thumb:196px}
-}
-#panel[data-kind="projects"] .panel-card{width:calc(var(--pw) + 90px + var(--gap) + var(--list));
+@media (min-width:1700px) and (min-height:1000px){#panel[data-kind="projects"]{--info:296px;--pmax:800px}}
+@media (min-width:900px) and (min-height:860px){#panel[data-kind="projects"]{--rest:308px;--label:76px}} /* room for the pictures on the cartridges */
+#panel[data-kind="projects"] .panel-card{width:calc(var(--pw) + 90px + var(--info));
   max-height:var(--max-h);max-height:round(down,var(--max-h),2px)}
-.pj{--at:0;display:grid;grid-template-columns:calc(var(--pw) + 18px) var(--list);column-gap:var(--gap)}
-/* the four stand in one place, so the window has one size whichever shows */
-.pj-views{grid-area:1/1/2/3;display:grid}
-.pj-view{grid-area:1/1;position:relative;display:grid;grid-template-rows:auto 1fr;visibility:hidden;transition:visibility 0s .36s}
-.pj-view.on{visibility:visible;transition-delay:0s}
-/* The pictures are one strip behind one frame: the one picked slides in from its side of the list as the last
-   one leaves. The frames have no field of their own (one lies under all four), so the strip is seen through them. */
-.pj-views::before{content:"";grid-area:1/1;width:calc(var(--pw) + 10px);height:calc(var(--ph) + 10px);margin:4px;background:var(--kit-outline)}
-.pj-shot{box-sizing:border-box;width:calc(var(--pw) + 18px);overflow:hidden;border-image:var(--kit-lcd) 8 10 10 8;background:none}
-.pj-film{position:relative;height:var(--ph);transform:translateY(100%);transition:transform .36s var(--motion-ease-drawer)}
-.pj-view.before .pj-film{transform:translateY(-100%)}
-.pj-view.on .pj-film{transform:none}
-.pj-film :is(img,video){display:block;width:100%;height:100%;object-fit:cover}
-/* the clip covers its own first frame, so it comes in at once, and fades back to it at the end */
-.pj-film video{position:absolute;inset:0;opacity:0;transition:opacity .3s ease-out}
-.pj-film video.on{opacity:1;transition:none}
-/* the words: the old ones are gone before the new ones are read */
-.pj-cap{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:24px;align-content:start;padding-top:14px;
-  opacity:0;transition:opacity .08s ease-out}
-.pj-view.on .pj-cap{opacity:1;transition:opacity .2s ease-out .08s}
-.pj-name{margin:0;font-size:24px;line-height:28px;color:var(--ui-ink)}
-.pj-desc{grid-column:1;margin:4px 0 0;font-size:17px;line-height:24px;color:var(--ui-ink);text-wrap:pretty}
-.pj-acts{grid-area:1/2/3/3;display:flex;flex-direction:row-reverse;gap:8px;align-self:start}
+.pj{position:relative;display:grid;row-gap:12px;grid-template:"tv bar" calc(var(--ph) + 18px) "shelf shelf" auto/calc(var(--pw) + 18px) minmax(0,1fr)}
+
+/* the screen */
+.pj-tv{grid-area:tv;box-sizing:border-box;width:calc(var(--pw) + 18px);height:calc(var(--ph) + 18px)}
+.pj-screen{position:relative;height:100%;overflow:hidden;background:var(--kit-outline)}
+.pj-pic{position:absolute;inset:0;touch-action:pan-y}
+.pj-pic>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pj-still{visibility:hidden}
+.pj-still.on{visibility:visible}
+.pj-pic video{opacity:0}
+.pj-pic video.on{opacity:1}
+.pj-mosaic{image-rendering:pixelated}
+.pj-mosaic[hidden]{display:none}
+@media (hover:hover) and (pointer:fine){.pj-pic{cursor:pointer}}
+
+/* stop the clip, or see it again */
+.pj-clip{grid-area:bar;place-self:end;z-index:1;display:grid;place-items:center;width:44px;height:48px;padding:0}
+
+/* the words and buttons: the four stand in one place, so the window keeps its size whichever shows */
+.pj-bar{grid-area:bar;display:grid;padding-left:24px}
+.pj-card{grid-area:1/1;visibility:hidden;display:grid;row-gap:12px;align-content:start}
+.pj-card.on{visibility:visible}
+.pj-name{margin:0;font-size:26px;line-height:32px;color:var(--ui-ink)}
+.pj-kind{justify-self:start;margin:-6px 0 0;padding:2px 8px;font-size:15px;line-height:18px;color:var(--ui-ink)}
+.pj-desc{margin:0;font-size:17px;line-height:24px;color:var(--ui-ink);text-wrap:pretty}
+.pj-desc span{white-space:nowrap}
+.pj-acts{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:4px}
 .pj-acts .px-btn{display:inline-flex;align-items:center;gap:6px;height:46px;padding:0 14px 0 10px;
   font-size:17px;line-height:22px;font-weight:600;text-decoration:none;white-space:nowrap}
 @supports (width:calc-size(max-content,size)){
-  .pj-acts .px-btn{width:calc-size(max-content,round(up,size,2px))}
+  .pj-acts .px-btn,.pj-kind{width:calc-size(max-content,round(up,size,2px))}
 }
-/* the picture is the main button too */
-.pj-go::after{content:"";position:absolute;left:0;top:0;width:calc(var(--pw) + 18px);height:calc(var(--ph) + 18px)}
+.pj-acts .pj-back{display:none}
 
-/* the list: four rows as tall as the picture, and one lit card that slides to the row that is picked */
-.pj-tabs{grid-area:1/2;position:relative;z-index:1;list-style:none;margin:0;padding:0;height:calc(var(--ph) + 18px);
-  display:grid;grid-template-rows:repeat(4,minmax(0,1fr))}
-.pj-tab{position:relative;z-index:1;box-sizing:border-box;width:100%;height:100%;padding:0 12px;
-  display:flex;align-items:center;gap:12px;text-align:left;color:var(--ui-ink)}
-.pj-thumb{flex:none;box-sizing:border-box;width:var(--thumb);height:calc((var(--thumb) - 4px)/1.6 + 4px);
-  border:2px solid transparent;border-image:var(--kit-chip) 2 fill;image-rendering:pixelated}
-.pj-thumb img{display:block;width:100%;height:100%;object-fit:cover}
-.pj-label{min-width:0}
-.pj-tab-name{display:block;font-size:18px;line-height:22px}
-.pj-kind{display:block;margin-top:2px;font-size:15px;line-height:20px;color:var(--ui-ink-soft)}
-.pj-mark{position:absolute;left:0;top:0;width:100%;height:25%;transform:translateY(calc(var(--at)*100%));
-  transition:transform .36s var(--motion-ease-drawer);
-  box-sizing:border-box;border:8px solid transparent;border-image:var(--kit-card) 8 fill;image-rendering:pixelated}
-.pj-tab::before{content:"";position:absolute;inset:4px;z-index:-1;background:var(--fill);transition:--fill .12s ease-out}
-.pj-tab:focus-visible{outline-offset:-6px}
+/* The shelf: four cartridges that stand in a deck. The one on the screen is pushed down into its slot and its
+   light is on; one under the pointer comes up a little. */
+.pj-shelf{grid-area:shelf;position:relative;overflow:hidden;padding-top:4px}
+.pj-carts,.pj-deck{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:12px;padding:0 10px}
+.pj-cart{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;box-sizing:border-box;height:calc(var(--label,44px) + 60px);padding:4px 0 0;border:solid transparent;border-width:8px 8px 0;
+  border-image:var(--kit-tab-off) 8 8 0 fill;image-rendering:pixelated;color:var(--ui-ink);transition:transform .09s steps(2)}
+.pj-label{box-sizing:border-box;height:var(--label,44px);border:2px solid var(--kit-brown);background:var(--kit-outline) 50% 50%/288px 112px no-repeat;image-rendering:pixelated}
+.pj-cart-name{margin-top:2px;font-size:16px;line-height:18px;text-align:center}
+.pj-cart[aria-selected="true"]{border-image-source:var(--kit-tab-on);transform:translateY(10px)}
+.pj-cart:focus-visible{outline:none}
+.pj-cart:focus-visible .pj-label{outline:4px solid var(--ui-ink)}
 @media (hover:hover) and (pointer:fine){
-  .pj-tab:not([aria-current]):hover::before{--fill:color-mix(in srgb,var(--kit-cream) 60%,transparent)}
+  .pj-cart[aria-selected="false"]:hover{border-image-source:var(--kit-tab-hover);transform:translateY(-4px)}
 }
-.pj.is-still :is(.pj-view,.pj-film,.pj-cap,.pj-mark){transition:none}
+.pj-deck{position:relative;box-sizing:border-box;height:28px;margin-top:-16px;padding:0 2px;align-items:center;justify-items:center;
+  border:8px solid transparent;border-image:var(--kit-dark) 8 fill;image-rendering:pixelated}
+.pj-deck i{width:12px;height:4px;background:var(--kit-outline)}
+.pj-deck i.on{background:#9fd23c}
 
-/* too narrow for the two side by side: the list goes under the picture's words, four across */
-@media (min-width:561px) and (max-width:899px) and (min-height:520px){
-  #panel[data-kind="projects"]{--words:118px;--more:146px;--room-w:calc(100vw - 2*var(--pp) - 90px)}
-  #panel[data-kind="projects"] .panel-card{width:calc(var(--pw) + 90px)}
-  .pj{grid-template-columns:minmax(0,1fr);row-gap:12px}
-  .pj-views{grid-area:1/1}
-  .pj-cap{align-items:center}
-  .pj-desc{grid-column:1/3}
-  .pj-acts{grid-area:1/2}
-  .pj-tabs{grid-area:2/1;height:auto;grid-template:auto/repeat(4,minmax(0,1fr))}
-  .pj-tab{flex-direction:column;align-items:stretch;gap:6px;padding:10px 10px 8px}
-  .pj-thumb{width:auto;height:auto;aspect-ratio:16/10}
-  .pj-label{margin:0 -8px;text-align:center}
-  .pj-tab-name{font-size:16px;line-height:20px}
-  .pj-kind{display:none}
-  .pj-mark{width:25%;height:100%;transform:translateX(calc(var(--at)*100%))}
+/* The real site, in the screen: the screen grows over the words and the shelf, so the game has the whole console
+   and the window keeps its size. The two buttons go up beside the title. */
+.pj-live{position:absolute;inset:0;background:var(--kit-outline)}
+.pj-live:empty{display:none}
+.pj-live iframe{display:block;width:100%;height:100%;border:0;opacity:0;transform-origin:0 0}
+.pj-wait{position:absolute;inset:0;display:grid;place-content:center;gap:12px;justify-items:center;font-size:20px;line-height:24px;color:var(--cream)}
+.pj-wait .px-meter{width:160px}
+.pj-wait .px-meter i{width:37px;animation:pjWait 1.6s steps(8) infinite alternate}
+@keyframes pjWait{to{transform:translateX(111px)}}
+.pj[data-live="on"] .pj-live iframe{opacity:1;animation:pjLive .18s step-end}
+@keyframes pjLive{0%{clip-path:inset(42% 0)}33%{clip-path:inset(24% 0)}66%{clip-path:inset(8% 0)}}
+.pj[data-live="on"] .pj-wait{display:none}
+.pj:not([data-live="off"]) .pj-tv{position:absolute;inset:0;grid-area:1/1/-1/-1;z-index:2;width:auto;height:auto;animation:pjGrow .12s step-end}
+@keyframes pjGrow{0%{clip-path:inset(0 28% 22% 0)}33%{clip-path:inset(0 18% 14% 0)}66%{clip-path:inset(0 8% 6% 0)}}
+.pj:not([data-live="off"]) :is(.pj-clip,.pj-shelf,.pj-name,.pj-kind,.pj-desc){visibility:hidden;transition:visibility 0s .12s}
+.pj:not([data-live="off"]) .pj-acts{position:absolute;right:44px;top:-54px;z-index:2;flex-direction:row;margin:0}
+.pj:not([data-live="off"]) .pj-acts .pj-go{display:none}
+.pj:not([data-live="off"]) .pj-acts .pj-back{display:inline-flex}
+/* the frame has the mouse and a pointer of its own: the site's (src/cursor.ts) would stand still at its edge */
+body:has(.pj-live iframe:hover) #pxCursor{visibility:hidden}
+
+/* a narrow window: the words under the screen */
+@media (max-width:899px),(max-height:519px){
+  #panel[data-kind="projects"]{--info:0px;--rest:400px}
+  .pj{grid-template:"tv" calc(var(--ph) + 18px) "bar" auto "shelf" auto/minmax(0,1fr)}
+  .pj-clip{grid-area:tv;margin:0 16px 14px 0}
+  .pj-bar{padding-left:0}
+  .pj-card{grid-template-columns:auto minmax(0,1fr);column-gap:12px;row-gap:8px}
+  .pj-kind{align-self:center;margin:0}
+  .pj-desc,.pj-acts{grid-column:1/3}
+  .pj-acts{flex-direction:row}
+  .pj:not([data-live="off"]) .pj-card{padding-bottom:58px} /* the place of the buttons that went up */
 }
-/* a phone: no list, the four projects one under the other, each with its own picture */
-@media (max-width:560px),(max-height:519px){
-  #panel[data-kind="projects"] .panel-card{width:min(760px,100%)}
-  .pj{display:block}
-  .pj-tabs,.pj-views::before{display:none}
-  .pj-views{row-gap:28px}
-  .pj-view,.pj-view.on{grid-area:auto;visibility:visible;container-type:inline-size}
-  .pj-view > *{--pw:calc(100cqi - 18px);--ph:calc(var(--pw)/1.6)}
-  .pj-shot{background:var(--kit-outline) padding-box}
-  .pj-film,.pj-view.before .pj-film{transform:none}
-  .pj-cap,.pj-view.on .pj-cap{display:block;padding-top:10px;opacity:1}
-  .pj-acts{flex-flow:row wrap;margin-top:10px}
-}
-/* the same phone on its side: the words beside each picture */
-@media (min-width:561px) and (max-height:519px){
-  .pj-view{grid-template:auto/minmax(0,1fr) minmax(0,1fr);column-gap:16px}
-  .pj-view > *{--pw:calc(50cqi - 26px)}
-  .pj-cap,.pj-view.on .pj-cap{padding-top:4px}
+/* a phone (SMALL in src/projects.ts): the site opens in a tab of its own, not in a screen this small */
+@media (max-width:700px),(max-height:519px){
+  #panel[data-kind="projects"] .panel-card{width:min(760px,100%);height:auto;height:calc-size(auto,round(up,size,2px))}
+  #panelInner:has(.pj){container-type:inline-size}
+  .pj{--pw:calc(100cqi - 18px);--ph:calc(var(--pw)/1.6)}
+  .pj-acts .pj-go[data-play]{display:none}
+  .pj-go[data-play]~.pj-out{--b-up:var(--kit-btn-gold);--b-hover:var(--kit-btn-gold-hover);--b-down:var(--kit-btn-gold-down)}
+  .pj-carts,.pj-deck{column-gap:6px}
+  .pj-carts{padding:0 4px}
+  .pj-deck{padding:0}
+  .pj-cart{border-inline-width:6px}
+  .pj-cart-name{margin-inline:-6px;font-size:12px;line-height:16px}
 }
 @supports (width:round(down,10px,2px)){
-  @media (max-width:560px),(max-height:519px){
-    .pj-view > *{--ph:round(down,calc(var(--pw)/1.6),2px)}
-  }
+  @media (max-width:700px),(max-height:519px){.pj{--ph:round(down,calc(var(--pw)/1.6),2px)}}
+}
+@media (max-width:560px){.pj-cart{height:calc(var(--label,44px) + 74px)}} /* the longest name takes two lines */
+/* a tall phone has room for the whole picture on a cartridge */
+@media (max-width:700px) and (min-height:740px){.pj{--label:96px}}
+/* the same phone on its side: the words beside the screen */
+@media (min-width:561px) and (max-height:519px){
+  .pj{--pw:calc(50cqi - 26px);grid-template:"tv bar" auto "shelf shelf" auto/calc(var(--pw) + 18px) minmax(0,1fr);column-gap:16px}
 }
 /* text for screen readers only */
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
@@ -728,9 +762,6 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   .xp-row{gap:12px}
   /* Mobile headings wrap between words, never between animated letters. */
   .pn-title .ltr,.ab-name .ltr,.xp-role .ltr{display:inline}
-  /* the pictures span the sheet, so the close button gets a strip of its own: no picture slides under it */
-  #panel[data-kind="projects"] #panelInner{margin-top:36px;padding-top:0}
-  #panel[data-kind="projects"] .panel-card::before{top:36px}
 }
 @media(max-width:430px){
   .ab-hero{flex-direction:column;align-items:flex-start;gap:14px}
@@ -1040,8 +1071,12 @@ body.touch #toasts{bottom:150px} /* clear the action button */
    Collapse every choreography above: no travel, no stagger, no bounce. Short
    opacity fades stay so things still arrive rather than blink. */
 @media (prefers-reduced-motion:reduce){
-  #dialogue,#dialogue.in,.panel-card,#panel.in .panel-card,#panel[data-kind="projects"] .panel-card{
-    transform:none;animation:none !important;transition:opacity .15s ease-out}
+  #dialogue,#dialogue.in{transform:none;animation:none !important;transition:opacity .15s ease-out}
+  /* the windows: a plain fade, and in the console the pictures and words change at once */
+  #panel{transition:opacity .15s ease-out}
+  #panel.out{opacity:0}
+  .panel-card,.pj *,.pj *::after{animation:none !important}
+  .pj-cart{transition:none}
   #activityInner,#activity.in #activityInner{transform:translateY(0);animation:none !important;transition:none}
   :where(#activity.opening) :where(#activityInner > * > *){animation:none}
   .dlg-portrait.bump,.dlg-portrait.bump #dlgPortrait,.dlg-next.show,.dlg-choices,.dlg-choice,
@@ -1054,7 +1089,6 @@ body.touch #toasts{bottom:150px} /* clear the action button */
   #hint,#lookHint,#moveHint{transition:opacity .15s ease-out}
   #lookHint .hint-key{animation:none}
   body:not(.touch) #hint:not(.hidden)~#lookHint:not(.hidden){bottom:86px}
-  .pj-view,.pj-film,.pj-mark{transition:none}   /* the pictures change places at once; the words still fade */
   body:not(.touch) #hint:not(.hidden)~#moveHint:not(.hidden){translate:0 -52px;transition:opacity .15s ease-out}
   .toast,.toast.in{transform:none;transition:opacity .2s ease-out}
   .toast.in .toast-ic{animation:none}

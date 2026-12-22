@@ -190,19 +190,23 @@ export interface ProjectItem {
   /** One lowercase word: how a character or a doorway names the project it opens the window on. */
   id: string;
   h: string;
-  /** What it is, in two or three words, for the list. */
+  /** What it is, in two to four words, beside its name. */
   kind: string;
   /** What the visitor does or sees. */
   p: string;
-  /** A 1280x800 picture at assets/projects/<id>.webp, and what it shows. */
+  /** A picture at assets/projects/<id>.webp, as large as the clip, and what it shows. */
   shot: string;
   shotAlt: string;
   /** A few silent seconds of it (WebM) that start on that picture. */
   clip: string;
+  /** The small pixel picture on its cartridge. */
+  cart: string;
   /** The main button's label. */
   cta: string;
-  /** Where it runs. This site has none: its button goes back to the world. */
+  /** Where it runs. The main button starts it inside the screen. This site has none: its button goes back to the world. */
   link?: string;
+  /** The label of the button that opens `link` in a tab of its own. */
+  open?: string;
   /** Its public repo. */
   source?: string;
 }
