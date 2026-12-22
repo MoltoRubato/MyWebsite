@@ -381,7 +381,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
      card      LEAD — opens from a slit across its middle, in five frames
      title     letters settle as the card lands
      rows      SUPPORT — rise 10px in a wave with shrinking gaps (see --sd below)
-     projects  the console: it comes up, its cartridge goes in, its screen comes on
+     projects  the console: it opens, its cartridge goes in, its screen comes on
    .in carries the enter and .out the shorter exit. */
 #panelScrim{position:absolute;inset:var(--hd-h) 0 0;z-index:39;background:rgba(8,7,5,.5);opacity:0;
   transition:opacity .17s ease-out;backdrop-filter:blur(3px)}
@@ -414,18 +414,18 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 @keyframes winOpen{0%{clip-path:inset(calc(50% - 4px) 0)}20%{clip-path:inset(38% 0)}40%{clip-path:inset(24% 0)}60%{clip-path:inset(12% 0)}80%{clip-path:inset(4% 0)}}
 @keyframes winShut{0%{clip-path:inset(14% 0)}33%{clip-path:inset(34% 0)}66%{clip-path:inset(calc(50% - 4px) 0)}100%{clip-path:inset(50% 0)}}
 
-/* The console, half a second from the click: the unit comes up in three steps, the cartridge drops into its
+/* The console, half a second from the click: the unit opens from a line in six frames, the cartridge drops into its
    slot, a line of light crosses the dark screen, the picture opens from it in large pixels and sharpens
    (src/projects.ts), and the words print. Its name is its own, so going from another window to this one, or back,
    opens the next one afresh. */
-#panel[data-kind="projects"].in .panel-card{animation:pjUp .12s step-end}
-#panel[data-kind="projects"].out .panel-card{animation:pjOff .18s step-end forwards}
-@keyframes pjUp{0%{transform:translateY(24px)}33%{transform:translateY(16px)}66%{transform:translateY(8px)}}
-@keyframes pjOff{66%{transform:translateY(8px)}83%{transform:translateY(16px)}100%{transform:translateY(16px);opacity:0}}
+#panel[data-kind="projects"].in .panel-card{animation:pjOpen .2s step-end}
+#panel[data-kind="projects"].out .panel-card{animation:pjOff .2s step-end forwards}
+@keyframes pjOpen{0%{clip-path:inset(calc(50% - 4px) 36%)}17%{clip-path:inset(calc(50% - 4px) 0)}34%{clip-path:inset(36% 0)}50%{clip-path:inset(22% 0)}67%{clip-path:inset(10% 0)}84%{clip-path:inset(4% 0)}}
+@keyframes pjOff{40%{clip-path:inset(16% 0)}58%{clip-path:inset(36% 0)}76%{clip-path:inset(calc(50% - 4px) 0)}100%{clip-path:inset(50%)}}
 .pj-cart[aria-selected="true"]{animation:pjInsert .12s step-end}
-.is-booting .pj-cart[aria-selected="true"]{animation-delay:.1s;animation-fill-mode:backwards}
+.is-booting .pj-cart[aria-selected="true"]{animation-delay:.16s;animation-fill-mode:backwards}
 @keyframes pjInsert{0%{transform:translateY(-8px)}33%{transform:none}66%{transform:translateY(8px)}}
-.is-booting .pj-deck i{animation:pjLight .2s step-end}
+.is-booting .pj-deck i{animation:pjLight .28s step-end}
 @keyframes pjLight{0%{background:var(--kit-outline)}}
 .pj-screen::after{content:"";position:absolute;inset:0;background:var(--cream);clip-path:inset(50%);pointer-events:none}
 .is-booting .pj-screen::after{animation:pjBeam .12s .18s step-end}
@@ -437,7 +437,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 .is-booting :is(.pj-acts,.pj-clip){animation:pjHold .4s step-end}
 @keyframes pjHold{0%{opacity:0}}
 @keyframes pjPrint{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
-#panel.out .pj-pic{animation:pjDark .12s step-end forwards}
+#panel.out .pj-pic{animation:pjDark .08s step-end forwards}
 @keyframes pjDark{0%{clip-path:inset(24% 0)}33%{clip-path:inset(calc(50% - 4px) 0)}66%{clip-path:inset(calc(50% - 2px) 40%)}100%{clip-path:inset(50%)}}
 
 .panel-close{top:0;right:0}

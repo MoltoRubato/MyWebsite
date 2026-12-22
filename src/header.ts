@@ -121,7 +121,7 @@ let mapIsOpen = false;
 /** The projects window, while it is the one that is open. */
 let projects: Console | null = null;
 /** How long a window takes to go (ui.css winShut, pjOff), and one frame. */
-const SHUT_MS = 200;
+const SHUT_MS = 220;
 
 /** The header stays in view over every window: light the control of the one that is open. */
 function syncNav(): void {
