@@ -788,8 +788,9 @@ body.touch #touch{display:block}
 /* its place is kept while the bar fills: shown only at READY, it pushed the title and the bar up 81px in one frame */
 .load-enter.hidden{display:inline-block !important;visibility:hidden;opacity:0;animation:none}
 @keyframes enterPulse{0%,100%{translate:0 0}50%{translate:0 -2px}}
-/* how to play, in keys and the mouse: one row of a fixed height, so the card is the same size with it or without */
-.load-controls{margin-top:22px;height:24px;display:flex;justify-content:center;align-items:center;gap:22px;
+/* how to play, in keys and the mouse: one row of a fixed height, so the card is the same size with it or without
+   (and the size it was when this was a line of words: 19 + 24 is that line's 26 + 17) */
+.load-controls{margin-top:19px;height:24px;display:flex;justify-content:center;align-items:center;gap:22px;
   font-size:14px;line-height:24px;letter-spacing:1px;color:#9fb0c9;white-space:nowrap}
 .lc-part{display:flex;align-items:center;gap:8px}
 /* (a touch screen has neither: the row keeps its place and shows nothing) */
