@@ -154,6 +154,7 @@ function showReady(): void {
   setFill(1);
   statusEl.textContent = "READY";
   enterBtn.classList.remove("hidden");
+  HEADER.rehearse();
 }
 
 // status flavor text

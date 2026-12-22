@@ -5,23 +5,24 @@
    and the picture on the screen breaks into large pixels, changes at
    the coarsest step and sharpens again. Then the screen plays a few
    seconds of the real thing, once.
-   The main button starts the real site inside the screen, which grows
-   over the words and the shelf until Back. On a phone
-   the screen is too small for that, so there the site opens in a tab
-   of its own. This site is one of the four: the visitor is in it
-   already, so its main button closes the window.
+   The main button starts the real site: the picture on the screen grows
+   until it fills the browser window under the header, and the site comes
+   up in its place at its true size (never drawn smaller, which blurs it).
+   Back is the same way in reverse. A browser window too small for that
+   opens the site in a tab of its own. This site is one of the four: the
+   visitor is in it already, so its main button closes the window.
    Kept apart from header.ts (which reaches into the page as it
    loads) so the tests can render a project. What the console does is
-   decided by a few plain functions, step(), turnTo() and nextPicture();
-   the rest puts their answer on the page.
+   decided by a few plain functions, step(), turnTo(), nextPicture() and
+   flight(); the rest puts their answer on the page.
    ============================================================ */
 import type { ProjectItem } from "./core/types";
 
 const EXT = 'target="_blank" rel="noopener"';
 const icon = (name: string): string => `<i class="px-ic ic-${name}" aria-hidden="true"></i>`;
 
-/** Too small a screen for a game inside the screen. The same line as in ui.css (Projects, "a phone"). */
-export const SMALL = "(max-width:700px),(max-height:519px)";
+/** Too small a browser window for a real site at its true size. The same line as in ui.css (Projects, "a tab of its own"). */
+export const SMALL = "(max-width:999px),(max-height:599px)";
 
 /* ---------------- what the console does ---------------- */
 
@@ -67,8 +68,8 @@ export interface Picture {
   /** 0 is sharp, COLS.length the coarsest. */
   level: number;
 }
-/** The pixels across the picture at each level above 0. The picture is 16:10, so the rows come out whole. */
-export const COLS = [160, 80, 40, 16];
+/** The pixels across the picture at each level above 0, close enough together to run as one movement. The picture is 16:10, so the rows come out whole. */
+export const COLS = [240, 160, 112, 80, 56, 40, 24, 16];
 
 /** Set out for another project's picture. A visitor who asks for less motion has it at once. */
 export function turnTo(p: Picture, to: number, lessMotion: boolean): Picture {
@@ -80,6 +81,33 @@ export function nextPicture(p: Picture): Picture {
   if (p.level < COLS.length) return { ...p, level: p.level + 1 };
   return { ...p, on: p.to };
 }
+
+/** A place on the page, in px. */
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/**
+ * The way of the screen from one place to another, for the two boxes it is made of. The outer box is the screen,
+ * the inner one is what it shows: the screen changes its shape on the way, and what it shows must not, so the inner
+ * box takes back the stretch and always covers the screen. Both move with transforms alone, from and to any place
+ * (a Back halfway starts from there). `full` is the place where the boxes stand without a transform.
+ */
+export function flight(from: Rect, to: Rect, full: Rect): { screen: string[]; shown: string[] } {
+  const cover = (w: number, h: number): number => Math.max(w / 1.6, h); // the height of a 16:10 picture that covers it
+  const screen: string[] = [], shown: string[] = [];
+  for (let n = 0; n <= FLIGHT_STEPS; n++) {
+    const at = (k: keyof Rect): number => from[k] + ((to[k] - from[k]) * n) / FLIGHT_STEPS;
+    const sx = at("w") / full.w, sy = at("h") / full.h, k = cover(at("w"), at("h")) / cover(full.w, full.h);
+    screen.push(`translate(${at("x") - full.x}px,${at("y") - full.y}px) scale(${sx},${sy})`);
+    shown.push(`scale(${k / sx},${k / sy})`);
+  }
+  return { screen, shown };
+}
+/** Points along the way. Between two of them the browser draws a straight line, which is not to be seen at this many. */
+const FLIGHT_STEPS = 24;
 
 /* ---------------- how it looks ---------------- */
 
@@ -103,7 +131,7 @@ export function projectHTML(it: ProjectItem): string {
           <h3 class="pj-name">${it.h}</h3>
           <p class="pj-kind px-chip">${it.kind}</p>
           <p class="pj-desc">${it.p.replace(/\S+-\S+/g, "<span>$&</span>")}</p>
-          <div class="pj-acts">${mainButton(it)}<button type="button" class="pj-back px-btn gold" data-back>${icon("left")}<span>Back</span></button>${outLink(it)}</div>
+          <div class="pj-acts">${mainButton(it)}${outLink(it)}</div>
         </div>`;
 }
 
@@ -118,14 +146,13 @@ function cartHTML(it: ProjectItem): string {
 /** The shelf comes before the words, so that Tab goes from the cartridge that was picked to its main button. */
 export function projectsHTML(items: ProjectItem[]): string {
   return `
-      <div class="pj is-booting" data-live="off">
+      <div class="pj">
         <div class="pj-tv">
           <div class="pj-screen">
             <div class="pj-pic">
               ${items.map((it) => `<img class="pj-still" src="${it.shot}" alt="${it.shotAlt}" width="1440" height="900" decoding="async" draggable="false">`).join("")}
               <canvas class="pj-mosaic" aria-hidden="true" hidden></canvas>
             </div>
-            <div class="pj-live"></div>
           </div>
         </div>
         <div class="pj-shelf">
@@ -137,21 +164,33 @@ export function projectsHTML(items: ProjectItem[]): string {
       </div>`;
 }
 
-/** What stands in the screen over the picture: the real site and, until it is there, the wait for it. Nothing at all when it is off. */
+/** The real site over the whole browser window under the header: the ways out in a bar above it, and its picture behind it until it is there. Nothing at all when it is off. */
 export function liveHTML(s: ConsoleState, items: ProjectItem[]): string {
   const it = items[s.at];
   if (s.live === "off" || !it.link) return "";
-  return `<iframe src="${it.link}" title="${it.h}" allow="camera; microphone; accelerometer; gyroscope; fullscreen; autoplay; gamepad; encrypted-media"></iframe>
-          <div class="pj-wait" role="status"><span>Loading ${it.h}</span><span class="px-meter"><i></i></span></div>`;
+  return `
+      <div class="pj-case px-window"></div>
+      <div class="pj-strip">
+        <button type="button" class="px-btn gold" data-back>${icon("left")}<span>Back</span></button>
+        <span class="pj-live-name">${it.h}</span>
+        ${outLink(it)}
+        <button type="button" class="panel-close" aria-label="Close" data-explore>✕</button>
+      </div>
+      <div class="pj-hole">
+        <div class="pj-fly"><div class="pj-shown"><canvas class="pj-shot" aria-hidden="true"></canvas><iframe src="${it.link}" title="${it.h}" allow="camera; microphone; accelerometer; gyroscope; fullscreen; autoplay; gamepad; encrypted-media"></iframe></div></div>
+        <div class="pj-wait px-dark" role="status"><span>Loading ${it.h}</span><span class="px-meter"><i></i></span></div>
+      </div>`;
 }
 
 /* ---------------- on the page ---------------- */
 
-const STEP_MS = 50; // one step of a change; a whole change is nine of them
-const BOOT_MS = 250; // the frame is up and the cartridge is in: the screen comes on (ui.css pjTube)
+const STEP_MS = 22; // one step of a change; a whole change is seventeen of them
+const ENTRANCE_MS = 480; // the window is open and everything in it is in place (ui.css)
 const CLIP_AFTER = 260; // the still has been seen
 const SWIPE = 40; // px
-const DESKTOP = 1024; // px: narrower than this the sites take their phone layout
+const CLOSE_MS = 180; // the window is gone (ui.css winShut)
+const GROW_MS = 440, SHRINK_MS = 400; // the screen on its way to the whole window, and back
+const EASE = "cubic-bezier(.32,.72,0,1)"; // = --motion-ease-drawer in ui.css
 
 export interface Console {
   /** A key pressed anywhere in the window. */
@@ -165,24 +204,25 @@ export interface ConsoleWiring {
   first?: string;
   /** Close the window and hand the world back. */
   explore(): void;
-  /** The sound of a cartridge that goes into its slot, after `delay` seconds. */
-  tick(delay: number): void;
+  /** What is to be heard: a cartridge that goes in, a picture that changes, a real site that starts, and one that stops. `at` is the project. */
+  sound(what: "insert" | "sweep" | "start" | "stop", at: number): void;
 }
 
 /** Wire the window that projectsHTML() filled. */
-export function startConsole(root: HTMLElement, items: ProjectItem[], { first, explore, tick }: ConsoleWiring): Console {
+export function startConsole(root: HTMLElement, items: ProjectItem[], { first, explore, sound }: ConsoleWiring): Console {
   const $ = <T extends HTMLElement>(q: string): T => root.querySelector<T>(q)!;
   const all = <T extends HTMLElement>(q: string): T[] => [...root.querySelectorAll<T>(q)];
-  const pj = $(".pj"), pic = $(".pj-pic"), live = $(".pj-live"), clipBtn = $<HTMLButtonElement>(".pj-clip");
+  const room = root.closest<HTMLElement>("#panel")!;
+  const pic = $(".pj-pic"), clipBtn = $<HTMLButtonElement>(".pj-clip");
   const stills = all<HTMLImageElement>(".pj-still"), cards = all(".pj-card"), carts = all<HTMLButtonElement>(".pj-cart"), leds = all(".pj-deck i");
-  const canvas = $<HTMLCanvasElement>(".pj-mosaic"), ctx = canvas.getContext("2d")!;
-  const half = document.createElement("canvas"), halfCtx = half.getContext("2d")!;
+  const canvas = $<HTMLCanvasElement>(".pj-mosaic");
+  const half = document.createElement("canvas");
   const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const at0 = Math.max(0, items.findIndex((it) => it.id === first));
 
   let state: ConsoleState = { at: at0, live: "off" };
-  let picture: Picture = { on: at0, to: at0, level: COLS.length };
-  let stepTimer: ReturnType<typeof setTimeout> | undefined;
+  let picture: Picture = { on: at0, to: at0, level: 0 };
+  let turning = 0; // the frame request of a change under way, 0 if none
   let clipTimer: ReturnType<typeof setTimeout> | undefined;
   let video: HTMLVideoElement | null = null;
 
@@ -218,65 +258,132 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
     clipButton();
   }
   /** On its own only for a visitor who wants it: not for less motion or less data. */
-  function playClipSoon(): void {
+  function playClipSoon(after = CLIP_AFTER): void {
     clearTimeout(clipTimer);
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    if (!saveData && !lessMotion.matches) clipTimer = setTimeout(playClip, CLIP_AFTER);
+    if (!saveData && !lessMotion.matches) clipTimer = setTimeout(playClip, after);
   }
 
   /* ---- the picture ---- */
+  const onScreen = (): HTMLVideoElement | HTMLImageElement => (video?.classList.contains("on") ? video : stills[picture.on]);
   function drawMosaic(): void {
     canvas.hidden = !picture.level;
     if (!picture.level) return;
     // down by halves, so that each large pixel is the mean of what it covers (a video is not smoothed in one go)
+    const halfCtx = half.getContext("2d")!;
     half.width = 1280;
     half.height = 800;
-    halfCtx.drawImage(video?.classList.contains("on") ? video : stills[picture.on], 0, 0, 1280, 800);
+    halfCtx.drawImage(onScreen(), 0, 0, 1280, 800);
     let w = 1280;
     for (; w / 2 >= COLS[picture.level - 1]; w /= 2) halfCtx.drawImage(half, 0, 0, w, w / 1.6, 0, 0, w / 2, w / 3.2);
     canvas.width = COLS[picture.level - 1];
     canvas.height = canvas.width / 1.6;
-    ctx.drawImage(half, 0, 0, w, w / 1.6, 0, 0, canvas.width, canvas.height);
+    canvas.getContext("2d")!.drawImage(half, 0, 0, w, w / 1.6, 0, 0, canvas.width, canvas.height);
   }
   function showWords(): void {
     cards.forEach((c, i) => c.classList.toggle("on", i === picture.on));
     stills.forEach((s, i) => s.classList.toggle("on", i === picture.on));
   }
-  function stepPicture(): void {
-    stepTimer = undefined;
-    const before = picture.on;
-    picture = nextPicture(picture);
-    if (picture.on !== before) {
-      dropClip();
-      showWords();
-    }
-    drawMosaic();
-    if (picture.level || picture.on !== picture.to) stepTimer = setTimeout(stepPicture, STEP_MS);
-    else playClipSoon();
+  /** Runs with the screen's own frames, so that no two steps wait for each other. */
+  function turn(from: number): void {
+    let last = from;
+    const frame = (now: number): void => {
+      for (; now - last >= STEP_MS && (picture.level || picture.on !== picture.to); last += STEP_MS) {
+        const before = picture.on;
+        picture = nextPicture(picture);
+        if (picture.on !== before) {
+          dropClip();
+          showWords();
+        }
+      }
+      drawMosaic();
+      turning = picture.level || picture.on !== picture.to ? requestAnimationFrame(frame) : 0;
+      if (!turning) playClipSoon();
+    };
+    turning = requestAnimationFrame(frame);
   }
   function changePicture(): void {
-    pj.classList.remove("is-booting");
     picture = turnTo(picture, state.at, lessMotion.matches);
     clearTimeout(clipTimer);
     video?.pause(); // it breaks up from the frame it is on
+    if (turning) return;
     if (picture.on === picture.to && !picture.level) {
       dropClip();
-      drawMosaic();
       showWords();
-    } else if (stepTimer === undefined) stepPicture();
+    } else {
+      sound("sweep", state.at);
+      turn(performance.now() - STEP_MS);
+    }
   }
 
   /* ---- the real site ---- */
-  /** A wide screen shows the site as a desktop window does, drawn smaller where the screen is narrower than one. */
-  function fitFrame(): void {
-    const f = live.querySelector("iframe");
-    if (!f) return;
-    const w = live.clientWidth, h = live.clientHeight;
-    const k = w > h ? Math.min(1, w / DESKTOP) : 1;
-    f.style.cssText = k < 1 ? `width:${w / k}px;height:${h / k}px;transform:scale(${k})` : "";
+  let stage: HTMLElement | null = null; // it, and all that stands around it
+  let clipWasOn = false;
+  const place = (el: Element): Rect => {
+    const { x, y, width: w, height: h } = el.getBoundingClientRect();
+    return { x, y, w, h };
+  };
+  /** Send the screen from one place to another. A new way takes over from the one that is under way. */
+  function fly(from: Rect, to: Rect, ms: number): Promise<unknown> {
+    const [screen, shown] = [stage!.querySelector(".pj-fly")!, stage!.querySelector(".pj-shown")!];
+    const { screen: outer, shown: inner } = flight(from, to, place(stage!.querySelector(".pj-hole")!));
+    const timing: KeyframeAnimationOptions = { duration: lessMotion.matches ? 0 : ms, easing: EASE, fill: "forwards" };
+    [screen, shown].forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+    shown.animate({ transform: inner }, timing);
+    return screen.animate({ transform: outer }, timing).finished;
   }
-  const resized = new ResizeObserver(fitFrame);
-  resized.observe(live);
+  /** The visitor asked for the real site: the picture on the screen grows to the whole window, and the site loads behind it. */
+  function openSite(): void {
+    const from = place(stage?.querySelector(".pj-fly") ?? pic); // from halfway back, if it was on its way there
+    clearTimeout(clipTimer);
+    clipWasOn ||= !!video && !video.paused;
+    video?.pause();
+    stage?.remove();
+    const mine = (stage = document.createElement("div"));
+    mine.className = "pj-stage";
+    mine.innerHTML = liveHTML(state, items);
+    const shot = mine.querySelector<HTMLCanvasElement>(".pj-shot")!, frame = mine.querySelector("iframe")!;
+    shot.width = 1440;
+    shot.height = 900;
+    shot.getContext("2d")!.drawImage(onScreen(), 0, 0, 1440, 900);
+    mine.querySelector("[data-back]")!.addEventListener("click", () => send({ type: "back" }));
+    mine.querySelector("[data-explore]")!.addEventListener("click", explore);
+    // the site starts as the screen lands: a game that starts takes the graphics card for itself, and the way there would stutter
+    const site = frame.src;
+    frame.removeAttribute("src");
+    room.append(mine);
+    room.classList.add("is-live");
+    fly(from, place(mine.querySelector(".pj-hole")!), GROW_MS).then(() => {
+      // at rest nothing scales or moves it: the site is drawn at its true size
+      mine.querySelectorAll(".pj-fly,.pj-shown").forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+      frame.addEventListener("load", () => {
+        if (stage !== mine || state.live !== "loading") return; // left before it was there
+        send({ type: "loaded" });
+        mine.classList.add("is-on");
+        frame.focus(); // its keys work at once
+      });
+      frame.src = site;
+    }, () => {}); // (a way that was cut short)
+    mine.querySelector<HTMLElement>("[data-back]")!.focus({ preventScroll: true });
+  }
+  /** Back: the site fades to its picture while the screen goes to its place among the words, and then it is gone, its sound and camera with it. */
+  function leaveSite(): void {
+    const mine = stage!;
+    const frame = mine.querySelector("iframe")!;
+    mine.classList.remove("is-on");
+    mine.classList.add("is-leaving");
+    room.classList.remove("is-live");
+    if (lessMotion.matches) frame.remove();
+    else frame.animate({ opacity: [getComputedStyle(frame).opacity, "0"] }, { duration: 180, fill: "forwards" }).finished.then(() => frame.remove(), () => {});
+    fly(place(mine.querySelector(".pj-fly")!), place(pic), SHRINK_MS).then(() => {
+      if (stage !== mine) return;
+      mine.remove();
+      stage = null;
+      if (clipWasOn && !turning) playClipSoon();
+      clipWasOn = false;
+    }, () => {});
+    main().focus({ preventScroll: true });
+  }
 
   /* ---- the whole ---- */
   function markCart(): void {
@@ -290,21 +397,16 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
     const was = state;
     state = step(state, e, items);
     if (state === was) return;
-    if (state.live !== was.live) {
-      pj.dataset.live = state.live;
-      if (state.live !== "on") live.innerHTML = liveHTML(state, items);
-      if (state.live === "loading") {
-        dropClip();
-        fitFrame();
-        live.querySelector("iframe")!.addEventListener("load", () => {
-          send({ type: "loaded" });
-          live.querySelector("iframe")?.focus(); // its keys work at once
-        });
-      }
+    if (was.live === "off" && state.live === "loading") {
+      sound("start", state.at);
+      openSite();
+    } else if (was.live !== "off" && state.live === "off" && e.type !== "close") {
+      sound("stop", was.at);
+      leaveSite();
     }
     if (state.at !== was.at) {
       markCart();
-      tick(0);
+      sound("insert", state.at);
       changePicture();
     }
   }
@@ -312,20 +414,7 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
 
   carts.forEach((c, i) => c.addEventListener("click", () => i !== state.at && send({ type: "pick", at: i })));
   all("[data-explore]").forEach((b) => b.addEventListener("click", explore));
-  all("[data-play]").forEach((b) =>
-    b.addEventListener("click", () => {
-      const small = matchMedia(SMALL).matches;
-      if (small) window.open(items[state.at].link, "_blank", "noopener");
-      send({ type: "play", small });
-      if (state.live !== "off") cards[state.at].querySelector<HTMLElement>(".pj-back")!.focus({ preventScroll: true });
-    }),
-  );
-  all("[data-back]").forEach((b) =>
-    b.addEventListener("click", () => {
-      send({ type: "back" });
-      main().focus({ preventScroll: true });
-    }),
-  );
+  all("[data-play]").forEach((b) => b.addEventListener("click", () => send({ type: "play", small: matchMedia(SMALL).matches })));
   clipBtn.addEventListener("click", () => (video && !video.paused ? video.pause() : playClip()));
 
   // the screen: a click on the picture is the main button, a swipe turns to the next project
@@ -341,12 +430,7 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
 
   markCart();
   showWords();
-  tick(0.18);
-  if (lessMotion.matches) picture.level = 0;
-  else {
-    drawMosaic();
-    stepTimer = setTimeout(stepPicture, BOOT_MS);
-  }
+  playClipSoon(ENTRANCE_MS + CLIP_AFTER);
 
   return {
     key(e) {
@@ -358,11 +442,18 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
       if (root.contains(document.activeElement)) carts[state.at].focus({ preventScroll: true });
     },
     close() {
-      clearTimeout(stepTimer);
+      cancelAnimationFrame(turning);
       clearTimeout(clipTimer);
       video?.pause();
-      resized.disconnect();
       send({ type: "close" });
+      // the site stops at once; its picture goes with the window
+      const mine = stage;
+      if (!mine) return;
+      stage = null;
+      mine.querySelector("iframe")?.remove();
+      mine.classList.add("is-closing");
+      room.classList.remove("is-live");
+      setTimeout(() => mine.remove(), CLOSE_MS);
     },
   };
 }

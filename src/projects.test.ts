@@ -2,8 +2,9 @@
    run a real site in its screen only when asked to, and leave nothing running behind it. */
 import { describe, expect, it } from "vitest";
 import { CONTENT as C } from "./content";
-import { COLS, liveHTML, nextPicture, projectsHTML, step, turnTo, type ConsoleEvent, type ConsoleState, type Picture } from "./projects";
+import { COLS, flight, liveHTML, nextPicture, projectsHTML, type Rect, SMALL, step, turnTo, type ConsoleEvent, type ConsoleState, type Picture } from "./projects";
 
+const fs = (await import(/* @vite-ignore */ String("node:fs"))) as { readFileSync(p: URL, enc: "utf8"): string };
 const items = C.projects.items;
 const at = (id: string): number => items.findIndex((it) => it.id === id);
 const run = (s: ConsoleState, ...events: ConsoleEvent[]): ConsoleState => events.reduce((now, e) => step(now, e, items), s);
@@ -44,12 +45,16 @@ describe("the picture on the screen", () => {
     return seen;
   }
 
-  it("loses its detail in steps, changes at the coarsest and sharpens again", () => {
+  it("loses its detail bit by bit, changes at the coarsest and sharpens again", () => {
     const frames = play(turnTo({ on: 0, to: 0, level: 0 }, 1, false));
     const change = frames.findIndex((p) => p.on === 1);
-    expect(frames[change].level).toBe(COLS.length);
-    expect(frames.slice(0, change).map((p) => p.level)).toEqual([1, 2, 3, 4]);
-    expect(frames.slice(change).map((p) => p.level)).toEqual([4, 3, 2, 1, 0]);
+    const pixels = (p: Picture): number => (p.level ? COLS[p.level - 1] : Infinity);
+    expect(pixels(frames[change])).toBe(Math.min(...COLS));
+    for (let n = 1; n < frames.length; n++) {
+      if (n < change) expect(pixels(frames[n])).toBeLessThan(pixels(frames[n - 1]));
+      if (n > change) expect(pixels(frames[n])).toBeGreaterThan(pixels(frames[n - 1]));
+    }
+    expect(frames.pop()!.level).toBe(0);
   });
 
   it("ends on the last pick, however early or late in a change it comes", () => {
@@ -101,8 +106,59 @@ describe("the real site in the screen", () => {
       for (const k of ["ArrowRight", "ArrowLeft", "Home", "End"]) expect(step(s, key(k), items)).toBe(s);
   });
 
-  it("never runs inside a phone's screen, and never runs this site inside itself", () => {
+  it("can be left at any time: Back, its own page and Close are there while it loads", () => {
+    for (const s of [run(menu("lyriks"), PLAY), run(menu("lyriks"), PLAY, { type: "loaded" })]) {
+      const html = liveHTML(s, items);
+      expect(html).toMatch(/<button[^>]*data-back[^>]*>[^]*?Back/);
+      expect(html).toMatch(/<button[^>]*aria-label="Close"/);
+      expect(html).toContain(`href="${items[at("lyriks")].link}" target="_blank"`);
+    }
+  });
+
+  it("opens in a tab of its own where the window is too small for it, and shows that button there", () => {
+    const css = fs.readFileSync(new URL("../css/ui.css", import.meta.url), "utf8").replace(/\r/g, "");
+    expect(css).toContain(`@media ${SMALL}{\n  .pj-acts .pj-go[data-play]{display:none}`);
+  });
+
+  it("never runs inside a window too small for it, and never runs this site inside itself", () => {
     expect(run(menu("golph"), { type: "play", small: true }).live).toBe("off");
     expect(run(menu("site"), PLAY).live).toBe("off");
+  });
+});
+
+describe("the way of the screen to the whole window and back", () => {
+  const small: Rect = { x: 243, y: 207, w: 688, h: 430 };
+  const full: Rect = { x: 20, y: 126, w: 1400, h: 748 };
+  const tall: Rect = { x: 20, y: 126, w: 984, h: 820 };
+  const nums = (t: string): number[] => (t.match(/-?[\d.]+(e-?\d+)?/g) ?? []).map(Number);
+
+  it("starts and ends exactly on the two places, also from halfway", () => {
+    const halfway: Rect = { x: 130, y: 160, w: 1000, h: 600 };
+    for (const [from, to] of [[small, full], [full, small], [halfway, small], [halfway, full]]) {
+      const { screen } = flight(from, to, full);
+      for (const [t, r] of [[screen[0], from], [screen[screen.length - 1], to]] as [string, Rect][]) {
+        const [x, y, sx, sy] = nums(t);
+        [full.x + x, full.y + y, full.w * sx, full.h * sy].forEach((v, i) => expect(v).toBeCloseTo([r.x, r.y, r.w, r.h][i], 6));
+      }
+    }
+  });
+
+  it("ends at the true size of the site: nothing is scaled at the full place", () => {
+    const { screen, shown } = flight(small, full, full);
+    expect(nums(screen.pop()!)).toEqual([0, 0, 1, 1]);
+    expect(nums(shown.pop()!)).toEqual([1, 1]);
+  });
+
+  it("never stretches what the screen shows, and never leaves a part of the screen empty", () => {
+    for (const end of [full, tall]) {
+      const { screen, shown } = flight(small, end, end);
+      const picture = Math.max(end.w / 1.6, end.h); // the height of the picture at the full place
+      screen.forEach((t, n) => {
+        const [, , sx, sy] = nums(t), [kx, ky] = nums(shown[n]);
+        expect(sx * kx).toBeCloseTo(sy * ky, 6);
+        expect(1.6 * picture * sx * kx).toBeGreaterThanOrEqual(end.w * sx - 0.01);
+        expect(picture * sy * ky).toBeGreaterThanOrEqual(end.h * sy - 0.01);
+      });
+    }
   });
 });

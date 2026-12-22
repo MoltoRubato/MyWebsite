@@ -6,7 +6,7 @@
 import { CONTENT as C } from "./content";
 import { projectsHTML, startConsole, type Console } from "./projects";
 import * as MAP from "./map";
-import { animate, EASE_OUT, prefersReducedMotion, uiSound } from "./fx";
+import { animate, consoleSound, EASE_OUT, prefersReducedMotion, warmConsole } from "./fx";
 import { trophiesHTML as trophiesPanelHTML, wireTrophies } from "./journal";
 import { dismissOverlay, holdOverlay, isOverlayOpen } from "./activities/base";
 import type { GameApi, PanelKey } from "./core/types";
@@ -120,8 +120,8 @@ let opener: HTMLElement | null = null;
 let mapIsOpen = false;
 /** The projects window, while it is the one that is open. */
 let projects: Console | null = null;
-/** How long a window takes to go (ui.css winShut, pjOff), and one frame. */
-const SHUT_MS = 220;
+/** How long a window takes to go (ui.css winShut), and one frame. */
+const SHUT_MS = 170;
 
 /** The header stays in view over every window: light the control of the one that is open. */
 function syncNav(): void {
@@ -172,6 +172,14 @@ function holdScrollBar(card: HTMLElement): void {
   });
 }
 
+/** The projects window goes: whatever runs in it stops. */
+function dropConsole(): void {
+  if (!projects) return;
+  consoleSound("off");
+  projects.close();
+  projects = null;
+}
+
 /** Open a window. `focus` names the project to show when the window is "projects". */
 export function openPanel(kind: PanelKey, focus?: string): void {
   const render = RENDER[kind];
@@ -181,17 +189,15 @@ export function openPanel(kind: PanelKey, focus?: string): void {
     panelHideTimer = null;
   }
   MAP.close();
-  // from one window straight to the next: the card stays where it is and only what is in it changes
+  stopRehearsal();
   const card = panel.querySelector<HTMLElement>(".panel-card")!;
-  const from = openKind ? card.offsetHeight : 0;
-  const fromWidth = card.offsetWidth;
-  projects?.close();
-  projects = null;
+  const from = openKind ? card.getBoundingClientRect() : null;
+  dropConsole();
   if (!openKind) {
     const held = document.activeElement;
     opener = held instanceof HTMLElement && held !== document.body && !panel.contains(held) ? held : null;
   }
-  // a resize still under way from a quick switch: the new window is measured at its own size
+  // a change of size still under way from a quick switch: the new window is measured at its own size
   card.getAnimations().forEach((a) => {
     if (!("animationName" in a)) a.cancel();
   });
@@ -202,9 +208,8 @@ export function openPanel(kind: PanelKey, focus?: string): void {
   panelInner.innerHTML = render();
   if (kind === "trophies") wireTrophies(panelInner, updatePanelFade);
   if (kind === "projects") {
-    // a cartridge going into its slot is a real thing that happens, so it is heard: the one wooden tick
-    const tick = (delay: number): void => uiSound("ui-tick", { volume: 0.22, delay });
-    projects = startConsole(panelInner, C.projects.items, { first: focus, explore: closePanel, tick });
+    projects = startConsole(panelInner, C.projects.items, { first: focus, explore: closePanel, sound: consoleSound });
+    consoleSound("on");
   }
   requestAnimationFrame(updatePanelFade);
   panel.setAttribute("aria-hidden", "false");
@@ -220,10 +225,13 @@ export function openPanel(kind: PanelKey, focus?: string): void {
   // the keys go into the window: to the cartridge that is in, or else to Close, the first stop in it
   (panelInner.querySelector<HTMLElement>('.pj-cart[aria-selected="true"]') ?? panelClose).focus({ preventScroll: true });
   game?.pause(true);
-  if (from) {
-    const to = card.offsetHeight;
-    // a window of another width (the projects window is wider) opens afresh instead (ui.css): a card that grew sideways would reflow every line on the way
-    if (card.offsetWidth === fromWidth && from !== to && !prefersReducedMotion()) animate(card, [{ height: `${from}px` }, { height: `${to}px` }], { duration: 260, easing: EASE_OUT });
+  if (from && !prefersReducedMotion()) {
+    // from one window straight to the next: the card goes from the old size to the new one while what is in it comes up.
+    // Stretched, not laid out again for every frame; nothing is legible in it until it has nearly its own size.
+    card.getAnimations().forEach((a) => a.finish());
+    const to = card.getBoundingClientRect();
+    animate(card, [{ transform: `scale(${from.width / to.width},${from.height / to.height})` }, { transform: "none" }], { duration: 280, easing: EASE_OUT });
+    animate(panelInner, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
   }
 }
 export function closePanel(): void {
@@ -233,8 +241,7 @@ export function closePanel(): void {
   panel.classList.replace("in", "out");
   scrim.classList.remove("in");
   panel.setAttribute("aria-hidden", "true");
-  projects?.close();
-  projects = null;
+  dropConsole();
   const back = opener;
   opener = null;
   const held = document.activeElement;
@@ -251,6 +258,42 @@ export function closePanel(): void {
   }, SHUT_MS);
   holdOverlay(false);
   game?.pause(isOverlayOpen());
+}
+
+// ---------- the first opening ----------
+/**
+ * The graphics card has to learn each new way of drawing (a photograph, a frame, a letter that is under way) the
+ * first time it is asked for it, and the picture stands still until it has: the first window a visitor opened lost
+ * a third of a second. So while the title screen waits for them, each kind of window opens once, at one percent of
+ * its strength, where nobody sees it. main.ts calls this when everything the title screen needs is there.
+ */
+let rehearsing: ReturnType<typeof setTimeout> | undefined;
+export function rehearse(): void {
+  const kinds: PanelKey[] = ["about", "projects"];
+  panel.classList.add("is-rehearsal");
+  panel.inert = true;
+  const next = (): void => {
+    const kind = kinds.shift();
+    if (!kind) return stopRehearsal();
+    panel.classList.remove("in");
+    panel.dataset.kind = kind;
+    panelInner.innerHTML = RENDER[kind]();
+    panelInner.querySelector(".pj-card")?.classList.add("on");
+    panelInner.querySelector(".pj-still")?.classList.add("on");
+    panel.classList.remove("hidden");
+    void panel.offsetWidth; // the entrance starts anew
+    panel.classList.add("in");
+    rehearsing = setTimeout(next, 420);
+  };
+  next();
+}
+function stopRehearsal(): void {
+  if (!panel.classList.contains("is-rehearsal")) return;
+  clearTimeout(rehearsing);
+  panel.inert = false;
+  panel.classList.remove("is-rehearsal", "in");
+  panel.classList.add("hidden");
+  panelInner.replaceChildren();
 }
 
 // ---------- map ----------
@@ -274,6 +317,7 @@ function setMenu(open: boolean): void {
 // ---------- wiring ----------
 export function init(g: GameApi): void {
   game = g;
+  stopRehearsal();
   // per-letter spans on the nav labels so hover can ripple through them;
   // the button keeps a plain aria-label for screen readers.
   document.querySelectorAll<HTMLElement>(".hd-link > span").forEach((sp) => {
@@ -287,8 +331,15 @@ export function init(g: GameApi): void {
   // rows rise into place as a window opens, and while they rise they reach past the bottom: check again once they land
   panelInner.addEventListener("animationend", updatePanelFade);
   window.addEventListener("resize", updatePanelFade);
-  // fetch the pictures while the visitor looks around, so the projects window opens with them in place
-  const warm = (): void => C.projects.items.forEach((it) => { new Image().src = it.shot; new Image().src = it.cart; });
+  // fetch the pictures and sounds while the visitor looks around, so the projects window opens with them in place
+  const warm = (): void => {
+    warmConsole();
+    C.projects.items.forEach((it) => [it.shot, it.cart].forEach((src) => {
+      const img = new Image();
+      img.src = src;
+      void img.decode().catch(() => {});
+    }));
+  };
   if ("requestIdleCallback" in window) requestIdleCallback(warm, { timeout: 4000 });
   else setTimeout(warm, 2000);
   // a click or tap leaves the keys with the game: a button that kept the focus would
