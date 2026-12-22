@@ -374,7 +374,7 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
     mine.classList.add("is-leaving");
     room.classList.remove("is-live");
     if (lessMotion.matches) frame.remove();
-    else frame.animate({ opacity: [getComputedStyle(frame).opacity, "0"] }, { duration: 180, fill: "forwards" }).finished.then(() => frame.remove(), () => {});
+    else frame.animate({ opacity: [getComputedStyle(frame).opacity, "0"] }, { duration: 180, fill: "forwards" }); // out of the page only on landing: that costs a frame
     fly(place(mine.querySelector(".pj-fly")!), place(pic), SHRINK_MS).then(() => {
       if (stage !== mine) return;
       mine.remove();
