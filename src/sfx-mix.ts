@@ -20,7 +20,8 @@
      - doors and the TV: 12-14 LU under
      - games: 8-16 LU under, peaks under -6 dBTP
      - UI: 18 LU under (the sweep of the projects console: 24)
-     - the voices: 18 LU under; the other windows: 20
+     - the pets: 18 LU under; the other windows: 20
+     - people: 18-20 LU under, for as long as they talk
      - a press, and a click on the world: 23-24 LU under
    Bright sounds also get a low-pass so no more than a set share
    of their energy is above 4 kHz (8% for steps, 12% for water,
@@ -132,7 +133,9 @@ export const ROUTES: readonly Route[] = [
   ["ui-enter", "direct"],
   ["music-needle", "direct", 0.95],
   // ---- the characters and the pets ----
-  ["voice-", "direct"],
+  ["voice-a-", "direct"], // people in syllables (voice-a.ts)
+  ["voice-b-", "direct"], // people in notes (voice-b.ts)
+  ["voice-", "direct"], // the pets
 ];
 
 /** Web Audio reads a low-pass Q in dB: -3.01 dB is Q = 1/sqrt(2), a flat (Butterworth) response. */

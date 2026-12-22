@@ -1,0 +1,14 @@
+The people of the site, voice style A. All sources are CC0 1.0 (public domain).
+Every file holds 14 syllables of one recorded speaker, cut whole: their own attack, vowel
+and end. They are levelled, high-passed and faded at both ends, mono 44.1 kHz Ogg Vorbis.
+The page changes only their speed. src/voice-a.ts says where each one starts.
+
+voice-a-bob      OD_voice_dwarf_* (9 lines of the "drunken dwarf")       eugeneloza      https://opengameart.org/content/voice-acting-sketch-open-dungeons
+voice-a-gojo     OD_voice_snake_* (14 lines of the "snake")              eugeneloza      https://opengameart.org/content/voice-acting-sketch-open-dungeons
+voice-a-dj       STK_Voice_Announcement_LightBass, _deeperBass           eugeneloza      https://opengameart.org/content/airport-announcement-voice-acting-stk
+voice-a-drod     wyrmsun_german-voice_001, 006, 008, 009, 013, 018,      Manuel Senfft, put up by Andrettin
+                 019, 021, 022                                                           https://opengameart.org/content/german-voices-0
+                 acknowledge_02                                                          https://opengameart.org/content/proto-germanic-voices
+voice-a-alex     14 lines of the male voice                              Kenney, voice of Jeffrey M. Smith  https://opengameart.org/content/voiceover-pack-40-lines
+voice-a-amelia   14 lines of the mature female voice                     cicifyre        https://opengameart.org/content/voice-clip-packs-for-visual-novels-and-rpgs
+voice-a-dino     10 lines of the bright female voice, much faster        cicifyre        https://opengameart.org/content/voice-clip-packs-for-visual-novels-and-rpgs
