@@ -1190,9 +1190,6 @@ export function createYard(grassCount: number, shadowSize: number, parts?: YardP
     // (the pocket of light round the player is no lantern anyone sees: it throws no streak on the water, which
     // in the flat view ran straight down the picture from the player)
     shared.uGlow.value[1].z = 0;
-    // the moon's light on the lake, a way up the picture from wherever you stand (it goes with you, as
-    // a moon's path on water does)
-    shared.uMoon.value.set(px + (tmp.x / flat) * 6.5, pz + (tmp.z / flat) * 6.5, Math.max(0, (k.night - 0.5) * 2), 2.4);
     // whatever stands between the camera and the player fades (world.ts patch())
     fadeHiders(px, actor.group.position.y, pz, y.heading, cam, frame, y.stance === "sit" || y.stance === "row" || y.stance === "swim", time, dt);
 
