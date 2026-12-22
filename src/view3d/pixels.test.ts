@@ -27,6 +27,14 @@ describe("pixels: solidRing", () => {
     solidRing(soft);
     expect(at(soft, 1, 0)).toEqual([50, 60, 70, 255]);
   });
+
+  it("rings a patch anywhere down a tall picture", () => {
+    const tall = bitmap(1, 200, [[0, 63, 9, 8, 7, 255], [0, 128, 1, 2, 3, 255]]);
+    solidRing(tall);
+    for (const y of [62, 64]) expect(at(tall, 0, y)).toEqual([9, 8, 7, 255]);
+    for (const y of [127, 129]) expect(at(tall, 0, y)).toEqual([1, 2, 3, 255]);
+    expect(at(tall, 0, 199)[3]).toBe(0);
+  });
 });
 
 describe("pixels: bleed", () => {
@@ -37,5 +45,24 @@ describe("pixels: bleed", () => {
     expect(at(bmp, 3, 0)).toEqual([100, 0, 50, 0]);
     expect(at(bmp, 4, 0)).toEqual([100, 0, 50, 0]);
     expect(at(bmp, 5, 0)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("gives a pixel the mean colour of its drawn neighbours, rounded as a byte array rounds", () => {
+    // 1.5 -> 2, 2.5 -> 2 (a half goes to the even number), 0.5 -> 0
+    const two = bitmap(3, 1, [[0, 0, 1, 2, 0, 255], [2, 0, 2, 3, 1, 255]]);
+    bleed(two, 1);
+    expect(at(two, 1, 0)).toEqual([2, 2, 0, 0]);
+    // 31 / 3 -> 10, 32 / 3 -> 11
+    const three = bitmap(3, 2, [[0, 0, 10, 10, 0, 255], [1, 0, 10, 11, 0, 255], [2, 0, 11, 11, 0, 255]]);
+    bleed(three, 1);
+    expect(at(three, 1, 1)).toEqual([10, 11, 0, 0]);
+  });
+
+  it("reaches every row of a tall picture", () => {
+    const tall = bitmap(1, 200, [[0, 63, 9, 8, 7, 255], [0, 128, 1, 2, 3, 255]]);
+    bleed(tall, 1);
+    for (const y of [62, 64]) expect(at(tall, 0, y)).toEqual([9, 8, 7, 0]);
+    for (const y of [127, 129]) expect(at(tall, 0, y)).toEqual([1, 2, 3, 0]);
+    expect(at(tall, 0, 199)).toEqual([0, 0, 0, 0]);
   });
 });

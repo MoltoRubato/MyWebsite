@@ -1105,7 +1105,10 @@ function wants3d(): boolean {
 function loadView3d(): Promise<View3D | null> {
   if (!view3dLoad)
     view3dLoad = import("./view3d")
-      .then((m) => {
+      .then(async (m) => {
+        // (a task of its own: the view's code has only just run, and the renderer started straight after it
+        // held the page still for two frames)
+        await new Promise((r) => setTimeout(r, 0));
         view3d = m.create(canvas3d, stage);
         return view3d;
       })
