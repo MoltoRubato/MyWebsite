@@ -284,9 +284,6 @@
 .wk-stat{flex:1;display:flex;flex-direction:column;align-items:center;gap:0;padding:0 2px}
 .wk-stat .wk-k{font-size:12px;line-height:16px;letter-spacing:1px;text-transform:uppercase;color:var(--ui-ink-soft)}
 .wk-stat b{font-size:22px;line-height:24px;color:var(--ui-ink)}
-.wk-dpad{display:flex;flex-direction:column;align-items:center;gap:4px}
-.wk-dmid{display:flex;gap:42px}
-body:not(.touch) .wk-dpad{display:none}
 /* comic "POW!" hit bursts */
 .wk-left{position:relative;overflow:hidden}
 .wk-pop{position:absolute;transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(0.3);

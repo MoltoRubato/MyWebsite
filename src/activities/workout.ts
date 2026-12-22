@@ -224,7 +224,7 @@ function shell(): string {
       <div class="wk-left wk-stage" id="wkLeft">
         <canvas id="wkBag" width="${STAGE_W * 3}" height="${STAGE_H * 3}" aria-label="Heavy bag"></canvas>
         <div class="wk-chain" id="wkChain" aria-hidden="true"><b id="wkChainN">0</b><span>hits</span></div>
-        <div class="wk-hint" id="wkHint"><span class="wk-hint-key">Arrow keys or WASD</span><span class="wk-hint-touch">Tap the arrows below</span></div>
+        <div class="wk-hint" id="wkHint"><span class="wk-hint-key">Arrow keys, WASD or click</span><span class="wk-hint-touch">Tap the arrows below</span></div>
       </div>
       <div class="wk-right">
         <div class="drod-card">
@@ -244,7 +244,7 @@ function shell(): string {
         </div>
         <button class="ctl-btn" id="wkStart">Start training</button>
         <div class="wk-dpad wk-pad" id="wkDpad">
-          ${padBtn("up")}<div class="wk-dmid">${padBtn("left")}${padBtn("down")}${padBtn("right")}</div>
+          ${padBtn("left")}${padBtn("down")}${padBtn("up")}${padBtn("right")}
         </div>
       </div>
     </div>`;
