@@ -1,0 +1,17 @@
+The sounds of the console in the projects window. All sources are CC0 1.0 (public domain).
+Each file is cut and layered from the recordings below, converted to mono 44.1 kHz Ogg Vorbis
+and levelled. The notes are one ring of a bell with one tap on glass, set to pitch and reduced
+to 6 bits at 14.7 kHz, as in an old sound chip.
+
+impactBell_heavy_000, impactGlass_light_002, impactTin_medium_002, impactPlate_light_002
+                                  Kenney, Impact Sounds   https://kenney.nl/assets/impact-sounds
+switch_01, switch_02              rubberduck    https://opengameart.org/content/100-cc0-sfx
+sfx100v2_switch_01, _02, sfx100v2_air_02
+                                  rubberduck    https://opengameart.org/content/100-cc0-sfx-2
+
+ui-console-on                     switch_01 + plate, then the notes C G C going up
+ui-console-cart-1..4              sfx100v2_switch_01 and _02 + plate + tin, with the note C, D, G or A
+ui-console-sweep                  sfx100v2_air_02, its sample rate brought down and up again
+ui-console-start                  switch_02 + sfx100v2_air_02 (rising), then the notes C E G C E going up
+ui-console-stop                   the notes C G E C going down + sfx100v2_switch_02
+ui-console-off                    one bell ring that falls in pitch + switch_02 + plate

@@ -2,7 +2,7 @@
    FX — the interface sounds, and the helpers for the few
    animations that code starts.
 
-   Sounds are samples (src/sfx.ts, Kenney "Interface Sounds", CC0).
+   Sounds are samples (src/sfx.ts).
    Sound is not motion, so it stays on under reduced motion; it
    follows the header mute through SFX.
    ============================================================ */
@@ -10,10 +10,11 @@ import * as SFX from "./sfx";
 
 /* ---------------- UI sounds ----------------
    The interface is quiet on purpose: no hover, click, switch, open or close
-   sounds. Two things are left. A soft wooden tick (one tap of a wooden die on
+   sounds. Three things are left. A soft wooden tick (one tap of a wooden die on
    a table) for the few presses that decide something: picking a line in a
    conversation, and switching the sound back on, where it doubles as the
-   proof that sound works. And a small desk bell when an achievement lands. */
+   proof that sound works. A small desk bell when an achievement lands. And the
+   console in the projects window, which is a machine and sounds like one. */
 // Opt in with data-sfx="tick"; data-sfx="none" still opts a control out.
 const SFX_TICK_SEL = '.dlg-choice,[data-nav="sound"],[data-sfx="tick"]';
 const SFX_WARM = ["ui-tick", "ui-bell"];
@@ -37,6 +38,21 @@ export function uiSound(name: string | string[], opts?: SFX.PlayOpts): void {
  */
 export function windowSound(name: string | string[], opts: SFX.PlayOpts = {}): void {
   uiSound(name, { volume: 0.2, jitter: 0.04, ...opts });
+}
+
+/**
+ * The console of the projects window: it goes on and off, a cartridge clicks into its slot (each of the four with a
+ * note of its own, `at` says which), the picture sweeps to the next one, and a real site starts and stops.
+ */
+export type ConsoleSound = "on" | "off" | "insert" | "sweep" | "start" | "stop";
+const CARTS = 4;
+const consoleFile = (what: ConsoleSound, at: number): string => `ui-console-${what === "insert" ? `cart-${(at % CARTS) + 1}` : what}`;
+export function consoleSound(what: ConsoleSound, at = 0): void {
+  uiSound(consoleFile(what, at), { volume: what === "sweep" ? 0.19 : 0.38, jitter: 0.05 });
+}
+/** Have them ready before the window opens: the first one is due on the frame of the click. */
+export function warmConsole(): void {
+  SFX.preload([...(["on", "off", "sweep", "start", "stop"] as const).map((s) => consoleFile(s, 0)), ...Array.from({ length: CARTS }, (_, i) => consoleFile("insert", i))]);
 }
 
 /** One ring of a small desk bell when an achievement lands. Never doubles up. */

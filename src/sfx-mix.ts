@@ -19,7 +19,7 @@
      - island and water one-offs: 10-19 LU under, peaks under -12 dBTP
      - doors and the TV: 12-14 LU under
      - games: 8-16 LU under, peaks under -6 dBTP
-     - UI: 18 LU under
+     - UI: 18 LU under (the sweep of the projects console: 24)
    Bright sounds also get a low-pass so no more than a set share
    of their energy is above 4 kHz (8% for steps, 12% for water,
    25% for island actions, 35% for games). A route gain above 1

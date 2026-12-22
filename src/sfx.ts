@@ -7,9 +7,11 @@
    hits never sound machine-stamped. Respects the header mute.
 
    House rule: every file is a recording of the real thing (wood on
-   wood, cards, chips, iron, water, paper), cut from a CC0 pack — no
-   synthesised blips, chimes or jingles. Plain navigation is silent;
-   sound is kept for things that physically happen in the world.
+   wood, cards, chips, iron, water, paper), cut from a CC0 pack, and
+   nothing is synthesised. Plain navigation is silent; sound is kept
+   for things that physically happen in the world. The one machine
+   with a voice is the console in the projects window: its notes are
+   a recorded bell and glass, in the few bits of an old sound chip.
 
    Each sample plays through a bus picked by its name (sfx-mix.ts):
    footsteps, water and other repeated movement sounds sit quiet and
