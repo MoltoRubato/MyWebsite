@@ -5,13 +5,13 @@
    and the picture on the screen breaks into large pixels, changes at
    the coarsest step and sharpens again. Then the screen plays a few
    seconds of the real thing, over and over.
-   The main button starts the real site, and so does the screen itself:
-   its picture grows until it fills the browser window under the header,
-   and the site comes up in its place at its true size (never drawn
-   smaller, which blurs it).
+   The screen is the main button. It starts the real site: its picture
+   grows until it fills the browser window under the header, and the site
+   comes up in its place at its true size (never drawn smaller, which
+   blurs it).
    Back is the same way in reverse. A browser window too small for that
    opens the site in a tab of its own. This site is one of the four: the
-   visitor is in it already, so its main button closes the window.
+   visitor is in it already, so its screen closes the window.
    Kept apart from header.ts (which reaches into the page as it
    loads) so the tests can render a project. What the console does is
    decided by a few plain functions, step(), turnTo(), nextPicture(),
@@ -118,9 +118,9 @@ const FLIGHT_STEPS = 24;
 /* ---------------- how it looks ---------------- */
 
 /** The one main action: start the real site inside the screen, or for this site go back to the world. */
-function mainButton(it: ProjectItem, look: string): string {
+function mainButton(it: ProjectItem): string {
   const what = it.link ? `<span class="vh"> ${it.h}</span>` : "";
-  return `<button type="button" class="${look}" ${it.link ? "data-play" : "data-explore"}>${words(it.link ? "play" : "home", it.cta + what)}</button>`;
+  return `<button type="button" class="pj-press" ${it.link ? "data-play" : "data-explore"}>${words(it.link ? "play" : "home", it.cta + what)}</button>`;
 }
 
 /** The second action always leaves the site: to the project's own page, or to its code. */
@@ -129,22 +129,22 @@ function outLink(it: ProjectItem, look: string): string {
   const named = label.includes(it.h) ? "" : it.link ? ` of ${it.h}` : ` code of ${it.h}`;
   return `<a class="${look}" href="${href}" ${EXT} draggable="false">${words(pic, `${label}<span class="vh">${named}, opens in a new tab</span>`)}</a>`;
 }
-/** What stands on a button. On the screen this is all there is to see of it. */
+/** What stands on a button. Of the one that is the whole screen, this is all there is to see. */
 const words = (pic: string, label: string): string => `<span class="pj-words">${icon(pic)}<span>${label}</span></span>`;
 
-/** The screen is a button too: all of it, with its words in a corner. In a small window it is a link, as the gold button is there. */
-function screenHTML(it: ProjectItem): string {
-  return `<div class="pj-start">${mainButton(it, "pj-press")}${it.link ? outLink(it, "pj-press") : ""}</div>`;
+/** The screen as the main button of a project: all of it, with its words in a corner. Of a real site there are two, and the browser window's size decides which one is there (ui.css): the button, or a link to a tab of its own. */
+export function startHTML(it: ProjectItem): string {
+  return `<div class="pj-start">${mainButton(it)}${it.link ? outLink(it, "pj-press") : ""}</div>`;
 }
 
-/** One project's words and buttons, beside the screen. */
+/** One project's words and its second action, beside the screen. */
 export function projectHTML(it: ProjectItem): string {
   return `
         <div class="pj-card" role="tabpanel" id="pj-${it.id}" aria-labelledby="pj-tab-${it.id}">
           <h3 class="pj-name">${it.h}</h3>
           <p class="pj-kind px-chip">${it.kind}</p>
           <p class="pj-desc">${it.p.replace(/\S+-\S+/g, "<span>$&</span>")}</p>
-          <div class="pj-acts">${mainButton(it, "pj-go px-btn gold")}${outLink(it, "pj-out px-btn")}</div>
+          <div class="pj-acts${it.link ? " pj-visit" : ""}">${outLink(it, "pj-out px-btn")}</div>
         </div>`;
 }
 
@@ -156,7 +156,7 @@ function cartHTML(it: ProjectItem): string {
           </button>`;
 }
 
-/** The shelf comes before the words, so that Tab goes from the cartridge that was picked to its main button. */
+/** The shelf comes before the main buttons, so that Tab goes from the cartridge that was picked to its screen. */
 export function projectsHTML(items: ProjectItem[]): string {
   return `
       <div class="pj">
@@ -166,13 +166,13 @@ export function projectsHTML(items: ProjectItem[]): string {
               ${items.map((it) => `<img class="pj-still" src="${it.shot}" alt="${it.shotAlt}" width="1440" height="900" decoding="async" draggable="false">`).join("")}
               <canvas class="pj-mosaic" aria-hidden="true" hidden></canvas>
             </div>
-            ${items.map(screenHTML).join("")}
           </div>
         </div>
         <div class="pj-shelf">
           <div class="pj-carts" role="tablist" aria-label="Projects">${items.map(cartHTML).join("")}</div>
           <div class="pj-deck" aria-hidden="true">${items.map(() => "<i></i>").join("")}</div>
         </div>
+        ${items.map(startHTML).join("")}
         <div class="pj-bar">${items.map(projectHTML).join("")}</div>
       </div>`;
 }
@@ -227,7 +227,7 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
   const $ = <T extends HTMLElement>(q: string): T => root.querySelector<T>(q)!;
   const all = <T extends HTMLElement>(q: string): T[] => [...root.querySelectorAll<T>(q)];
   const room = root.closest<HTMLElement>("#panel")!;
-  const pic = $(".pj-pic"), screen = $(".pj-screen");
+  const pic = $(".pj-pic"), whole = $(".pj");
   const stills = all<HTMLImageElement>(".pj-still"), cards = all(".pj-card"), starts = all(".pj-start"), carts = all<HTMLButtonElement>(".pj-cart"), leds = all(".pj-deck i");
   const canvas = $<HTMLCanvasElement>(".pj-mosaic");
   const half = document.createElement("canvas");
@@ -424,16 +424,16 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
       changePicture();
     }
   }
-  const main = (): HTMLElement => cards[state.at].querySelector<HTMLElement>(".pj-go")!;
+  const main = (): HTMLElement => [...starts[state.at].querySelectorAll<HTMLElement>(".pj-press")].find((b) => b.getClientRects().length)!; // (the one for this window size)
 
   carts.forEach((c, i) => c.addEventListener("click", () => i !== state.at && send({ type: "pick", at: i })));
   all("[data-explore]").forEach((b) => b.addEventListener("click", explore));
   all("[data-play]").forEach((b) => b.addEventListener("click", () => send({ type: "play", small: matchMedia(SMALL).matches })));
 
-  // a swipe over the screen turns to the next project
+  // a swipe turns to the next project
   let downX = 0, downY = 0;
-  screen.addEventListener("pointerdown", (e) => ([downX, downY] = [e.clientX, e.clientY]));
-  screen.addEventListener("pointerup", (e) => {
+  whole.addEventListener("pointerdown", (e) => ([downX, downY] = [e.clientX, e.clientY]));
+  whole.addEventListener("pointerup", (e) => {
     const dx = e.clientX - downX, dy = e.clientY - downY;
     if (e.pointerType !== "mouse" && Math.abs(dx) > SWIPE && Math.abs(dx) > 2 * Math.abs(dy)) send({ type: "key", key: dx < 0 ? "ArrowRight" : "ArrowLeft" });
   });

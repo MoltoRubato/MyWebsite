@@ -2,7 +2,7 @@
    run a real site in its screen only when asked to, and leave nothing running behind it. */
 import { describe, expect, it } from "vitest";
 import { CONTENT as C } from "./content";
-import { clipRuns, COLS, flight, liveHTML, nextPicture, projectsHTML, type Rect, SMALL, step, turnTo, type ConsoleEvent, type ConsoleState, type Picture } from "./projects";
+import { clipRuns, COLS, flight, liveHTML, nextPicture, projectsHTML, type Rect, SMALL, startHTML, step, turnTo, type ConsoleEvent, type ConsoleState, type Picture } from "./projects";
 
 const fs = (await import(/* @vite-ignore */ String("node:fs"))) as { readFileSync(p: URL, enc: "utf8"): string };
 const items = C.projects.items;
@@ -96,15 +96,21 @@ describe("the clip on the screen", () => {
 });
 
 describe("the screen as a button", () => {
-  const screens = projectsHTML(items).split('class="pj-start"').slice(1);
+  const screens = items.map(startHTML);
 
   it("starts each project, and says so with the words of its main button", () => {
-    expect(screens).toHaveLength(items.length);
+    for (const s of screens) expect(projectsHTML(items)).toContain(s);
     items.forEach((it, i) => {
       const [button] = screens[i].match(/<button.*?<\/button>/s)!;
       expect(button).toContain(it.link ? "data-play" : "data-explore");
       expect(button).toContain(it.cta);
     });
+  });
+
+  it("comes right after the cartridges for the Tab key, before the words", () => {
+    const html = projectsHTML(items);
+    expect(html.lastIndexOf('role="tab"')).toBeLessThan(html.indexOf(screens[0]));
+    expect(html.indexOf(screens[items.length - 1])).toBeLessThan(html.indexOf('role="tabpanel"'));
   });
 
   it("is a link to the site in a new tab, and shows that, where the window is too small to run it", () => {
@@ -162,9 +168,9 @@ describe("the real site in the screen", () => {
     }
   });
 
-  it("opens in a tab of its own where the window is too small for it, and shows that button there", () => {
+  it("opens in a tab of its own where the window is too small for it, and shows that action once", () => {
     const css = fs.readFileSync(new URL("../css/ui.css", import.meta.url), "utf8").replace(/\r/g, "");
-    expect(css).toContain(`@media ${SMALL}{\n  .pj-acts .pj-go[data-play],.pj-press[data-play]{display:none}\n  a.pj-press{display:block}`);
+    expect(css).toContain(`@media ${SMALL}{\n  .pj-press[data-play],.pj-visit{display:none}`);
   });
 
   it("never runs inside a window too small for it, and never runs this site inside itself", () => {

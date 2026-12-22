@@ -2,7 +2,7 @@
    of each, one clear thing to do, links only to pages that are open to the public, and nothing "soon". */
 import { describe, expect, it } from "vitest";
 import { CONTENT as C } from "./content";
-import { projectHTML, projectsHTML } from "./projects";
+import { projectHTML, projectsHTML, startHTML } from "./projects";
 
 // (the project has no Node types: the little of node:fs used here, typed by hand)
 type Bytes = { length: number; toString(enc: "ascii", a: number, b: number): string; readUInt16LE(o: number): number; readUIntLE(o: number, n: number): number; readUInt32LE(o: number): number };
@@ -56,9 +56,10 @@ describe("projects window", () => {
 
   it("gives each project one main action, and none that is switched off or still to come", () => {
     for (const it of P.items) {
-      const html = projectHTML(it);
-      expect(html.match(/class="pj-go /g), it.id).toHaveLength(1);
-      expect(text(html.match(/<button[^>]*class="pj-go .*?<\/button>/)![0]), it.id).toContain(it.cta);
+      const start = startHTML(it), html = start + projectHTML(it);
+      expect(html.match(/<button/g), it.id).toHaveLength(1);
+      expect(text(start.match(/<button.*?<\/button>/s)![0]), it.id).toContain(it.cta);
+      expect(text(projectHTML(it)), it.id).not.toContain(it.cta);
       expect(html, it.id).not.toMatch(/disabled/);
       expect(text(html), it.id).not.toMatch(/\bsoon\b/i);
     }
@@ -66,7 +67,7 @@ describe("projects window", () => {
 
   it("sends the visitor of this site back into it, not to a second copy", () => {
     expect(item("site").link).toBeUndefined();
-    expect(projectHTML(item("site"))).toContain("data-explore");
+    expect(startHTML(item("site"))).toContain("data-explore");
   });
 
   it("tells a screen reader what each link opens", () => {
