@@ -3,7 +3,8 @@
   public/assets/yard/water/foam.png): a ripple spreading, the foam round a swimmer, flecks of
   wake. Each is drawn a texel to a pixel of the sheet, at whole texels on screen, in solid foam
   tones: a soft particle picture on the water came out as a perfect grey circle or a grey slab
-  in the flat picture's steps of opacity, and the wake as glyphs.
+  in the flat picture's steps of opacity, and the wake as glyphs. The ring on the ground where a
+  click sent the player (walkmark.ts) is laid the same way, from its own sheet.
 
   A mark is a card facing the camera, each row of it drawn as deep as the water it lies over
   (as a card laid flat on the water would be, but a texel to a pixel): the water does not cut
@@ -24,6 +25,8 @@ export const SHEET_W = 144, SHEET_H = 24;
 export const RIPPLE: Strip = { x: 0, y: 0, w: 28, h: 14, n: 5 };
 export const COLLAR: Strip = { x: 0, y: 14, w: 20, h: 10, n: 4 };
 export const WAKE: Strip = { x: 80, y: 14, w: 8, h: 4, n: 3 };
+/** How high over the lake a mark on the water lies. */
+const WATER_Y = 0.03;
 
 export interface Mark {
   s: THREE.Sprite;
@@ -39,6 +42,8 @@ export interface Mark {
   flip: boolean;
   x: number;
   z: number;
+  /** How high it lies: just over the water, unless it is put on the ground. */
+  y: number;
   vx: number;
   vz: number;
   /** Shown (a held mark can be hidden without letting it go). */
@@ -61,8 +66,14 @@ export class Marks {
   private at = new THREE.Vector3();
   /** How much nearer the water is, a world unit lower on screen. */
   private cot = { value: 1.4 };
+  /**
+   * How far toward the eye a mark is drawn from where it lies (world units): a hair on the lake, so the water does
+   * not cut into it; more for a mark on the ground, which the grass it lies in would break up.
+   */
+  readonly near = { value: 0.02 };
 
-  constructor(sheet: THREE.Texture, count: number) {
+  /** `count` marks from `sheet`, which is `sheetW` x `sheetH` texels. */
+  constructor(sheet: THREE.Texture, count: number, private sheetW = SHEET_W, private sheetH = SHEET_H) {
     for (let i = 0; i < count; i++) {
       const tex = sheet.clone();
       const m = new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.5, depthWrite: false, toneMapped: false, fog: false });
@@ -75,11 +86,12 @@ export class Marks {
       m.blendDstAlpha = THREE.OneFactor;
       m.onBeforeCompile = (sh) => {
         sh.uniforms.uCot = this.cot;
+        sh.uniforms.uNear = this.near;
         // (row by row, as deep as the water under it: nearer below its middle on screen, further above; after
         // whatever squeezes the card up the screen, flat.ts, so it goes by where each row is drawn)
         sh.vertexShader = sh.vertexShader
-          .replace("#include <common>", "#include <common>\nuniform float uCot;")
-          .replace("gl_Position = projectionMatrix * mvPosition;", "mvPosition.z -= ( mvPosition.y - modelViewMatrix[ 3 ].y ) * uCot - 0.02;\n\tgl_Position = projectionMatrix * mvPosition;");
+          .replace("#include <common>", "#include <common>\nuniform float uCot, uNear;")
+          .replace("gl_Position = projectionMatrix * mvPosition;", "mvPosition.z -= ( mvPosition.y - modelViewMatrix[ 3 ].y ) * uCot - uNear;\n\tgl_Position = projectionMatrix * mvPosition;");
       };
       m.customProgramCacheKey = () => "water-mark";
       const s = new THREE.Sprite(m);
@@ -87,7 +99,7 @@ export class Marks {
       s.renderOrder = 3; // (after the water, as the lake's other marks)
       s.frustumCulled = false;
       this.group.add(s);
-      this.pool.push({ s, tex, strip: RIPPLE, life: 0, max: 1, fps: 0, age: 0, first: 0, last: 0, flip: false, x: 0, z: 0, vx: 0, vz: 0, on: false });
+      this.pool.push({ s, tex, strip: RIPPLE, life: 0, max: 1, fps: 0, age: 0, first: 0, last: 0, flip: false, x: 0, z: 0, y: WATER_Y, vx: 0, vz: 0, on: false });
     }
   }
 
@@ -104,6 +116,7 @@ export class Marks {
     p.flip = o.flip ?? Math.random() < 0.5;
     p.x = x;
     p.z = z;
+    p.y = WATER_Y;
     p.vx = o.vx ?? 0;
     p.vz = o.vz ?? 0;
     p.on = true;
@@ -141,15 +154,15 @@ export class Marks {
       const f = p.first + (p.fps > 0 ? Math.floor(p.age * p.fps) % span : Math.min(span - 1, Math.floor((p.age / p.max) * span)));
       const st = p.strip;
       // (at whole texels on screen: its middle on a texel corner, the cells being an even number of texels)
-      this.at.set(p.x, 0.03, p.z).applyMatrix4(cam.matrixWorldInverse);
+      this.at.set(p.x, p.y, p.z).applyMatrix4(cam.matrixWorldInverse);
       this.at.x = Math.round(this.at.x / tx) * tx;
       this.at.y = Math.round(this.at.y / ty) * ty;
       this.at.applyMatrix4(cam.matrixWorld);
       p.s.position.copy(this.at);
       p.s.scale.set(st.w / 16, st.h / 16, 1);
-      const u = (st.x + f * st.w) / SHEET_W, w = st.w / SHEET_W;
-      p.tex.repeat.set(p.flip ? -w : w, st.h / SHEET_H);
-      p.tex.offset.set(p.flip ? u + w : u, 1 - (st.y + st.h) / SHEET_H);
+      const u = (st.x + f * st.w) / this.sheetW, w = st.w / this.sheetW;
+      p.tex.repeat.set(p.flip ? -w : w, st.h / this.sheetH);
+      p.tex.offset.set(p.flip ? u + w : u, 1 - (st.y + st.h) / this.sheetH);
       if (this.tint) {
         this.tint(p.x, p.z, this.lit);
         (p.s.material as THREE.SpriteMaterial).color.copy(this.lit);

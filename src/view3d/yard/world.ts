@@ -37,8 +37,6 @@ export const shared = {
   uGlow: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   /** The camera's facing over the ground (x, z), for the reflections' direction. */
   uFacing: { value: new THREE.Vector2(0, -1) },
-  /** The moon's reflection on the lake (x, z, how bright, how long), after dark. */
-  uMoon: { value: new THREE.Vector4() },
 };
 
 /** Tileable noise texture (r, g, b = three octaves), made once with simplex-noise. */
@@ -239,7 +237,6 @@ export function buildWater(): THREE.Mesh {
       uniform sampler2D uHeight, uNoise;
       uniform vec4 uRect;
       uniform vec4 uGlow[ 2 ];
-      uniform vec4 uMoon;
       uniform vec2 uFacing;
       varying vec3 vWorld;
       float hash( vec2 c ) { return fract( sin( dot( c, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
@@ -331,16 +328,9 @@ export function buildWater(): THREE.Mesh {
           if ( glitter( floor( along / tex ), floor( across / tex ), dens, 0.6 + body * 2.6, 0.4 + body * 1.8, 17.0 + float( i ) * 5.0 ) )
             col = mix( col, mix( vec3( 0.8, 0.26, 0.05 ), vec3( 1.0, 0.6, 0.16 ), body ), g.z * ( 0.55 + body * 0.35 ) );
         }
-        // the moon's light on the lake after dark, a way up the picture: a scatter of short pale dashes,
-        // widest and thickest in its middle and thinning to nothing at either end; and the stars in the
-        // still deep water, single texels coming and going
-        if ( uMoon.z > 0.0 && band > 0.5 ) {
-          vec2 d = p - uMoon.xy;
-          float along = dot( d, -uFacing ), across = dot( d, vec2( -uFacing.y, uFacing.x ) );
-          float body = 1.0 - abs( along ) / uMoon.w;
-          if ( body > 0.0 && glitter( floor( along / tex ), floor( across / tex ), 0.12 + body * 0.6, 1.0 + body * 6.0, body * 2.6, 3.0 ) )
-            col = mix( col, mix( vec3( 0.5, 0.57, 0.72 ), vec3( 0.74, 0.8, 0.9 ), body * body ), uMoon.z * ( 0.45 + body * 0.4 ) );
-        }
+        // the stars in the still deep water after dark, single texels coming and going
+        // (the moon has no path of light on the lake: a patch of pale dashes that kept its place over the
+        // player's head, and turned with the view, looked like a fault in the picture)
         if ( uNight > 0.5 && band > 1.5 ) {
           vec2 tb = floor( cell / 9.0 );
           float ht = hash( tb + 113.0 );

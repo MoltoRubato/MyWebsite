@@ -15,8 +15,10 @@ import type { Dir, PanelKey, Player } from "../core/types";
 import * as P from "../progress";
 import * as SFX from "../sfx";
 import * as L from "./layout";
-import { FISH, SWEET, cast, formatWeight, step as stepFishing, timeBand, type Fish, type Fishing } from "./fishing";
-import { boatSpeed, makeBoat, stepBoat, type Boat, type BoatEnv } from "./boat";
+import { FISH, SWEET, cast, castTo, formatWeight, step as stepFishing, timeBand, type Fish, type Fishing } from "./fishing";
+import { BOAT, boatSpeed, makeBoat, stepBoat, type Boat, type BoatEnv } from "./boat";
+import type { Push } from "../core/path";
+import { IslandWalk, type Spot as Place } from "./route";
 import { MEDALS, arm, cancel as cancelCourse, formatTime, makeCourse, medalFor, stepCourse, type Course } from "./course";
 import { GRADES, ROAST, flareLevel, startRoast, stepRoast, type Roast } from "./roast";
 import { SKIP, skipLine, startSkip, stepSkip, type Skip } from "./skip";
@@ -200,7 +202,7 @@ function buildHud(): Hud {
       <div class="yh-reel-title" data-y="reelTitle">Something is on the line</div>
       <div class="yh-tension" data-y="bar"><span class="yh-sweet" style="left:${SWEET.lo * 100}%;width:${(SWEET.hi - SWEET.lo) * 100}%"></span><span class="yh-needle" data-y="needle"></span></div>
       <div class="yh-progress"><span data-y="prog"></span></div>
-      <div class="yh-tip"><kbd>Enter</kbd> hold to reel, ease off when the line strains</div>
+      <div class="yh-tip"><kbd>Enter</kbd><i class="hint-mouse" aria-hidden="true"></i> hold to reel, ease off when the line strains</div>
     </div>
     <div class="yh-run hidden" role="status">
       <img class="yh-run-ico" src="${asset("assets/yard/ui/buoy.png")}" alt="">
@@ -210,13 +212,13 @@ function buildHud(): Hud {
     <div class="yh-reel yh-roast hidden" role="status">
       <div class="yh-reel-title" data-y="roastTitle">Hold it in the flame</div>
       <div class="yh-done" data-y="roastBar"><span class="yh-done-gold" style="left:${pct(ROAST.golden)};width:${pct(ROAST.goldenEnd - ROAST.golden)}"></span><span class="yh-needle" data-y="roastNeedle"></span></div>
-      <div class="yh-tip"><kbd>Enter</kbd> hold to roast, lift it clear when the fire flares, let go at golden brown</div>
+      <div class="yh-tip"><kbd>Enter</kbd><i class="hint-mouse" aria-hidden="true"></i> hold to roast, lift it clear when the fire flares, let go at golden brown</div>
     </div>
     <div class="yh-skip hidden" role="status">
       <div class="yh-reel yh-skip-aim" data-y="skipAim">
         <div class="yh-reel-title">Skip a stone</div>
         <div class="yh-arc"><span class="yh-sweet" style="left:${pct(0.5 - SKIP.sweet)};width:${pct(SKIP.sweet * 2)}"></span><span class="yh-needle" data-y="skipNeedle"></span></div>
-        <div class="yh-tip"><kbd>Enter</kbd> throw at the middle, then tap each time the stone touches the water</div>
+        <div class="yh-tip"><kbd>Enter</kbd><i class="hint-mouse" aria-hidden="true"></i> throw at the middle, then tap each time the stone touches the water</div>
       </div>
       <div class="yh-skip-count hidden" data-y="skipCount"><b data-y="skipNum">0</b><i data-y="skipWord">skips</i></div>
     </div>
@@ -388,6 +390,7 @@ export function leave(): void {
   st.skip = null;
   st.hop = null;
   cancelCourse(st.course);
+  stopWalk();
 }
 
 // ---------- per-frame ----------
@@ -486,10 +489,22 @@ export function step(player: Player, input: Input, dt: number, host?: YardHost):
   if (Math.abs(st.swing) < 0.0005 && !swingTo) st.swing = 0;
   const camYaw = input.yaw + st.swing;
 
-  const stick = input.mag > 0.06 && !input.frozen;
+  let stick = input.mag > 0.06 && !input.frozen;
   const len = Math.hypot(input.vx, input.vy) || 1;
   const c = Math.cos(camYaw), s = Math.sin(camYaw);
-  const wx = stick ? (c * input.vx + s * input.vy) / len : 0, wz = stick ? (-s * input.vx + c * input.vy) / len : 0;
+  let wx = stick ? (c * input.vx + s * input.vy) / len : 0, wz = stick ? (-s * input.vx + c * input.vy) / len : 0, mag = input.mag;
+  // a walk ordered with a click: the stick takes over from it at once; left alone, it pushes in the stick's place
+  let sent = false;
+  if (stick || input.frozen) stopWalk();
+  else if (ordered()) {
+    const p = orderPush(player, dt, host);
+    if (p && p.mag > 0.06) {
+      stick = sent = true;
+      wx = p.vx;
+      wz = p.vy;
+      mag = p.mag;
+    }
+  }
   const fishing = st.fishing;
   if (fishing && stick && (fishing.phase === "wait" || fishing.phase === "bite")) {
     st.fishing = null; // moved off: reel in and forget it
@@ -498,10 +513,11 @@ export function step(player: Player, input: Input, dt: number, host?: YardHost):
 
   player.moving = false;
   if (st.hop) stepHop(player, dt);
-  else if (st.roast) stepRoasting(player, st.roast, input.hold && !input.frozen, stick && input.mag > 0.5, sim);
-  else if (st.skip) stepSkipping(player, st.skip, stick && input.mag > 0.5, sim);
-  else if (st.aboard) stepAboard(player, st.fishing ? null : stick ? { wx, wz, mag: input.mag } : null, dt);
-  else if (!st.fishing) stepOnFoot(player, { wx, wz, mag: stick ? input.mag : 0, sprint: !!input.sprint }, dt, host);
+  else if (st.roast) stepRoasting(player, st.roast, input.hold && !input.frozen, stick && mag > 0.5, sim);
+  else if (st.skip) stepSkipping(player, st.skip, stick && mag > 0.5, sim);
+  else if (st.aboard) stepAboard(player, st.fishing ? null : stick ? { wx, wz, mag } : null, dt);
+  // (a walk ordered with a click runs the long middle of its way by itself: there is no key under a mouse to hold for it)
+  else if (!st.fishing) stepOnFoot(player, { wx, wz, mag: stick ? mag : 0, sprint: !!input.sprint || (sent && order.walk.runs(here(player))), pastDoor: sent && !order.door }, dt, host);
   else st.walk.vx = st.walk.vz = 0;
 
   if (!st.aboard) stepEmptyCanoe(player, dt);
@@ -531,6 +547,145 @@ export function step(player: Player, input: Input, dt: number, host?: YardHost):
   st.lastZ = player.y / TILE;
 }
 
+// ---------- a walk ordered with a click ----------
+// The mouse sends the player to a point of the island or up to something on it (game.ts finds what is under the
+// pointer). On foot or afloat he follows a route (route.ts); in the canoe he paddles straight for the point.
+
+/** Something out here that a click can use: one of the spots, or the canoe while nobody is in it. */
+export interface Thing {
+  kind: "spot" | "canoe";
+  x: number;
+  z: number;
+  /** How high over the ground its "use me" marker floats, and how wide it is to the pointer, to each side (tiles). */
+  y: number;
+  r: number;
+  spot?: L.Spot;
+}
+const SPOT_THINGS: Thing[] = ALL_SPOTS.filter((spot) => !spot.bare).map((spot) => ({ kind: "spot", x: spot.x, z: spot.z, y: spot.markerY, r: 1, spot }));
+const CANOE: Thing = { kind: "canoe", x: 0, z: 0, y: 1.9, r: 1.7 };
+const WITH_CANOE: Thing[] = [...SPOT_THINGS, CANOE];
+/** The canoe is there: within this of the point paddled for (tiles), or making no way for this long (seconds). */
+const PADDLE_NEAR = 1.5;
+const PADDLE_STUCK = 1.5;
+const order = {
+  walk: new IslandWalk(),
+  /** What the walk leads up to, and whether he uses it there or only stands by it. */
+  thing: null as Thing | null,
+  use: true,
+  /** In the canoe: the point paddled for, the seconds it may still take and how long the canoe has made no way. */
+  paddle: null as Place | null,
+  left: 0,
+  slow: 0,
+  /** Set ashore from the canoe on the way: where the walk goes on to, once he stands. */
+  ashore: null as Place | null,
+  /** The click was on the doorstep: this walk goes in by the house door, as a push at it with the keys does. */
+  door: false,
+  push: { vx: 0, vy: 0, mag: 0 } as Push,
+};
+const here = (player: Player): Place => ({ x: player.x / TILE, z: player.y / TILE });
+const dry = (p: Place): boolean => L.onDock(p.x, p.z) || L.heightAt(p.x, p.z) > 0.05;
+
+/** What a click can use right now, each where it is. */
+export function things(): Thing[] {
+  if (st.aboard) return SPOT_THINGS;
+  CANOE.x = st.boat.x;
+  CANOE.z = st.boat.z;
+  return WITH_CANOE;
+}
+/** Walk, swim or paddle to (x, z). Returns where he will end up, for the ring on the ground: null if he cannot set off. */
+export function walkTo(player: Player, x: number, z: number): Place | null {
+  return orderTo(player, x, z, null) ? walkEnd() : null;
+}
+/** Go up to `thing`: to use it, or (`use` false) only to stand by it. */
+export function walkUp(player: Player, thing: Thing, use = true): void {
+  if (orderTo(player, thing.x, thing.z, thing)) order.use = use;
+}
+function orderTo(player: Player, x: number, z: number, thing: Thing | null): boolean {
+  stopWalk();
+  if (st.hop) return false;
+  if (st.aboard) {
+    order.paddle = { x, z };
+    order.left = 5 + Math.hypot(x - st.boat.x, z - st.boat.z) / 1.5;
+    order.slow = 0;
+  } else {
+    hullSolid();
+    if (!order.walk.go(HULLS, here(player), x, z)) return false;
+  }
+  order.thing = thing;
+  order.door = !thing && Math.abs(x - L.DOOR.x) < 1 && Math.abs(z - L.DOOR.z) < 1.3;
+  return true;
+}
+export function stopWalk(): void {
+  order.walk.cancel();
+  order.thing = order.paddle = order.ashore = null;
+  order.door = false;
+}
+function ordered(): boolean {
+  return order.walk.on || !!order.paddle || !!order.ashore;
+}
+/** Where the walk on order ends, for the ring on the ground (null: none, or a walk up to something). */
+export function walkEnd(): Place | null {
+  return order.thing ? null : (order.paddle ?? order.ashore ?? order.walk.end);
+}
+/** A game out here has the action button to itself: a line in the water, a marshmallow in the fire, a stone to skip. */
+export function busy(): boolean {
+  return !!(st.fishing || st.roast || st.skip);
+}
+/** This frame's push for the walk on order (east and south of the world), or null: it is over, or the island has him. */
+function orderPush(player: Player, dt: number, host?: YardHost): Push | null {
+  const o = order, out = o.push;
+  if (o.ashore && !st.hop && !st.aboard) {
+    // out of the canoe: the rest of the way is on foot
+    const to = o.ashore;
+    o.ashore = null;
+    hullSolid();
+    if (!o.walk.go(HULLS, here(player), to.x, to.z)) {
+      stopWalk();
+      return null;
+    }
+  }
+  const act = actionFor(player);
+  // in reach of what he was sent to: use it, if that is what he came for
+  if (o.thing && act && (o.thing.kind === "canoe" ? act.kind === "board" : act.kind === "spot" && act.spot === o.thing.spot)) {
+    const use = o.use;
+    stopWalk();
+    if (use && host) interact(player, host);
+    return null;
+  }
+  if (st.aboard) {
+    const to = o.paddle, b = st.boat;
+    if (!to) return null;
+    // sent to dry land: out where the canoe comes in, and on from there
+    if (act?.kind === "land" && host && dry(to)) {
+      o.ashore = to;
+      o.paddle = null;
+      interact(player, host);
+      return null;
+    }
+    const dx = to.x - b.x, dz = to.z - b.z, d = Math.hypot(dx, dz);
+    o.slow = boatSpeed(b) < 0.4 ? o.slow + dt : 0;
+    if (d < PADDLE_NEAR || (o.left -= dt) <= 0 || o.slow > PADDLE_STUCK) {
+      stopWalk();
+      return null;
+    }
+    out.vx = dx / d;
+    out.vy = dz / d;
+    // (a canoe glides a long way: the last strokes are left out, and the way it has on brings it to the point)
+    out.mag = d > boatSpeed(b) / BOAT.dragAlong ? 1 : 0;
+    return out;
+  }
+  if (!o.walk.on) return null;
+  // sent onto the dock from the water: its boards are climbed, not walked onto
+  const goal = o.walk.goal;
+  if (act?.kind === "climb" && host && goal && o.walk.leaning && L.onDock(goal.x, goal.z)) interact(player, host);
+  hullSolid();
+  if (!o.walk.step(HULLS, here(player), walkSpeed(player), dt, !!st.hop, out)) {
+    stopWalk();
+    return null;
+  }
+  return out;
+}
+
 // ---------- on foot and in the water ----------
 const WADE_SFX = ["yard-wade-0", "yard-wade-1", "yard-wade-2"], STROKE_SFX = ["yard-swim-0", "yard-swim-1", "yard-swim-2"], SCUFF_SFX = ["yard-scuff-0", "yard-scuff-1"];
 let strokeSide = 1;
@@ -538,7 +693,7 @@ let strokeSide = 1;
 function firstSwim(): void {
   P.flag("swam");
 }
-function stepOnFoot(player: Player, input: { wx: number; wz: number; mag: number; sprint: boolean }, dt: number, host?: YardHost): void {
+function stepOnFoot(player: Player, input: { wx: number; wz: number; mag: number; sprint: boolean; pastDoor?: boolean }, dt: number, host?: YardHost): void {
   const pos = { x: player.x / TILE, z: player.y / TILE };
   const base = walkSpeed(player);
   const b = st.body;
@@ -640,7 +795,8 @@ function stepOnFoot(player: Player, input: { wx: number; wz: number; mag: number
   // (armed once you are clear of it and not already pushing at it, so arriving with the stick held does not walk you straight back in)
   const pushing = input.mag > 0.3 && input.wz < -0.35;
   if (pos.z > D.z + 1.1 && !pushing) st.doorArmed = true;
-  if (st.doorArmed && host && pushing && Math.abs(pos.x - D.x) < 0.7 && pos.z < D.z + 0.62) {
+  // (a click on the wall beside it ends its walk here, at the nearest ground: that one stays outside)
+  if (st.doorArmed && host && pushing && !input.pastDoor && Math.abs(pos.x - D.x) < 0.7 && pos.z < D.z + 0.62) {
     st.doorArmed = false;
     host.goInside();
   }
@@ -1150,7 +1306,7 @@ function actionFor(player: Player): Action | null {
   // cast off whichever side has the deeper water
   const rx = -Math.cos(b.heading), rz = Math.sin(b.heading);
   const hr = L.heightAt(b.x + rx * 3.9, b.z + rz * 3.9), hl = L.heightAt(b.x - rx * 3.9, b.z - rz * 3.9);
-  if (Math.min(hr, hl) > -0.3) return null;
+  if (Math.min(hr, hl) > LINE_DEPTH) return null;
   return hr <= hl ? { kind: "fish", dx: rx, dz: rz } : { kind: "fish", dx: -rx, dz: -rz };
 }
 
@@ -1199,10 +1355,7 @@ export function interact(player: Player, host: YardHost): void {
       hud?.run.classList.add("hidden");
       return;
     case "fish":
-      st.walk.heading = Math.atan2(act.dx, act.dz);
-      st.boat.vx = st.boat.vz = 0;
-      st.fishing = cast(st.boat.x, st.boat.z, Math.random, act.dx, act.dz);
-      SFX.play("yard-cast", { volume: 0.5 });
+      throwLine(cast(st.boat.x, st.boat.z, Math.random, act.dx, act.dz), Math.atan2(act.dx, act.dz));
       return;
   }
   const spot = act.spot;
@@ -1211,10 +1364,7 @@ export function interact(player: Player, host: YardHost): void {
       host.goInside();
       break;
     case "fish":
-      st.walk.heading = 0;
-      st.walk.vx = st.walk.vz = 0;
-      st.fishing = cast(player.x / TILE, player.y / TILE, Math.random);
-      SFX.play("yard-cast", { volume: 0.5 });
+      throwLine(cast(player.x / TILE, player.y / TILE, Math.random), 0);
       break;
     case "fire":
     case "roast":
@@ -1266,6 +1416,54 @@ export function interact(player: Player, host: YardHost): void {
   }
 }
 
+// ---------- a line cast with a click ----------
+// With a line on offer (on the end of the dock, in the canoe at rest) the left button on the water near him is for the
+// line, and it lands where the click was. Water further out is a way to go, as all of it is to the right button.
+
+/** Water this deep takes a line (tiles: the ground under it, against the surface at 0). */
+const LINE_DEPTH = -0.3;
+/** How near him a line lands, and how far out a click still casts one (tiles). */
+const CAST_NEAR = 2.4;
+const CAST_FAR = 5;
+/** The line is out: he turns `heading` to it and holds still. */
+function throwLine(line: Fishing, heading: number): void {
+  st.walk.heading = heading;
+  if (st.aboard) st.boat.vx = st.boat.vz = 0;
+  else st.walk.vx = st.walk.vz = 0;
+  st.fishing = line;
+  SFX.play("yard-cast", { volume: 0.5 });
+}
+/** A line is on offer where he is. */
+export function casts(player: Player): boolean {
+  const act = actionFor(player);
+  return act?.kind === "fish" || (act?.kind === "spot" && act.spot.type === "fish");
+}
+/** Where a line cast at the water at (x, z) lands, or null: none is on offer here, or that is no water in reach of one. */
+function castSpot(player: Player, x: number, z: number): Place | null {
+  if (!casts(player) || L.onDock(x, z) || L.heightAt(x, z) > LINE_DEPTH) return null;
+  const from = st.aboard ? st.boat : here(player);
+  const dx = x - from.x, dz = z - from.z, d = Math.hypot(dx, dz);
+  if (d > CAST_FAR || d < 1e-3) return null;
+  if (d >= CAST_NEAR) return { x, z };
+  // at his feet: the same way, a rod's length out
+  const out = { x: from.x + (dx / d) * CAST_NEAR, z: from.z + (dz / d) * CAST_NEAR };
+  return L.onDock(out.x, out.z) || L.heightAt(out.x, out.z) > LINE_DEPTH ? null : out;
+}
+/** A click on the water at (x, z) would cast a line from where he is. */
+export function castable(player: Player, x: number, z: number): boolean {
+  return !!castSpot(player, x, z);
+}
+/** Cast at the water at (x, z). False: that click is not for a line (it is a way to go). */
+export function castAt(player: Player, x: number, z: number): boolean {
+  const to = castSpot(player, x, z);
+  if (!to) return false;
+  const from = st.aboard ? st.boat : here(player);
+  stopWalk();
+  if (st.cardT > 0) hideCard();
+  throwLine(castTo(to.x, to.z, Math.random), Math.atan2(to.x - from.x, to.z - from.z));
+  return true;
+}
+
 /** Text for the action prompt, or null when there is nothing to do here. */
 export function hint(player: Player): string | null {
   const f = st.fishing;
@@ -1314,7 +1512,7 @@ function cameraHint(player: Player): CameraHint | null {
 }
 
 /** Snapshot for the 3D view. One-shot events are handed over once. */
-export function frame(player: Player, showMarker: boolean): YardFrame {
+export function frame(player: Player, showMarker: boolean, pointed: Thing | null = null): YardFrame {
   const f = st.fishing;
   const events = st.events.slice();
   st.events.length = 0;
@@ -1328,6 +1526,9 @@ export function frame(player: Player, showMarker: boolean): YardFrame {
     else if (act?.kind === "arm" || act?.kind === "disarm") marker = { x: L.BUOYS[0].x, z: L.BUOYS[0].z, y: 3.8 };
     else if (act?.kind === "land") marker = { x: act.at.x, z: act.at.z, y: 1.2 };
     else if (act?.kind === "climb") marker = { x: act.at.x, z: act.at.z, y: 1.7 };
+    // (what the mouse points at, or what a click sent him to, has the marker before what he stands next to)
+    const thing = pointed ?? order.thing;
+    if (thing && cs.phase !== "run") marker = { x: thing.x, z: thing.z, y: thing.y };
   }
   const r = st.roast, k = st.skip;
   const base = walkSpeed(player);

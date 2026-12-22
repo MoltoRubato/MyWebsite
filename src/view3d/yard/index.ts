@@ -10,6 +10,7 @@ import { createNoise2D } from "simplex-noise";
 import type { Player } from "../../core/types";
 import * as L from "../../yard/layout";
 import type { YardFrame } from "../../yard/types";
+import { MARK } from "../../walkmark";
 import { CharActor, lightAt, makeMarker } from "../actors";
 import { ATLAS_URL } from "./art";
 import { addHook, CEL, cel, celLambert, figureLight, loadAtlas } from "./cel";
@@ -169,6 +170,8 @@ export interface Yard {
   ready: Promise<void>;
   /** Advance and pose everything for this frame. */
   update(y: YardFrame, player: Player, time: number, dt: number, yaw: number, focus: THREE.Vector3, cam: THREE.Camera, frame: PixelFrame): void;
+  /** The ring on the ground where a click sent the player: frame `f` of it (walkmark.ts) at (x, z), or none (-1). Call it before update. */
+  ring(f: number, x?: number, z?: number): void;
   /** Current sky / fog colours, for the clear colour and bloom tuning. */
   night(): number;
   /** The player's 3D figure, placed at their feet (the flat 2D view shows a sprite in its place). */
@@ -306,7 +309,23 @@ export function createYard(grassCount: number, shadowSize: number, parts?: YardP
   // (lit as a level patch of water is, in the island's steps: as the waterline foam round the canoe and buoys)
   const markAt = new THREE.Vector3(), markUp = new THREE.Vector3(0, 1, 0);
   waterMarks.tint = (x, z, out) => void figureLight(lightAt(scene, markAt.set(x, 0.05, z), markUp, out), out);
-  scene.add(smoke.group, sparks.group, glints.group, drops.group, dust.group, waterMarks.group);
+  // the ring on the ground where a click sent the player: one more mark, laid on the ground as those are on the lake
+  const ringSheet = texLoader.load(MARK.src);
+  ringSheet.colorSpace = THREE.SRGBColorSpace;
+  ringSheet.magFilter = ringSheet.minFilter = THREE.NearestFilter;
+  ringSheet.generateMipmaps = false;
+  const groundMarks = new Marks(ringSheet, 1, MARK.w * MARK.n, MARK.h);
+  groundMarks.near.value = 0.3;
+  const ringMark = groundMarks.hold({ x: 0, y: 0, w: MARK.w, h: MARK.h, n: MARK.n }, 0)!;
+  const ring = (f: number, x = 0, z = 0): void => {
+    ringMark.on = f >= 0;
+    if (f < 0) return;
+    ringMark.first = ringMark.last = f;
+    ringMark.x = x;
+    ringMark.z = z;
+    ringMark.y = Math.max(0, L.groundAt(x, z)) + 0.06;
+  };
+  scene.add(smoke.group, sparks.group, glints.group, drops.group, dust.group, waterMarks.group, groundMarks.group);
   // (none under the canoe, within its waterline: there the near half of a mark, drawn as deep as the water in front
   // of it, came up through the floor of the hull as pale specks by the rower)
   const hullAt = new THREE.Vector3();
@@ -1171,9 +1190,6 @@ export function createYard(grassCount: number, shadowSize: number, parts?: YardP
     // (the pocket of light round the player is no lantern anyone sees: it throws no streak on the water, which
     // in the flat view ran straight down the picture from the player)
     shared.uGlow.value[1].z = 0;
-    // the moon's light on the lake, a way up the picture from wherever you stand (it goes with you, as
-    // a moon's path on water does)
-    shared.uMoon.value.set(px + (tmp.x / flat) * 6.5, pz + (tmp.z / flat) * 6.5, Math.max(0, (k.night - 0.5) * 2), 2.4);
     // whatever stands between the camera and the player fades (world.ts patch())
     fadeHiders(px, actor.group.position.y, pz, y.heading, cam, frame, y.stance === "sit" || y.stance === "row" || y.stance === "swim", time, dt);
 
@@ -1502,6 +1518,7 @@ export function createYard(grassCount: number, shadowSize: number, parts?: YardP
       }
     }
     waterMarks.update(dt, cam, frame.w, frame.h);
+    groundMarks.update(dt, cam, frame.w, frame.h);
     smoke.update(dt);
     sparks.update(dt);
     glints.update(dt);
@@ -1626,5 +1643,5 @@ export function createYard(grassCount: number, shadowSize: number, parts?: YardP
     lastPhase = f ? f.phase : "";
   }
 
-  return { scene, ready, update, night: () => nightNow, figure: actor.group, grip };
+  return { scene, ready, update, ring, night: () => nightNow, figure: actor.group, grip };
 }
