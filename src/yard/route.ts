@@ -26,6 +26,12 @@ const LEAN_FOR = 0.6;
 /** With no headway for this long the walk is off (seconds), and a hop may send it looking for a new way this often. */
 const STUCK_AFTER = 0.7;
 const HOPS = 3;
+/**
+ * A walk with more than this still to go is run (tiles), and run until this much is left: there is a lot of ground
+ * out here, and he comes up to the spot at a walk, so he stops on it as he does without the run.
+ */
+const RUN_FROM = 4;
+const RUN_UNTIL = 1.5;
 
 export interface Spot {
   x: number;
@@ -62,6 +68,7 @@ export class IslandWalk {
   private stuck = 0;
   private left = 0;
   private seen: Spot = { x: 0, z: 0 };
+  private running = false;
 
   get on(): boolean {
     return !!this.trip;
@@ -82,6 +89,7 @@ export class IslandWalk {
   /** Walk (or swim) from `from` to (x, z), or as near as there is a way. False if he has nowhere to go at all. */
   go(hulls: L.Solid[], from: Spot, x: number, z: number): boolean {
     this.hops = 0;
+    this.running = false;
     return this.route(hulls, from, { x, z });
   }
   private route(hulls: L.Solid[], from: Spot, to: Spot): boolean {
@@ -114,6 +122,17 @@ export class IslandWalk {
   cancel(): void {
     this.trip = null;
     this.space = null;
+  }
+  /** He runs this part of the walk, from where he stands (`at`): the long middle of it, not the first steps or the last. */
+  runs(at: Spot): boolean {
+    const t = this.trip;
+    if (!t || this.lean > 0 || t.i >= t.pts.length) return (this.running = false);
+    let a = { x: at.x, y: at.z }, ahead = 0;
+    for (let i = t.i; i < t.pts.length; i++) {
+      ahead += Math.hypot(t.pts[i].x - a.x, t.pts[i].y - a.y);
+      a = t.pts[i];
+    }
+    return (this.running = ahead > (this.running ? RUN_UNTIL : RUN_FROM));
   }
 
   /**

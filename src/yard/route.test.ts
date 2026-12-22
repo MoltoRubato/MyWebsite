@@ -13,19 +13,21 @@ import { IslandWalk, islandSpace, type Spot } from "./route";
 const SPEED = 3.4;
 
 /** Walk the order through at `fps` and say where the body stopped and whether it ever stood inside something. */
-function follow(from: Spot, to: Spot, fps = 60): { end: Spot; inside: boolean; seconds: number; started: boolean } {
+function follow(from: Spot, to: Spot, fps = 60, run = false): { end: Spot; inside: boolean; seconds: number; started: boolean; ran: boolean } {
   const walk = new IslandWalk(), body = makeBody(from.x, from.z), pos = { x: from.x, z: from.z }, out: Push = { vx: 0, vy: 0, mag: 0 };
   const started = walk.go([], pos, to.x, to.z);
-  let inside = false, seconds = 0;
+  let inside = false, seconds = 0, ran = false;
   const dt = 1 / fps;
   while (seconds < 120 && walk.step([], pos, SPEED, dt, false, out)) {
-    stepBody(body, pos, { wx: out.vx, wz: out.vy, mag: out.mag, sprint: false }, dt, SPEED);
+    const sprint = run && walk.runs(pos);
+    ran ||= sprint;
+    stepBody(body, pos, { wx: out.vx, wz: out.vy, mag: out.mag, sprint }, dt, SPEED);
     if (!roomAt(pos.x, pos.z, [], L.BODY * 0.5)) inside = true;
     seconds += dt;
   }
   // (he lets go of the push and comes to rest)
   for (let i = 0; i < fps; i++) stepBody(body, pos, { wx: 0, wz: 0, mag: 0, sprint: false }, dt, SPEED);
-  return { end: pos, inside, seconds, started };
+  return { end: pos, inside, seconds, started, ran };
 }
 const apart = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.z - b.z);
 /** Just outside the front door, where he comes out. */
@@ -59,6 +61,25 @@ describe("a walk ordered on the island", () => {
     expect(L.heightAt(out.x, out.z)).toBeLessThan(-0.5);
     const r = follow(shore, out);
     expect(apart(r.end, out)).toBeLessThan(1.2);
+  });
+
+  it("runs a long way and walks the last of it: he is there sooner, and stops on the spot as he does at a walk", () => {
+    const to = { x: L.TELESCOPE.x - 1.2, z: L.TELESCOPE.z + 1.2 };
+    for (const fps of [60, 30]) {
+      const walked = follow(DOORSTEP, to, fps), run = follow(DOORSTEP, to, fps, true);
+      expect(run.ran).toBe(true);
+      expect(run.seconds).toBeLessThan(walked.seconds * 0.8);
+      expect(apart(run.end, to)).toBeLessThan(apart(walked.end, to) + 0.15);
+      expect(run.inside).toBe(false);
+    }
+  });
+
+  it("does not break into a run for a few steps", () => {
+    const to = { x: DOORSTEP.x, z: DOORSTEP.z + 2.5 };
+    const r = follow(DOORSTEP, to, 60, true);
+    expect(r.started).toBe(true);
+    expect(apart(r.end, to)).toBeLessThan(1);
+    expect(r.ran).toBe(false);
   });
 
   it("always ends: a click far out on the chart does not leave him walking for ever", () => {

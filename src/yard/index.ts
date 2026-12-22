@@ -516,7 +516,8 @@ export function step(player: Player, input: Input, dt: number, host?: YardHost):
   else if (st.roast) stepRoasting(player, st.roast, input.hold && !input.frozen, stick && mag > 0.5, sim);
   else if (st.skip) stepSkipping(player, st.skip, stick && mag > 0.5, sim);
   else if (st.aboard) stepAboard(player, st.fishing ? null : stick ? { wx, wz, mag } : null, dt);
-  else if (!st.fishing) stepOnFoot(player, { wx, wz, mag: stick ? mag : 0, sprint: !!input.sprint, pastDoor: sent && !order.door }, dt, host);
+  // (a walk ordered with a click runs the long middle of its way by itself: there is no key under a mouse to hold for it)
+  else if (!st.fishing) stepOnFoot(player, { wx, wz, mag: stick ? mag : 0, sprint: !!input.sprint || (sent && order.walk.runs(here(player))), pastDoor: sent && !order.door }, dt, host);
   else st.walk.vx = st.walk.vz = 0;
 
   if (!st.aboard) stepEmptyCanoe(player, dt);
