@@ -53,7 +53,7 @@ const POINT = [
   "input[type=range]", "input[type=checkbox]", "input[type=radio]",
   "#dialogue", "#cbBoard", "#pnKbd", ".rk-peg", ".rk-hit", ".wm-hit", ".pl-tk", ".cs-promo-btn",
 ].join(",");
-const AIM = "#plTable,.pl-stage";
+const AIM = ".pl-stage";
 const OPEN = "#game3d.on,.wm-stage";
 /** A canvas that sets its own cursor (the chess board) says so on its style. */
 const INLINE: Record<string, Kind> = { pointer: "point", grab: "open", grabbing: "open", crosshair: "aim" };
