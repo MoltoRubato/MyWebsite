@@ -1,20 +1,26 @@
-/* The way into the world: which one a visitor gets. */
-import { describe, expect, it, vi } from "vitest";
-import { pickOpening } from "./opening";
+/* The way into the world for a visitor who asks for less motion. */
+import { afterEach, expect, it, vi } from "vitest";
+import { open } from "./opening";
 
-vi.mock("./fx", () => ({ prefersReducedMotion: () => false })); // (it asks a browser)
+vi.mock("./fx", () => ({ prefersReducedMotion: () => true }));
 
-describe("the way into the world", () => {
-  it("is the one that the address asks for", () => {
-    expect(pickOpening("?opening=a", false)).toBe("a");
-    expect(pickOpening("?opening=b", false)).toBe("b");
-  });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
-  it("is always one of the two, whatever else the address says", () => {
-    for (const search of ["", "?opening=", "?opening=c", "?room=gym"]) expect(["a", "b"]).toContain(pickOpening(search, false));
-  });
+it("is a plain fade of the title, and nothing moves", () => {
+  vi.useFakeTimers();
+  const canvas = { setAttribute: () => {}, getContext: () => ({}) };
+  const moved = vi.fn();
+  vi.stubGlobal("document", { getElementById: () => ({ querySelector: () => ({ after: () => {} }) }), createElement: () => canvas, querySelector: () => ({ animate: moved }) });
+  vi.stubGlobal("requestAnimationFrame", () => 0);
+  const classes = new Set<string>();
+  const loader = { classList: { add: (c: string) => classes.add(c) }, animate: moved, querySelector: () => ({ animate: moved }) };
 
-  it("is a plain fade for a visitor who asks for less motion, whatever the address says", () => {
-    for (const search of ["", "?opening=a", "?opening=b"]) expect(pickOpening(search, true)).toBe("fade");
-  });
+  open(loader as unknown as HTMLElement, () => null, { x: 0, y: 0, w: 960 });
+  expect([...classes]).toEqual(["out"]); // (ui.css fades it)
+  vi.runAllTimers();
+  expect(classes.has("hidden")).toBe(true);
+  expect(moved).not.toHaveBeenCalled();
 });

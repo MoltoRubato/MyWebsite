@@ -925,10 +925,6 @@ body.touch .load-controls{visibility:hidden}
 #loader.out{opacity:0;transition:opacity .6s ease;pointer-events:none}
 /* entering the world: the title fades as its picture gives way to the room (src/opening.ts) */
 #loader.opening{background:transparent;pointer-events:none}
-/* the dark with the light of the door in it, and the glow of that light (src/opening.ts grows them) */
-.load-soft{position:absolute;left:0;top:0;width:1024px;height:1024px;will-change:transform,opacity}
-.load-dark{background:radial-gradient(closest-side,rgba(7,9,16,0) 7%,rgba(7,9,16,.5) 12%,rgb(7,9,16) 17%)}
-.load-warm{opacity:.01;background:radial-gradient(closest-side,rgba(255,196,118,.16),rgba(255,196,118,.3) 8%,rgba(255,196,118,0) 19%)}
 #loader.opening .load-overlay{opacity:0;transition:opacity .16s var(--motion-ease-out)}
 /* phones: the one-line title is wider than the screen at 48px, which pushed the
    whole card off-centre */

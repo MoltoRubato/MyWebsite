@@ -15,7 +15,7 @@ import { GAME } from "./game";
 import * as HEADER from "./header";
 import * as EDITOR from "./editor";
 import { initUISounds, prefersReducedMotion } from "./fx";
-import { open, prepareOpening, type TitleRoom } from "./opening";
+import { open, type TitleRoom } from "./opening";
 import { initCursor } from "./cursor";
 
 // expose GAME for debugging / preview tooling (matches the old window.GAME)
@@ -159,7 +159,6 @@ function showReady(): void {
   statusEl.textContent = "READY";
   enterBtn.classList.remove("hidden");
   HEADER.rehearse();
-  prepareOpening(loader);
 }
 
 // status flavor text
