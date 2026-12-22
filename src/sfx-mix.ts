@@ -133,9 +133,7 @@ export const ROUTES: readonly Route[] = [
   ["ui-enter", "direct"],
   ["music-needle", "direct", 0.95],
   // ---- the characters and the pets ----
-  ["voice-a-", "direct"], // people in syllables (voice-a.ts)
-  ["voice-b-", "direct"], // people in notes (voice-b.ts)
-  ["voice-", "direct"], // the pets
+  ["voice-", "direct"],
 ];
 
 /** Web Audio reads a low-pass Q in dB: -3.01 dB is Q = 1/sqrt(2), a flat (Butterworth) response. */

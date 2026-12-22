@@ -200,55 +200,93 @@ export interface Piece {
   /** Where it starts in the file, and how long it is heard. */
   from: number;
   dur: number;
-  /** Playback rate at its start and at its end. */
+  /** Playback rate: where it slides from as it swells in, what it then has, and where it has glided to by its end. */
+  was: number;
   rate: number;
   to: number;
   volume: number;
 }
 /** The rows of pieces that are heard or still to come, by what ends them. */
 const rows = new Set<() => void>();
-const EDGE_IN = 0.005, EDGE_OUT = 0.035;
+
+/** Every piece swells in and dies away in a round curve, and its pitch settles as it does (s). */
+const SWELL_S = 0.026, FADE_S = 0.045, SLIDE_S = 0.035;
+const CURVE = Array.from({ length: 17 }, (_, i) => Math.sin((i / 16) * (Math.PI / 2)) ** 2);
+/** The clock runs on while a row is put on it: a piece due this very moment would lose the start of its swell, and click (s). */
+const HEAD_START_S = 0.015;
+const curve = (volume: number, out: boolean): Float32Array<ArrayBuffer> => Float32Array.from(out ? [...CURVE].reverse() : CURVE, (v) => v * volume);
+
+/** What makes a voice warm: two copies that drift a little in time, then a few very near walls. Seconds, gain, and turns a second. */
+const COPIES = [[0.013, 0.32, 0.7], [0.019, 0.26, 1.1]] as const, DRIFT_S = 0.0011;
+const WALLS = [[0.029, 0.16], [0.043, 0.11], [0.061, 0.08], [0.083, 0.05]] as const;
+const ROOM_S = 0.1; // the last of it
+/** Puts that room between two nodes. Returns what clears it away. */
+function room(a: AudioContext, from: AudioNode, to: AudioNode): () => void {
+  const echo = (secs: number, gain: number): DelayNode => {
+    const delay = a.createDelay(ROOM_S), level = a.createGain();
+    delay.delayTime.value = secs;
+    level.gain.value = gain;
+    from.connect(delay).connect(level).connect(to);
+    return delay;
+  };
+  WALLS.forEach(([secs, gain]) => echo(secs, gain));
+  const drifts = COPIES.map(([secs, gain, hz]) => {
+    const wave = a.createOscillator(), depth = a.createGain();
+    wave.frequency.value = hz;
+    depth.gain.value = DRIFT_S;
+    wave.connect(depth).connect(echo(secs, gain).delayTime);
+    wave.start();
+    return wave;
+  });
+  from.connect(to);
+  return () => {
+    drifts.forEach((wave) => wave.stop());
+    to.disconnect();
+  };
+}
+
 /**
- * Play many pieces of one file, each at its own time. They all go on the audio clock at once, so they keep their
+ * Play many pieces of one voice, each at its own time. They all go on the audio clock at once, so they keep their
  * time while the page is busy. If the file is not there yet, they join in as late as it is. Returns what stops them.
  */
 export function playPieces(name: string, pieces: readonly Piece[], volume: number): () => void {
   if (pieces[0]?.at < AT_ONCE) asked++;
   if (muted || !ctx() || !pieces.length) return () => {};
-  const a = ac!, askedAt = performance.now(), route = routeOf(name), group = a.createGain();
-  group.gain.value = volume * route.gain;
-  (route.lowpass ? group.connect(lowpass(a, route.lowpass)) : group).connect(bus(a, route.bus));
+  // (each row has a room of its own, so what stops the row stops its echoes too)
+  const a = ac!, askedAt = performance.now(), route = routeOf(name), dry = a.createGain(), out = a.createGain(), clear = room(a, dry, out);
+  out.gain.value = volume * route.gain;
+  (route.lowpass ? out.connect(lowpass(a, route.lowpass)) : out).connect(bus(a, route.bus));
   let on = true;
   let left = 0;
   const stop = (): void => {
     if (!on) return;
     on = false;
     rows.delete(stop);
-    group.gain.setTargetAtTime(0, a.currentTime, SOLO_FADE / 3);
-    setTimeout(() => group.disconnect(), SOLO_FADE * 4000);
+    out.gain.setTargetAtTime(0, a.currentTime, SOLO_FADE / 3);
+    setTimeout(clear, SOLO_FADE * 4000);
   };
   rows.add(stop);
   load(name, () => {
     const buf = buffers.get(name);
     if (!on || !buf || typeof buf === "string") return;
-    const start = a.currentTime - (performance.now() - askedAt) / 1000;
+    const soon = a.currentTime + HEAD_START_S, start = soon - (performance.now() - askedAt) / 1000;
     for (const p of pieces) {
-      const at = Math.max(a.currentTime, start + p.at), end = at + p.dur;
-      if (start + p.at < a.currentTime - AT_ONCE) continue; // its moment passed while the file was on its way
-      const src = a.createBufferSource(), edge = a.createGain();
+      const at = Math.max(soon, start + p.at), end = at + p.dur;
+      if (start + p.at < soon - AT_ONCE) continue; // its moment passed while the file was on its way
+      const src = a.createBufferSource(), edge = a.createGain(), swell = Math.min(SWELL_S, p.dur / 3), fade = Math.min(FADE_S, p.dur / 2);
       src.buffer = buf;
-      src.playbackRate.setValueAtTime(p.rate, at);
-      src.playbackRate.linearRampToValueAtTime(p.to, end);
-      edge.gain.setValueAtTime(0, at);
-      edge.gain.linearRampToValueAtTime(p.volume, at + EDGE_IN);
-      edge.gain.setValueAtTime(p.volume, end - Math.min(EDGE_OUT, p.dur * 0.4));
-      edge.gain.linearRampToValueAtTime(0, end);
-      src.connect(edge).connect(group);
+      src.playbackRate.setValueAtTime(p.was, at);
+      src.playbackRate.exponentialRampToValueAtTime(p.rate, at + SLIDE_S);
+      src.playbackRate.exponentialRampToValueAtTime(p.to, end);
+      edge.gain.value = 0;
+      edge.gain.setValueCurveAtTime(curve(p.volume, false), at, swell);
+      edge.gain.setValueCurveAtTime(curve(p.volume, true), end - fade, fade);
+      src.connect(edge).connect(dry);
       src.start(at, p.from);
       src.stop(end);
       left++;
       src.onended = () => {
-        if (!--left) stop();
+        if (!--left) setTimeout(stop, ROOM_S * 1000);
       };
     }
     if (!left) stop();

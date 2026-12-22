@@ -8,7 +8,7 @@ import { CONTENT as C } from "./content";
 import { UI_LEVEL } from "./fx";
 import { play, preload } from "./sfx";
 import { lineUnits, unitTimes } from "./typing";
-import { hush, PEOPLE, PET_LEVEL, PETS, setVoiceStyle, speak, talk, voiceFiles, voiceStyle, type StyleName } from "./voices";
+import { hush, PEOPLE, PET_LEVEL, PETS, speak, talk, voiceFiles } from "./voices";
 import { TOUCH, WORLD_LEVEL } from "./world-sfx";
 
 interface Row {
@@ -60,18 +60,17 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text: string, ...ki
   return el;
 }
 
-/* ---------------- the two voice styles ---------------- */
-const STYLE_NAMES: Record<StyleName, string> = { a: "A: babble", b: "B: blips" };
+/* ---------------- the people ---------------- */
 /** Goes up with every press, so a talk that is over knows it is. */
 let turn = 0;
 const wait = (s: number): Promise<void> => new Promise((done) => setTimeout(done, s * 1000));
 /** Their lines, typed and spoken as the dialogue does it. */
-async function perform(who: string, style: StyleName, out: HTMLElement): Promise<void> {
+async function perform(who: string, out: HTMLElement): Promise<void> {
   const mine = ++turn, lead = 0.05;
   hush();
   for (const line of C.characters[who].lines) {
     const units = lineUnits(line), times = unitTimes(units, lead), start = performance.now();
-    talk(who, line, lead, style);
+    talk(who, line, lead);
     for (let shown = 0; shown < units.length; await new Promise(requestAnimationFrame)) {
       if (mine !== turn) return;
       while (shown < units.length && performance.now() - start >= times[shown] * 1000) shown++;
@@ -81,47 +80,20 @@ async function perform(who: string, style: StyleName, out: HTMLElement): Promise
     if (mine !== turn) return;
   }
 }
-/** One person: a row for each style, over the line they say. */
+/** One person, over the line they say. */
 function personRow(who: string): HTMLElement {
   const { name, room } = C.characters[who], out = node("p", "");
-  const styles = (["a", "b"] as const).map((style) =>
-    node("div", "", node("i", STYLE_NAMES[style]),
-      button("Greet", () => {
-        turn++;
-        speak(who, "", style);
-      }),
-      button("Talk", () => void perform(who, style, out))));
-  return node("section", "", node("b", name, node("small", `${room} room`)), node("div", "", ...styles, out));
-}
-/** Sets the style of the whole site, here and in the address, and leads out into the world with it. */
-function styleSwitch(): HTMLElement {
-  const world = node("a", "Walk the world with it");
-  world.className = "px-btn gold";
-  const choices = (["a", "b"] as const).map((style) => [style, button(STYLE_NAMES[style], () => choose(style))] as const);
-  const show = (): void => {
-    choices.forEach(([style, b]) => {
-      b.classList.toggle("on", style === voiceStyle());
-      b.setAttribute("aria-pressed", String(style === voiceStyle()));
-    });
-    world.href = `?voice=${voiceStyle()}`;
-  };
-  const choose = (style: StyleName): void => {
+  const greet = button("Greet", () => {
     turn++;
-    hush();
-    setVoiceStyle(style);
-    const to = new URL(location.href);
-    to.searchParams.set("voice", style);
-    history.replaceState(history.state, "", to);
-    show();
-  };
-  show();
-  return node("section", "", node("b", "Voices on the site"), node("div", "", ...choices.map(([, b]) => b), world));
+    speak(who);
+  });
+  return node("section", "", node("b", name, node("small", `${room} room`)), node("div", "", greet, button("Talk", () => void perform(who, out)), out));
 }
 
 export function open(): void {
   const page = node("div", "");
   page.append(node("h1", "Sounds"), node("p", "Press one to hear it, as loud as the site plays it."));
-  page.append(styleSwitch(), node("h2", "People"), node("p", "Greet is a click on them. Talk is what they say, with the letters."), ...Object.keys(PEOPLE).map(personRow));
+  page.append(node("h2", "People"), node("p", "Greet is a click on them. Talk is what they say, with the letters."), ...Object.keys(PEOPLE).map(personRow));
   for (const g of GROUPS) {
     page.append(node("h2", g.title), node("p", g.note));
     for (const r of g.rows) {
@@ -133,5 +105,5 @@ export function open(): void {
   board.id = "soundBoard";
   board.dataset.sfx = "none";
   document.body.append(board);
-  preload([...GROUPS.flatMap((g) => g.rows.flatMap((r) => r.plays.map(([, file]) => file))), ...Object.keys(PEOPLE).flatMap((who) => (["a", "b"] as const).flatMap((style) => voiceFiles(who, style)))]);
+  preload([...GROUPS.flatMap((g) => g.rows.flatMap((r) => r.plays.map(([, file]) => file))), ...Object.keys(PEOPLE).flatMap(voiceFiles)]);
 }

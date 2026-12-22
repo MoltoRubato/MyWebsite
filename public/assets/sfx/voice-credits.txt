@@ -1,6 +1,29 @@
-The voices of the pets. All sources are CC0 1.0 (public domain).
-Cuts of the recordings as they are, mono 44.1 kHz Ogg Vorbis, all at one level.
-The people are in voice-a-credits.txt and voice-b-credits.txt.
+The voices of the people and the pets. All sources are CC0 1.0 (public domain).
+Mono 44.1 kHz Ogg Vorbis, all at one level.
+
+The people. Every file holds 15 short stretches of one recorded speaker, 0.37 s each and
+0.4 s apart: five with an open mouth, nine that open out of closed lips, and a hum. A stretch
+is 0.11 to 0.15 s of a steady vowel, brought to one even pitch, played back and forth to its
+length, and softened with a low-pass. The page puts them in order (src/babble.ts).
+
+voice-bob      OD_voice_dwarf_allydefeated2, _creaturedied1, _defeat2(#CLIP), _objectivenew2
+               eugeneloza      https://opengameart.org/content/voice-acting-sketch-open-dungeons
+voice-dino     OD_voice_hero_allydefeated2, _creaturebed1, _creaturenew3, _wereunderattack4
+               eugeneloza      https://opengameart.org/content/voice-acting-sketch-open-dungeons
+voice-gojo     OD_voice_snake_allydefeated2, _creaturebed2, _creaturedied2, _creaturenew2,
+               _creaturenew3v1(#NOISE), _creaturenew3v2(#LIP), _defeat1, _enemydefeated2, _objectivenew2
+               eugeneloza      https://opengameart.org/content/voice-acting-sketch-open-dungeons
+voice-drod     wyrmsun_german-voice_001, _008, _019, _020, _022
+               Manuel Senfft, put up by Andrettin    https://opengameart.org/content/german-voices-0
+voice-alex     Greeting06, Greeting07, Greeting08
+               EmoPreben       https://opengameart.org/content/greeting-sounds-by-emopreben
+voice-dj       final_round, game_over, loser, round_4, story_mode, survival_mode
+               Kenney, Voiceover Pack: Fighter       https://opengameart.org/content/voiceover-pack-fighter-40-taunts
+voice-amelia   mature female voice: confession_failure, confession_failure_alt, confession_success,
+               see_you_later, okay_normal
+               cicifyre        https://opengameart.org/content/voice-clip-packs-for-visual-novels-and-rpgs
+
+The pets. Cuts of the recordings as they are.
 
 voice-mimi-1, -2    dog-frieda-grunt-96khz-01.flac, two cuts        qubodup        https://opengameart.org/content/dog-grunt
 voice-mimi-3, -4    Dog Bark 1.wav, Dog Bark 3.wav                  pauliuw        https://opengameart.org/content/dog-sounds

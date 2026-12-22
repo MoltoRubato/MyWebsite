@@ -1,35 +1,24 @@
 /* ============================================================
    VOICES — how each character sounds.
 
-   The people talk a small nonsense language: a short greeting
-   when they are clicked ("mhm!"), then a babble that runs along
-   with the letters of each line (babble.ts). What it is made of
-   is a voice style, and there are two to choose from: ?voice=a
-   (real spoken syllables, voice-a.ts) or ?voice=b (notes of an
-   instrument or an object, voice-b.ts).
+   The people talk without words: a short "mhm!" when they are
+   clicked, then a soft babble that runs along with the letters
+   of each line (babble.ts). Each has a file of tiny stretches of
+   a real voice, already at the pitch that person talks at.
    The pets answer with a recording of a real dog and cat.
 
    One voice is heard at a time, and never the same greeting
-   twice in a row. Where the pets come from:
+   twice in a row. Where the voices come from:
    public/assets/sfx/voice-credits.txt.
    ============================================================ */
-import { babble, greeting, type Greeting, type Manner, type VoiceStyle } from "./babble";
+import { babble, greeting, type Greeting, type Manner } from "./babble";
 import { prefersReducedMotion, uiPieces, uiSound } from "./fx";
 import { preload } from "./sfx";
-import { SPOKEN } from "./voice-a";
-import { NOTES } from "./voice-b";
-
-/* ---------------- the two styles ---------------- */
-export type StyleName = "a" | "b";
-const STYLES: Readonly<Record<StyleName, VoiceStyle>> = { a: SPOKEN, b: NOTES };
-let chosen: StyleName = new URLSearchParams(globalThis.location?.search).get("voice") === "b" ? "b" : "a";
-export const voiceStyle = (): StyleName => chosen;
-export function setVoiceStyle(name: StyleName): void {
-  chosen = name;
-}
 
 /* ---------------- the people ---------------- */
 interface Person extends Manner {
+  /** Their voice is the file voice-<file>. */
+  file: string;
   /** What they may say to a click. The ones that glide up at their end open a talk that starts with a question. */
   greetings: readonly Greeting[];
 }
@@ -37,41 +26,41 @@ interface Person extends Manner {
 export const PEOPLE: Readonly<Record<string, Person>> = {
   // low, warm and in no hurry
   Bob: {
-    pace: 0.16, hold: 0.2, tune: [0, 0.8, -0.4], lift: 1.2, drift: 2, glide: -0.4, fall: 2.5, ask: 4, breath: 5,
-    greetings: [[["o", -2], ["a", 3, -1]], [["u", 0], ["a", 5, -3]], [["o", -1], ["o", 0, 4]], [["a", 1], ["o", -1], ["a", 2, -2]]],
+    file: "bob", pace: 0.086, wander: 0.8, fall: 1.6, ask: 4,
+    greetings: [[["m", -2, 0.17], ["o", 2.5, 0.29, -0.5]], [["m", -1, 0.16], ["a", 3, 0.28, -1]], [["m", -3, 0.18], ["u", 1.5, 0.3]], [["m", -1, 0.32, 4]]],
   },
-  // small, quick and nosy: up and down all the time
+  // a boy: quick, bright and nosy
   Dino: {
-    pace: 0.095, hold: 0.12, tune: [0, 2.5, -1, 3, 0.5], lift: 2.5, drift: 1, glide: 0.3, fall: 2, ask: 7, breath: 8,
-    greetings: [[["e", 0], ["i", 5, -1]], [["a", -1], ["i", 3, 3]], [["a", 2], ["a", 5], ["i", 7]], [["o", 0], ["e", 4, 4]]],
+    file: "dino", pace: 0.076, wander: 1.3, fall: 1.4, ask: 5,
+    greetings: [[["m", -1, 0.1], ["e", 4, 0.22]], [["m", 0, 0.1], ["a", 5, 0.22, -1]], [["m", -2, 0.1], ["o", 3.5, 0.22]], [["m", -1, 0.1], ["i", 3, 0.23, 3]]],
   },
-  // dry and flat, and every syllable on the way down
+  // dry: hardly any tune
   Drod: {
-    pace: 0.135, hold: 0.15, tune: [0], lift: 0.5, drift: 1.2, glide: -1.5, fall: 3.5, ask: 1.5, breath: 6,
-    greetings: [[["a", 1, -4]], [["u", 0, -1], ["a", -1, -4]], [["o", 0, -2], ["e", -2, -3]], [["a", -1], ["e", 1, 1.5]]],
+    file: "drod", pace: 0.084, wander: 0.25, fall: 2.4, ask: 1.5,
+    greetings: [[["m", -2, 0.13], ["u", 2, 0.22]], [["m", -3, 0.13], ["o", 1, 0.24, -0.5]], [["m", -2.5, 0.12], ["a", 1.5, 0.2, -1]], [["m", -1, 0.3, 1.5]]],
   },
-  // bright: a friend at once
+  // a friend at once
   Alex: {
-    pace: 0.115, hold: 0.15, tune: [0, 1, 2, -0.5], lift: 2, drift: 1, glide: 0, fall: 1.5, ask: 5, breath: 7,
-    greetings: [[["e", 0], ["o", 4, -1]], [["a", 0], ["i", 5]], [["a", 0], ["o", 4, 3]], [["a", 3], ["a", 0], ["e", 5, -1]]],
+    file: "alex", pace: 0.08, wander: 1.1, fall: 1.3, ask: 4.5,
+    greetings: [[["m", -2, 0.13], ["o", 3.5, 0.24]], [["m", -1, 0.12], ["a", 4, 0.24, -1]], [["m", 0, 0.12], ["e", 5, 0.22, -0.5]], [["m", -1, 0.13], ["e", 3, 0.26, 3]]],
   },
   // deep and cool, says little
   DJ: {
-    pace: 0.175, hold: 0.21, tune: [0, -1], lift: 1, drift: 1.5, glide: -0.5, fall: 2, ask: 3.5, breath: 4,
-    greetings: [[["o", 0, -2]], [["u", -1], ["o", 2, -2]], [["a", -1], ["o", 1, 3]], [["a", 1, -1], ["u", -1, -2]]],
+    file: "dj", pace: 0.1, wander: 0.45, fall: 1.6, ask: 3,
+    greetings: [[["m", -2, 0.13], ["o", 2, 0.25, -1]], [["m", -1, 0.12], ["a", 3, 0.24, -1]], [["m", -3, 0.14], ["e", 1.5, 0.25, -0.5]], [["m", -1, 0.28, 3]]],
   },
-  // Amelia: quick and teasing
+  // Amelia: teasing, it goes up and slips off
   Girl: {
-    pace: 0.1, hold: 0.135, tune: [0, 3, -1.5, 2], lift: 2, drift: 1, glide: 0, fall: 2.5, ask: 6, breath: 7,
-    greetings: [[["e", 1], ["a", 7, -1]], [["o", 5], ["i", 1, 3]], [["i", 7], ["a", 3, -5]], [["i", 0], ["e", 3], ["a", 6, -2]]],
+    file: "amelia", pace: 0.078, wander: 1.4, fall: 1.8, ask: 5,
+    greetings: [[["m", -1, 0.12], ["a", 5, 0.26, -2]], [["m", -2, 0.14], ["i", 3, 0.28, -1.5]], [["m", 0, 0.11], ["o", 5, 0.24, -3]], [["m", -1, 0.12], ["e", 3, 0.26, 4]]],
   },
-  // calm and smug: long falls. "He did the 'hm' thing. That's his highest honor."
+  // slow and smug: long falls. "He did the 'hm' thing. That's his highest honor."
   Gojo: {
-    pace: 0.15, hold: 0.19, tune: [0, 0.5], lift: 1.2, drift: 4, glide: -1.2, fall: 4, ask: 3, breath: 6,
-    greetings: [[["o", 2, -6]], [["a", 0], ["o", 3, -6]], [["e", -1], ["e", 2, 2.5]], [["a", 3, -3], ["a", 0, -4]]],
+    file: "gojo", pace: 0.096, wander: 0.5, fall: 2.8, ask: 2.5,
+    greetings: [[["m", -1, 0.19], ["o", 3, 0.33, -4]], [["m", -2, 0.2], ["a", 2.5, 0.32, -3.5]], [["m", 0, 0.18], ["u", 4, 0.33, -5]], [["m", -1, 0.32, 2]]],
   },
 };
-const TALK_LEVEL = 0.145, GREET_LEVEL = 0.175;
+const TALK_LEVEL = 0.095, GREET_LEVEL = 0.115;
 /** Between a greeting and the talk that follows it (s). */
 const TURN_S = 0.06;
 
@@ -99,24 +88,17 @@ function fresh(who: string, n: number, fits: (i: number) => boolean = () => true
   lastTake.set(who, take);
   return take;
 }
-/** A person never says it twice in quite the same way. */
-const loosely = <T extends { rate: number; to: number; volume: number }>(pieces: T[]): T[] =>
-  pieces.map((p) => {
-    const pitch = 1 + (Math.random() * 2 - 1) * 0.02;
-    return { ...p, rate: p.rate * pitch, to: p.to * pitch, volume: p.volume * (1 + (Math.random() * 2 - 1) * 0.08) };
-  });
-
-const rises = (g: Greeting): boolean => (g[g.length - 1][2] ?? 0) > 0;
+const rises = (g: Greeting): boolean => (g[g.length - 1][3] ?? 0) > 0;
 
 /** They answer a click on them. `line` is what they are about to say, if anything. */
-export function speak(who: string, line = "", style = chosen): void {
+export function speak(who: string, line = ""): void {
   const pet = PETS[who], person = PEOPLE[who];
   if (pet) uiSound(`voice-${pet.file}-${fresh(who, pet.takes) + 1}`, { volume: PET_LEVEL, jitter: 0.05, solo: "voice" });
   else if (person) {
     hush();
     const { greetings } = person, asks = /^[^.!]*\?/.test(line);
-    const said = greeting(greetings[fresh(who, greetings.length, (i) => rises(greetings[i]) === asks)], person);
-    stopGreeting = uiPieces(STYLES[style].file(who), loosely(STYLES[style].pieces(who, said)), GREET_LEVEL);
+    const said = greeting(greetings[fresh(who, greetings.length, (i) => rises(greetings[i]) === asks)]);
+    stopGreeting = uiPieces(`voice-${person.file}`, said, GREET_LEVEL);
     greetedUntil = performance.now() + 1000 * Math.max(...said.map((s) => s.at + s.dur));
   } else return;
   spoke = { who, at: performance.now() };
@@ -130,13 +112,13 @@ export function greet(who: string, line = ""): void {
  * first words. False if they stay silent: nobody we know, or a visitor who asked for less motion and may get the
  * text all at once.
  */
-export function talk(who: string, line: string, lead: number, style = chosen): boolean {
+export function talk(who: string, line: string, lead: number): boolean {
   stopTalk();
   const person = PEOPLE[who];
   if (!person || prefersReducedMotion()) return false;
   const from = (greetedUntil - performance.now()) / 1000 + TURN_S;
   const said = babble(line, person, lead).filter((s) => s.at >= from);
-  stopTalk = uiPieces(STYLES[style].file(who), loosely(STYLES[style].pieces(who, said)), TALK_LEVEL);
+  stopTalk = uiPieces(`voice-${person.file}`, said, TALK_LEVEL);
   return true;
 }
 /** Whoever speaks stops at once. */
@@ -149,9 +131,9 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) hush();
 });
 
-export const voiceFiles = (who: string, style = chosen): string[] =>
-  PETS[who] ? Array.from({ length: PETS[who].takes }, (_, i) => `voice-${PETS[who].file}-${i + 1}`) : PEOPLE[who] ? [STYLES[style].file(who)] : [];
+export const voiceFiles = (who: string): string[] =>
+  PETS[who] ? Array.from({ length: PETS[who].takes }, (_, i) => `voice-${PETS[who].file}-${i + 1}`) : PEOPLE[who] ? [`voice-${PEOPLE[who].file}`] : [];
 /** Have the voices of a room ready before anyone in it is clicked. */
 export function warmVoices(who: string[]): void {
-  preload(who.flatMap((w) => voiceFiles(w)));
+  preload(who.flatMap(voiceFiles));
 }
