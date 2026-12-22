@@ -104,7 +104,9 @@
     <!-- room nameplate -->
     <div id="roomLabel"><span class="rl-inner"></span></div>
     <!-- interaction hint -->
-    <div id="hint" class="hidden"><span class="hint-key">Enter</span><span class="hint-text"></span></div>
+    <button type="button" id="hint" class="hidden"><span class="hint-key" aria-hidden="true">Enter</span><i class="hint-mouse" aria-hidden="true"></i><span class="hint-text"></span></button>
+    <!-- how to walk: shown after the walk in, until the visitor first moves (keys and a mouse only) -->
+    <div id="moveHint" class="hidden" role="note" aria-label="Move with the W, A, S and D keys, or with a right click"><span class="mh-keys" aria-hidden="true"><kbd class="hint-key">W</kbd><kbd class="hint-key">A</kbd><kbd class="hint-key">S</kbd><kbd class="hint-key">D</kbd></span><i class="hint-mouse right" aria-hidden="true"></i><span class="hint-text" aria-hidden="true">Move</span></div>
     <!-- shown in 3D until the visitor has turned the view once -->
     <div id="lookHint" class="hidden"><span class="hint-key">Drag</span><span class="hint-text">Look around</span></div>
     <!-- transition veil -->

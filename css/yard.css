@@ -41,6 +41,7 @@
   border-image:var(--kit-btn-tan-hover) 4 4 10 4 fill;background:none;image-rendering:pixelated;
   font:400 10px/10px 'Silkscreen',monospace;letter-spacing:0;text-transform:uppercase;color:var(--ui-ink)}
 body.touch .yh-tip kbd{display:none}
+.yh-tip .hint-mouse{margin-left:-2px}
 
 /* ---- buoy run (top centre) ---- */
 .yh-run{position:absolute;left:0;right:0;top:112px;margin-inline:auto;display:flex;align-items:center;gap:12px;width:min(380px,calc(100% - 40px));

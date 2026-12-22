@@ -50,11 +50,26 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 #roomLabel.show{opacity:1;transform:translateY(0)}
 .rl-inner{display:inline-block;padding:0 4px 0 8px;font-size:18px;line-height:20px;font-weight:600;letter-spacing:2px;text-transform:uppercase}
 
-#hint,#lookHint{position:absolute;bottom:34px;left:0;right:0;margin-inline:auto;width:fit-content;z-index:6;
+#hint,#lookHint,#moveHint{position:absolute;bottom:34px;left:0;right:0;margin-inline:auto;width:fit-content;z-index:6;
   display:flex;align-items:center;gap:8px;padding:0 6px 0 0}
+/* the prompt is a button: a click on it does what the key on it does. Its key cap goes down under the press. */
+#hint{font:inherit;letter-spacing:inherit;line-height:inherit;text-align:left}
+#hint:is(:active,.down) .hint-key{border-width:8px 4px 6px;border-image:var(--kit-btn-tan-down) 8 4 6 4 fill}
+body.touch #hint{pointer-events:none}
+@media (hover:hover) and (pointer:fine){
+  #hint:hover{animation-play-state:paused}   /* it holds still under the pointer */
+}
+/* how to walk: the four keys, the mouse with its right button lit, one word */
+#moveHint{pointer-events:none}
+body.touch #moveHint{display:none !important}
+.mh-keys{display:flex;gap:2px}
 #hint{animation:hintBob 1.6s steps(5,jump-end) infinite}   /* bobs a whole pixel at a time, so the plate stays crisp */
 @keyframes hintBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 .hint-key{padding:0 4px}
+/* the mouse, beside a key that a click does the same as (scripts/build_mouse_art.py): its left button lit, or its right */
+.hint-mouse{flex:none;display:inline-block;width:18px;height:24px;background:var(--kit-mouse) 0 0/36px 24px no-repeat;image-rendering:pixelated}
+.hint-mouse.right{background-position:-18px 0}
+body.touch .hint-mouse{display:none}
 /* the key cap is dragged to and fro, an art pixel at a time */
 #lookHint{padding:0 6px 0 14px;gap:18px;pointer-events:none}
 #lookHint .hint-key{animation:lookDrag 1.8s steps(1) infinite}
@@ -194,6 +209,7 @@ html.px-cursor :is(input:not([type]),input[type=text],input[type=email],input[ty
 @media(max-width:760px){
   #stage{align-items:flex-start;padding-top:10px}
   #hint{bottom:200px;animation:hintBobM 1.6s steps(5,jump-end) infinite}
+  #moveHint{bottom:200px}
 }
 @keyframes hintBobM{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 

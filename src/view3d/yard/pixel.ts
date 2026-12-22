@@ -269,6 +269,7 @@ export class PixelPass {
   private cam = new THREE.Camera();
   private buf = new THREE.Vector2();
   private vp = new THREE.Matrix4();
+  private at = new THREE.Vector3();
   /** Draw the ink at all (the flat view's blend can turn it down to nothing). */
   ink = true;
 
@@ -368,6 +369,32 @@ export class PixelPass {
     this.quad.material = this.upMat;
     r.setRenderTarget(null);
     r.render(this.scene, this.cam);
+  }
+
+  /**
+   * The line of sight through a point of the picture as it was last put on the screen (drawing-buffer px, from the
+   * bottom left): the world points where it enters the view and where it leaves it. A click finds the ground
+   * along it. False before the first frame.
+   */
+  ray(fx: number, fy: number, from: THREE.Vector3, to: THREE.Vector3): boolean {
+    if (!this.low) return false;
+    const u = this.upMat.uniforms;
+    const size = u.uSize.value as THREE.Vector2, mid = u.uCenter.value as THREE.Vector2, off = u.uOffset.value as THREE.Vector2, scale = u.uScale.value as number;
+    const nx = ((size.x * 0.5 + (fx - mid.x) / scale + off.x) / size.x) * 2 - 1;
+    const ny = ((size.y * 0.5 + (fy - mid.y) / scale + off.y) / size.y) * 2 - 1;
+    const inv = this.inkMat.uniforms.uInvVP.value as THREE.Matrix4;
+    from.set(nx, ny, -1).applyMatrix4(inv);
+    to.set(nx, ny, 1).applyMatrix4(inv);
+    return true;
+  }
+  /** The other way round: where a point of the world is in that picture (drawing-buffer px, from the bottom left). */
+  spot(p: THREE.Vector3, out: THREE.Vector2): boolean {
+    if (!this.low) return false;
+    const u = this.upMat.uniforms;
+    const size = u.uSize.value as THREE.Vector2, mid = u.uCenter.value as THREE.Vector2, off = u.uOffset.value as THREE.Vector2, scale = u.uScale.value as number;
+    const n = this.at.copy(p).applyMatrix4(this.vp);
+    out.set(mid.x + ((n.x * 0.5 + 0.5) * size.x - size.x * 0.5 - off.x) * scale, mid.y + ((n.y * 0.5 + 0.5) * size.y - size.y * 0.5 - off.y) * scale);
+    return true;
   }
 
   /** Compile the ink and the scale-up ahead of the first frame (a tiny picture through each). */

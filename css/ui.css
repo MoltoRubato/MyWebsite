@@ -73,6 +73,7 @@
   --kit-btn-dark:url("/assets/ui/kit/btn-dark.png");
   --kit-btn-dark-hover:url("/assets/ui/kit/btn-dark-hover.png");
   --kit-btn-dark-down:url("/assets/ui/kit/btn-dark-down.png");
+  --kit-mouse:url("/assets/ui/kit/mouse.png");
 
   /* ---- motion tokens (the one easing family for the whole site) ----
      ease-out: anything arriving or leaving. ease-in-out: something that stays
@@ -94,7 +95,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
     var(--kit-btn-tan) var(--kit-btn-tan-hover) var(--kit-btn-tan-down) var(--kit-btn-gold) var(--kit-btn-gold-hover)
     var(--kit-btn-gold-half) var(--kit-btn-gold-down) var(--kit-btn-red) var(--kit-btn-red-hover) var(--kit-btn-red-down)
     var(--kit-btn-green) var(--kit-btn-green-hover) var(--kit-btn-green-down) var(--kit-btn-off)
-    var(--kit-btn-dark) var(--kit-btn-dark-hover) var(--kit-btn-dark-down) var(--kit-divider);
+    var(--kit-btn-dark) var(--kit-btn-dark-hover) var(--kit-btn-dark-down) var(--kit-divider) var(--kit-mouse);
   position:absolute;left:0;top:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none}
 
 /* Pixel sprites stay hard-edged; photos and logos inside a framed window do not
@@ -152,7 +153,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
   border-style:solid;border-color:transparent;border-width:8px 10px 10px 8px;border-radius:0;box-shadow:none;
   border-image:var(--kit-lcd) 8 10 10 8 fill;background:var(--kit-outline) padding-box;image-rendering:pixelated}
 /* Dark plate: hints and consoles. */
-.px-dark,#hint,#lookHint,.jk-deck,.wk-hint{
+.px-dark,#hint,#lookHint,#moveHint,.jk-deck,.wk-hint{
   border:8px solid transparent;border-radius:0;box-shadow:none;border-image:var(--kit-dark) 8 fill;
   background:var(--kit-brown) padding-box;image-rendering:pixelated;color:var(--cream)}
 /* Sign: room nameplates and the map's title. The posted frame of the result
@@ -713,25 +714,28 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
    Position stays on `transform`/`animation` as style.css set it — the enter
    and exit ride on the independent `translate` / `scale` properties. */
 /* both are centred by layout (style.css), so the scale grows from their middle */
-#roomLabel,#hint,#lookHint{transform-origin:50% 50%}
+#roomLabel,#hint,#lookHint,#moveHint{transform-origin:50% 50%}
 #roomLabel{translate:0 -10px;scale:.94;transform:none;
   transition:opacity .18s ease-out,translate .2s var(--motion-ease-out),scale .2s var(--motion-ease-out)}
 #roomLabel.show{translate:0 0;scale:1;transform:none;
   transition:opacity .2s ease-out,translate .5s var(--motion-spring),scale .5s var(--motion-spring)}
 /* .hidden is display:none !important site-wide; the hint keeps its box so it
    can fade — visibility takes it out of the accessibility tree instead */
-:is(#hint,#lookHint).hidden{display:flex !important;visibility:hidden;opacity:0;translate:0 8px;scale:.95;
+:is(#hint,#lookHint,#moveHint).hidden{display:flex !important;visibility:hidden;opacity:0;translate:0 8px;scale:.95;
   transition:opacity .13s ease-out,translate .14s var(--motion-ease-out),scale .14s var(--motion-ease-out),visibility 0s .14s}
 #hint,#lookHint{opacity:1;translate:0 0;scale:1;
   transition:opacity .16s ease-out,translate .42s var(--motion-spring),scale .42s var(--motion-spring)}
+/* (it comes up once, as the walk in ends: eased, with nothing past its place) */
+#moveHint{opacity:1;translate:0 0;scale:1;
+  transition:opacity .16s ease-out,translate .22s var(--motion-ease-out),scale .22s var(--motion-ease-out)}
 /* the prompt is centred at its text's width: a whole, even width keeps its
    frame and key on whole pixels (the rounding, under 2px, trails the text) */
 @supports (width:calc-size(fit-content,size)){
-  #hint,#lookHint{width:calc-size(fit-content,round(up,size,2px))}
+  #hint,#lookHint,#moveHint{width:calc-size(fit-content,round(up,size,2px))}
 }
 
 /* one row above the prompt for what you stand next to, when both are up */
-body:not(.touch) #hint:not(.hidden)~#lookHint:not(.hidden){translate:0 -52px}
+body:not(.touch) #hint:not(.hidden)~:is(#lookHint,#moveHint):not(.hidden){translate:0 -52px}
 /* by touch the left of the screen walks and the right of it turns the view: the hint is on the side it is about */
 body.touch #lookHint{left:auto;right:14px;bottom:132px}
 
@@ -960,11 +964,12 @@ body.touch #toasts{bottom:150px} /* clear the action button */
   .xp-row,.pj-row,.ct-row,.tr-row,.tr-summary,.tr-bar span,.tr-row.got .tr-tick,.jr-sec,
   .pj-soon,.pj-dog,.pn-title .ltr,.ab-name .ltr,.pn-tag,.load-card,.load-enter{animation:none !important}
   .dlg-next,.dlg-next.show{transform:none}
-  #roomLabel,#roomLabel.show,#hint,#hint.hidden,#lookHint,#lookHint.hidden{translate:none;scale:none;
+  #roomLabel,#roomLabel.show,#hint,#hint.hidden,#lookHint,#lookHint.hidden,#moveHint,#moveHint.hidden{translate:none;scale:none;
     transition:opacity .15s ease-out,visibility 0s .15s}
-  #hint,#lookHint{transition:opacity .15s ease-out}
+  #hint,#lookHint,#moveHint{transition:opacity .15s ease-out}
   #lookHint .hint-key{animation:none}
   body:not(.touch) #hint:not(.hidden)~#lookHint:not(.hidden){bottom:86px}
+  body:not(.touch) #hint:not(.hidden)~#moveHint:not(.hidden){translate:0 -52px;transition:opacity .15s ease-out}
   .toast,.toast.in{transform:none;transition:opacity .2s ease-out}
   .toast.in .toast-ic{animation:none}
   :where(button:not(:disabled)):active{transform:none}
