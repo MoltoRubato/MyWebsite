@@ -10,28 +10,29 @@ const PEOPLE = Object.keys(CONTENT.characters);
 const TABS = ["about", "experience", "trophies", "contact"] as const;
 
 let heard: string[] = [];
-/** Every sound that was started, with its times on the audio clock (s). */
+/** Every sound that was started, with its times on the audio clock (s) and the highest speed it reaches. */
 interface Started { name: string; at: number; end: number; from: number; rate: number; node: Fake }
 let started: Started[] = [];
-type Fake = Record<string, unknown> & { gain: { value: number }; to?: Fake };
+type Fake = Record<string, unknown> & { gain?: { value: number }; to?: Fake[] };
 const now = (): number => performance.now() / 1000;
 /** What still sounds or is still to come, and is not turned down on its way out. */
-const sounding = (): Started[] => started.filter((s) => {
-  for (let n: Fake | undefined = s.node; n; n = n.to) if (n.gain?.value === 0) return false;
-  return s.end > now();
-});
+const passes = (n: Fake): boolean => n.gain?.value !== 0 && (!n.to || n.to.some(passes));
+const sounding = (): Started[] => started.filter((s) => s.end > now() && passes(s.node));
 type Listener = (e: { target?: unknown }) => void;
 
 /** A page that notes the name of each sound as it starts, and passes a press on to its listeners as a browser does. */
 function page(calm = false): { down: Record<string, Listener[]>; up: Record<string, Listener[]>; press(control?: object, does?: () => void): Promise<void> } {
   const down: Record<string, Listener[]> = {}, up: Record<string, Listener[]> = {};
   const param = (value: number): object => ({
-    value, setValueAtTime(this: { value: number }, v: number) { if (v) this.value = v; }, linearRampToValueAtTime: () => {},
+    value, top: 0,
+    setValueAtTime(this: { value: number; top: number }, v: number) { this.top = Math.max(this.top, (this.value = v)); },
+    exponentialRampToValueAtTime(this: { value: number; top: number }, v: number) { this.top = Math.max(this.top, (this.value = v)); },
+    setValueCurveAtTime(this: { value: number }, v: Float32Array) { this.value = Math.max(...v); },
     setTargetAtTime(this: { value: number }, v: number) { this.value = v; },
   });
   const node = (): Fake => {
-    const n = { gain: param(1), playbackRate: param(1), frequency: param(0), Q: param(0), pan: param(0), stop: () => {}, disconnect: () => {} } as unknown as Fake;
-    n.connect = (to: Fake) => (n.to = to);
+    const n = { gain: param(1), playbackRate: param(1), frequency: param(0), Q: param(0), pan: param(0), delayTime: param(0), start: () => {}, stop: () => {}, disconnect: () => {} } as unknown as Fake;
+    n.connect = (to: Fake) => ((n.to ??= []).push(to), to);
     return n;
   };
   class AudioContext {
@@ -40,10 +41,12 @@ function page(calm = false): { down: Record<string, Listener[]>; up: Record<stri
     destination = {};
     createGain = node;
     createBiquadFilter = node;
+    createDelay = node;
+    createOscillator = node;
     createBufferSource = (): object => {
       const src = node();
       src.start = (at: number, from = 0) => {
-        const { name } = src.buffer as { name: string }, s = { name, at, end: Infinity, from, rate: (src.playbackRate as { value: number }).value, node: src };
+        const { name } = src.buffer as { name: string }, s = { name, at, end: Infinity, from, rate: (src.playbackRate as { top: number }).top, node: src };
         src.stop = (end: number) => (s.end = end);
         heard.push(name);
         started.push(s);
@@ -107,7 +110,7 @@ describe("the sounds of this set", () => {
   const NEW = FILES.filter((n) => /^(ui-(tab|click|enter)|world-(go|pick)|voice)-?/.test(n));
 
   it("each have an entry of their own in the mix", () => {
-    expect(NEW.length).toBeGreaterThan(40);
+    expect(NEW.length).toBeGreaterThan(30);
     for (const n of NEW) {
       const route = ROUTES.find(([prefix]) => n.startsWith(prefix));
       expect(route, n).toBeDefined();
@@ -217,92 +220,56 @@ describe("a tab", () => {
   });
 });
 
-const STYLES = ["a", "b"] as const;
-
 describe("the talk of a person", () => {
   const LINES = Object.entries(CONTENT.characters).flatMap(([who, c]) => [...c.lines, ...(c.reactions ?? []).flatMap((r) => r.lines)].map((line) => ({ who, line })));
-  /** The voices with nothing of the page in them. */
   const plan = async () => {
     page();
-    const [{ babble }, { PEOPLE: people }, { SPOKEN }, { NOTES }, typing] = await Promise.all([import("./babble"), import("./voices"), import("./voice-a"), import("./voice-b"), import("./typing")]);
-    return { say: (who: string, line: string) => babble(line, people[who], 0), people, styles: { a: SPOKEN, b: NOTES }, ...typing };
+    const [{ babble }, { PEOPLE: people }, typing] = await Promise.all([import("./babble"), import("./voices"), import("./typing")]);
+    return { say: (who: string, line: string) => babble(line, people[who], 0), ...typing };
   };
 
-  it("has a syllable only where a letter or a figure appears, and is silent over every comma and stop", async () => {
+  it("sounds for as long as letters appear, and is silent over every comma and stop", async () => {
     const { say, lineUnits, unitTimes } = await plan();
     for (const { who, line } of LINES) {
-      const units = lineUnits(line), times = unitTimes(units, 0), said = say(who, line);
-      expect(said.length, line).toBeGreaterThan(1);
-      for (const s of said) expect(units[times.findIndex((t) => Math.abs(t - s.at) < 1e-9)], line).toMatch(/[\p{L}\p{N}{]/u);
-      // the voice is out before the first letter after a pause
-      units.forEach((c, i) => {
-        if (!/[,.!?\u2026\u2014]/.test(c) || times[i + 1] - times[i] < 0.1 ) return;
-        const next = times[units.findIndex((u, k) => k > i && /[\p{L}\p{N}]/u.test(u))] ?? Infinity;
-        expect(said.filter((s) => s.at < times[i] && s.at + s.dur > next), line).toEqual([]);
+      const units = lineUnits(line), times = unitTimes(units, 0), said = say(who, line), letter = (u: string): boolean => /[\p{L}\p{N}]/u.test(u);
+      units.forEach((u, i) => {
+        if (letter(u)) expect(said.some((s) => s.at <= times[i] + 1e-9 && s.at + s.dur > times[i]), `${line} at ${i}`).toBe(true);
+        if (!/[,.!?;:\u2026\u2014]/.test(u) || times[i + 1] - times[i] < 0.1) return;
+        const next = times[units.findIndex((v, k) => k > i && letter(v))] ?? Infinity;
+        expect(said.filter((s) => s.at < next && s.at + s.dur > next - 0.03), `${line} at ${i}`).toEqual([]);
       });
     }
   });
 
-  it("is one voice: no syllable starts before the last one is all but over", async () => {
-    const { say } = await plan();
-    for (const { who, line } of LINES) say(who, line).forEach((s, i, all) => i && expect(all[i - 1].at + all[i - 1].dur - s.at, line).toBeLessThan(0.03));
-  });
-
-  it("goes at the speed of talk", async () => {
+  it("is a babble: nine to fifteen small sounds a second", async () => {
     const { say } = await plan();
     for (const who of PEOPLE) {
-      const gaps = CONTENT.characters[who].lines.flatMap((l) => say(who, l).map((s, i, all) => (i ? s.at - all[i - 1].at : 0)).filter((g) => g > 0 && g < 0.36));
+      const gaps = CONTENT.characters[who].lines.flatMap((l) => say(who, l).flatMap((s, i, all) => (i && s.at < all[i - 1].at + all[i - 1].dur ? [s.at - all[i - 1].at] : [])));
       const rate = gaps.length / gaps.reduce((a, b) => a + b, 0);
-      expect(rate, who).toBeGreaterThan(3);
-      expect(rate, who).toBeLessThan(8);
+      expect(rate, who).toBeGreaterThan(9);
+      expect(rate, who).toBeLessThan(15);
     }
   });
 
-  it("is the same for the same line, and not for another word", async () => {
-    const { say, styles } = await plan();
-    for (const style of STYLES) for (const who of PEOPLE) {
-      const pieces = (line: string) => styles[style].pieces(who, say(who, line)).map(({ from, rate }) => `${from} ${rate}`);
-      const line = CONTENT.characters[who].lines[0];
-      expect(pieces(line)).toEqual(pieces(line));
-      expect(pieces("No."), who + style).not.toEqual(pieces("Yes."));
-    }
+  it("is never quite the same twice", async () => {
+    const { say } = await plan();
+    expect(say("Bob", "Sit, sit.")).not.toEqual(say("Bob", "Sit, sit."));
   });
 
-  it("ends high on a question and low on a statement", async () => {
-    const { say, styles } = await plan();
-    for (const style of STYLES) for (const who of PEOPLE) {
-      const end = (line: string) => styles[style].pieces(who, say(who, line)).slice(-1)[0], asked = end("Want the rundown?"), told = end("Want the rundown.");
-      expect(asked.to, who + style).toBeGreaterThan(asked.rate);
-      expect(told.to, who + style).toBeLessThan(told.rate);
-      expect(asked.rate, who + style).toBeGreaterThan(told.rate * 1.1);
-    }
-  });
-
-  it("ends a statement under the middle of its melody, whatever word it ends on", async () => {
-    const { say, styles } = await plan();
-    // these three speak with a single recording in style B, so its speed is their pitch
-    for (const who of ["Dino", "Drod", "DJ"]) for (const line of CONTENT.characters[who].lines.filter((l) => l.endsWith("."))) {
-      const speeds = styles.b.pieces(who, say(who, line)).map((p) => p.to), last = speeds[speeds.length - 1];
-      expect(last, line).toBeLessThan(speeds.sort((a, b) => a - b)[Math.floor(speeds.length / 2)]);
-    }
-  });
-
-  it("gets louder at an exclamation mark and fades out at three dots", async () => {
+  it("ends over the person's own pitch on a question and under it on a statement", async () => {
     const { say } = await plan();
     for (const who of PEOPLE) {
-      const end = (line: string) => say(who, line).slice(-1)[0].loud;
-      expect(end("Mind the cables!"), who).toBeGreaterThan(end("Mind the cables."));
-      expect(end("Mind the cables..."), who).toBeLessThan(end("Mind the cables.") * 0.8);
+      expect(say(who, "Want the rundown?").slice(-1)[0].rate, who).toBeGreaterThan(1);
+      expect(say(who, "Want the rundown.").slice(-1)[0].rate, who).toBeLessThan(1);
     }
   });
 
-  it("comes from a file of their own in both styles", async () => {
+  it("comes from a file of their own", async () => {
     page();
-    const { voiceFiles, PEOPLE: people } = await import("./voices");
-    expect(Object.keys(people).sort()).toEqual([...PEOPLE].sort());
-    const files = STYLES.flatMap((style) => PEOPLE.flatMap((who) => voiceFiles(who, style)));
+    const { voiceFiles } = await import("./voices");
+    const files = PEOPLE.flatMap(voiceFiles);
     files.forEach((f) => expect(FILES).toContain(f));
-    expect(new Set(files).size).toBe(PEOPLE.length * STYLES.length);
+    expect(new Set(files).size).toBe(PEOPLE.length);
   });
 });
 
@@ -373,7 +340,8 @@ describe("a talk in the dialogue", () => {
     box.start({ charKey: "Dino", lines: ["Oh! A real-life person. We mostly get pigeons in here."] });
     const said = started.slice(before).sort((a, b) => a.at - b.at);
     expect(said[0].at - now()).toBeLessThan(0.05);
-    said.forEach((s, i) => i && expect(said[i - 1].end - s.at).toBeLessThan(0.03));
+    // (a sound swells in over the end of the one before, and over no more than that)
+    said.forEach((s, i) => i && expect(said[i - 1].end - s.at).toBeLessThan(0.04));
   });
 
   it("is left out for a visitor who asked for less motion: only the greeting plays", async () => {
@@ -391,41 +359,41 @@ describe("a greeting", () => {
     (await import("./fx")).initUISounds();
     await press();
     const voices = await import("./voices");
-    for (const style of STYLES) {
-      voices.setVoiceStyle(style);
-      voices.warmVoices([...PEOPLE, ...PETS]);
-    }
+    voices.warmVoices([...PEOPLE, ...PETS]);
     await settle();
     heard = [];
     started = [];
     return voices;
   };
 
-  it("is one to three syllables, in at least three ways, and never the same twice in a row", async () => {
-    const { speak, PEOPLE: people } = await ready();
-    const [{ greeting }, { SPOKEN }, { NOTES }] = await Promise.all([import("./babble"), import("./voice-a"), import("./voice-b")]);
-    for (const style of STYLES) for (const who of PEOPLE) {
-      const ways = people[who].greetings.map((g) => (style === "a" ? SPOKEN : NOTES).pieces(who, greeting(g, people[who])));
-      expect(ways.length).toBeGreaterThanOrEqual(3);
-      /** Which one was just heard, for all the small chance in its pitch. */
-      const which = (): number[] => {
-        const now = started.splice(0);
-        return ways.flatMap((w, i) => (w.length === now.length && w.every((p, k) => p.from === now[k].from && Math.abs(now[k].rate / p.rate - 1) < 0.03) ? [i] : []));
-      };
-      let before = [-1];
-      const all = new Set<number>();
+  it("is a \"mhm!\" in at least three ways, and never the same twice in a row", async () => {
+    const { speak } = await ready();
+    for (const who of PEOPLE) {
+      let before = "";
+      const all = new Set<string>();
       for (let i = 0; i < 40; i++) {
-        speak(who, i % 3 ? "Sit, sit." : "Want the rundown?", style);
-        expect(started.length).toBeGreaterThanOrEqual(1);
-        expect(started.length).toBeLessThanOrEqual(3);
-        const now = which();
-        expect(now, `${who} ${style}: a way of their own`).toHaveLength(1);
-        expect(now).not.toEqual(before);
-        before = now;
-        all.add(now[0]);
+        speak(who, i % 3 ? "Sit, sit." : "Want the rundown?");
+        const said = started.splice(0), way = said.map((s) => `${s.from} ${(s.end - s.at).toFixed(3)}`).join();
+        expect([1, 2], who).toContain(said.length);
+        if (said.length === 2) {
+          const [low, high] = said;
+          expect(high.rate, who).toBeGreaterThan(low.rate);
+          expect(high.end - high.at, who).toBeGreaterThan(low.end - low.at);
+        }
+        expect(way, who).not.toBe(before);
+        before = way;
+        all.add(way);
       }
       expect(all.size, who).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it("of somebody without a voice is silence, and so is their talk", async () => {
+    const { speak, talk } = await ready();
+    speak("Nobody", "Hello.");
+    expect(talk("Nobody", "Hello.", 0)).toBe(false);
+    await settle();
+    expect(heard).toEqual([]);
   });
 
   it("answers a click once: the talk that opens on it does not add a second", async () => {
