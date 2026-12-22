@@ -71,7 +71,7 @@ export const CONTENT: Content = {
         p: "A desktop app that pins synced lyrics to the screen for the song that plays. macOS and Windows.",
         shot: asset("assets/projects/lyriks.webp"), shotAlt: "Three lyric lines over a sunset wallpaper, the current one in mint",
         clip: asset("assets/projects/lyriks.webm"),
-        cta: "Get Lyriks", link: "https://lyriks-lake.vercel.app", source: "https://github.com/MoltoRubato/Lyriks" },
+        cta: "Get Lyriks", link: "https://lyriks.ryanhuang.work" },
       { id: "site", h: "ryanhuang.work", kind: "Pixel-art world",
         p: "This site. A pixel-art world in TypeScript with its own UI kit and no framework.",
         shot: asset("assets/projects/site.webp"), shotAlt: "The lounge of this site, with its characters and furniture",

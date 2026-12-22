@@ -37,7 +37,7 @@ describe("projects window", () => {
     expect(links).toEqual({
       golph: ["https://golph.ryanhuang.work"],
       powwow: ["https://powwow.ryanhuang.work"],
-      lyriks: ["https://lyriks-lake.vercel.app", "https://github.com/MoltoRubato/Lyriks"],
+      lyriks: ["https://lyriks.ryanhuang.work"],
       site: ["https://github.com/MoltoRubato/MyWebsite"],
     });
   });
