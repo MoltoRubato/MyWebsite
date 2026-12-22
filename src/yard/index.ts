@@ -561,7 +561,7 @@ export interface Thing {
   r: number;
   spot?: L.Spot;
 }
-const SPOT_THINGS: Thing[] = ALL_SPOTS.map((spot) => ({ kind: "spot", x: spot.x, z: spot.z, y: spot.markerY, r: 1, spot }));
+const SPOT_THINGS: Thing[] = ALL_SPOTS.filter((spot) => !spot.bare).map((spot) => ({ kind: "spot", x: spot.x, z: spot.z, y: spot.markerY, r: 1, spot }));
 const CANOE: Thing = { kind: "canoe", x: 0, z: 0, y: 1.9, r: 1.7 };
 const WITH_CANOE: Thing[] = [...SPOT_THINGS, CANOE];
 /** The canoe is there: within this of the point paddled for (tiles), or making no way for this long (seconds). */
@@ -569,8 +569,9 @@ const PADDLE_NEAR = 1.5;
 const PADDLE_STUCK = 1.5;
 const order = {
   walk: new IslandWalk(),
-  /** What the walk leads up to, to use it. */
+  /** What the walk leads up to, and whether he uses it there or only stands by it. */
   thing: null as Thing | null,
+  use: true,
   /** In the canoe: the point paddled for, the seconds it may still take and how long the canoe has made no way. */
   paddle: null as Place | null,
   left: 0,
@@ -595,9 +596,9 @@ export function things(): Thing[] {
 export function walkTo(player: Player, x: number, z: number): Place | null {
   return orderTo(player, x, z, null) ? walkEnd() : null;
 }
-/** Go up to `thing` and use it. */
-export function walkUp(player: Player, thing: Thing): void {
-  orderTo(player, thing.x, thing.z, thing);
+/** Go up to `thing`: to use it, or (`use` false) only to stand by it. */
+export function walkUp(player: Player, thing: Thing, use = true): void {
+  if (orderTo(player, thing.x, thing.z, thing)) order.use = use;
 }
 function orderTo(player: Player, x: number, z: number, thing: Thing | null): boolean {
   stopWalk();
@@ -644,10 +645,11 @@ function orderPush(player: Player, dt: number, host?: YardHost): Push | null {
     }
   }
   const act = actionFor(player);
-  // in reach of what he was sent to: use it
+  // in reach of what he was sent to: use it, if that is what he came for
   if (o.thing && act && (o.thing.kind === "canoe" ? act.kind === "board" : act.kind === "spot" && act.spot === o.thing.spot)) {
+    const use = o.use;
     stopWalk();
-    if (host) interact(player, host);
+    if (use && host) interact(player, host);
     return null;
   }
   if (st.aboard) {

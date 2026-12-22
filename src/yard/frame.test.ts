@@ -284,3 +284,39 @@ describe("a line cast with a click on the water", () => {
     s.fishing = null;
   });
 });
+
+describe("a click that is only a way to go", () => {
+  it("finds nothing to use on the bare boards at the end of the dock, or on the beach where stones are skipped", () => {
+    const s = Y._state();
+    s.aboard = false;
+    const used = Y.things().map((t) => t.spot?.type ?? t.kind);
+    expect(used).not.toContain("fish");
+    expect(used).not.toContain("skip");
+    // (what stands there to be clicked is still there)
+    expect(used).toEqual(expect.arrayContaining(["mailbox", "fire", "roast", "canoe"]));
+  });
+
+  it("walks him up to the mailbox and leaves it shut: the letter is offered, and is his to open", () => {
+    const s = Y._state();
+    s.aboard = false;
+    s.fishing = null;
+    Y.stopWalk();
+    const opened = vi.spyOn(host, "openPanel");
+    const box = Y.things().find((t) => t.spot?.type === "mailbox")!;
+    put(box.x + 0.5, box.z + 4);
+    run(0.3, null);
+    expect(Y.hint(player)).not.toBe("Send Ryan a letter");
+    Y.walkUp(player, box, false);
+    run(8, null, { until: () => Y.hint(player) === "Send Ryan a letter" });
+    run(1, null);
+    expect(Y.hint(player)).toBe("Send Ryan a letter");
+    expect(opened).not.toHaveBeenCalled();
+    // (sent up to it to use it, he opens it)
+    put(box.x + 0.5, box.z + 4);
+    run(0.3, null);
+    Y.walkUp(player, box);
+    run(8, null, { until: () => opened.mock.calls.length > 0 });
+    expect(opened).toHaveBeenCalled();
+    opened.mockRestore();
+  });
+});

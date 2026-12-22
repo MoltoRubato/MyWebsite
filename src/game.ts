@@ -647,11 +647,11 @@ function sendTo(cx: number, cy: number, fresh: boolean): void {
   if (end && Math.hypot(end.x - player.x, end.y - player.y) > MARK_GOES.room) goalMark.put(Math.round(end.x / 2) * 2, Math.round((end.y - EN.WALK.feet.h / 2) / 2) * 2, fresh);
   setMoved();
 }
-/** Send him up to someone or something, to use it. */
-function sendToUse(t: Pointed): void {
+/** Send him up to someone or something: to use it, or (`use` false) only to stand by it. */
+function sendToUse(t: Pointed, use: boolean): void {
   goalMark.lift();
-  if (inRoom(t)) auto.goUse(HITBOXES.solids(curRoom), player, { what: t, at: () => ({ x: t.ref.x, y: t.ref.y }) });
-  else YARD.walkUp(player, t);
+  if (inRoom(t)) auto.goUse(HITBOXES.solids(curRoom), player, { what: t, at: () => ({ x: t.ref.x, y: t.ref.y }), stand: !use });
+  else YARD.walkUp(player, t, use);
   setMoved();
 }
 /** The ring goes as he comes up to it, or when the walk is off. */

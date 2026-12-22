@@ -37,6 +37,8 @@ export interface Door extends MOVE.Box {
 export interface Aim<T> {
   what: T;
   at(): Pt;
+  /** He only goes up to it: in reach of it he stops, and it is his to use or not. */
+  stand?: boolean;
 }
 interface Order<T> {
   space: Space;
@@ -62,7 +64,7 @@ export type Step<T> =
   /** He is in reach of what he was sent to use. */
   | { kind: "use"; what: T };
 
-const IDLE = { kind: "idle" } as const, WALK = { kind: "walk" } as const;
+const IDLE = { kind: "idle" } as const, WALK = { kind: "walk" } as const, THERE = { kind: "there", door: null } as const;
 
 /** The door a click at (x, y) means, if any: on its trigger, or on the wall around it. */
 export function doorAt<D extends Door>(doors: readonly D[], solids: readonly MOVE.Box[], x: number, y: number, o: MOVE.WalkOpts): D | null {
@@ -124,7 +126,7 @@ export class AutoWalk<T> {
     const door = doorAt(doors, solids, x, y, this.o);
     return this.route(solids, from, door ? doorSpot(door, this.o) : { x, y }, null, door);
   }
-  /** Walk up to something, to use it. */
+  /** Walk up to something: to use it, or (aim.stand) only to stand by it. */
   goUse(solids: readonly MOVE.Box[], from: Pt, aim: Aim<T>): boolean {
     this.order = null;
     return this.route(solids, from, aim.at(), aim, null);
@@ -144,7 +146,7 @@ export class AutoWalk<T> {
       const at = aim.at(), seen = this.order.seen;
       if (Math.hypot(at.x - p.x, at.y - p.y) <= USE_AT) {
         this.order = null;
-        return { kind: "use", what: aim.what };
+        return aim.stand ? THERE : { kind: "use", what: aim.what };
       }
       if (Math.hypot(at.x - seen.x, at.y - seen.y) > STRAYED) {
         const left = this.order.left;
@@ -171,7 +173,7 @@ export class AutoWalk<T> {
     this.order = null;
     if (!od) return IDLE;
     // (as near as he could get: in reach of it or not)
-    if (od.aim) {
+    if (od.aim && !od.aim.stand) {
       const at = od.aim.at();
       if (Math.hypot(at.x - p.x, at.y - p.y) < REACH) return { kind: "use", what: od.aim.what };
     }

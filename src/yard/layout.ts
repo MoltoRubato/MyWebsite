@@ -594,17 +594,19 @@ export interface Spot {
   reach: number;
   /** Marker height above the ground, in tiles. */
   markerY: number;
+  /** A place to stand and nothing more: there is no thing here for a click to mean, so a click on it is a way to go. */
+  bare?: boolean;
 }
 export const SPOTS: Spot[] = [
   { type: "door", x: DOOR.x, z: DOOR.z + 0.5, hint: "Go inside", reach: 1.3, markerY: 3.4 },
-  { type: "fish", x: 28, z: DOCK.z1 - 0.7, hint: "Cast a line", reach: 1.5, markerY: 3.2 },
+  { type: "fish", x: 28, z: DOCK.z1 - 0.7, hint: "Cast a line", reach: 1.5, markerY: 3.2, bare: true },
   { type: "fire", x: FIRE.x, z: FIRE.z, hint: "Fireside stories", reach: 2.1, markerY: 2.0 },
   { type: "telescope", x: TELESCOPE.x, z: TELESCOPE.z, hint: "Look through the telescope", reach: 1.6, markerY: 2.5 },
   { type: "sundial", x: SUNDIAL.x, z: SUNDIAL.z, hint: "Turn the sundial", reach: 1.6, markerY: 1.7 },
   { type: "mailbox", x: MAILBOX.x, z: MAILBOX.z, hint: "Send Ryan a letter", reach: 1.4, markerY: 2.1 },
   { type: "shrine", x: SHRINE.x, z: SHRINE.z, hint: "Read the stone", reach: 1.7, markerY: 2.6 },
   { type: "roast", x: ROAST.x, z: ROAST.z, hint: "Roast a marshmallow", reach: 1.35, markerY: 1.9 },
-  { type: "skip", x: SKIP.x, z: SKIP.z, hint: "Skip a stone", reach: 1.2, markerY: 2.6 },
+  { type: "skip", x: SKIP.x, z: SKIP.z, hint: "Skip a stone", reach: 1.2, markerY: 2.6, bare: true },
 ];
 /** Things to use out on the islets (reached by canoe, or by swimming out). */
 export const LAKE_SPOTS: Spot[] = [

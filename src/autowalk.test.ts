@@ -88,6 +88,17 @@ describe("a walk on order", () => {
     expect(Math.hypot(p.x - to.x, p.y - to.y)).toBeLessThan(1);
   });
 
+  it("a click that only sends him up to someone stops him in reach of them, and uses nothing", () => {
+    const p = startOf("lounge"), walk = new AutoWalk<string>(O);
+    const figure = M.settle(solids, 380, 240, O)!;
+    expect(walk.goUse(solids, p, { what: "Bob", at: () => figure, stand: true })).toBe(true);
+    expect(walk.aim).toBe("Bob");
+    const { end } = run(walk, () => solids, p);
+    expect(end).toEqual({ kind: "there", door: null });
+    expect(Math.hypot(figure.x - p.x, figure.y - p.y)).toBeLessThan(REACH);
+    expect(walk.on).toBe(false);
+  });
+
   it("follows a figure that walks off while the player is on his way", () => {
     const p = startOf("lounge"), walk = new AutoWalk<string>(O);
     const from = M.settle(solids, 380, 240, O)!, to = M.settle(solids, 620, 380, O)!;

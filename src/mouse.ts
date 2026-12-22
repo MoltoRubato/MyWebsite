@@ -1,13 +1,15 @@
 /* ============================================================
    MOUSE — playing the world with the mouse alone.
 
-   A click on the floor sends the player there, with either
-   button; a click on someone or something sends him up to it and
-   uses it. Where the ground itself is to be used from where he
-   stands (water, with a line to cast), the left button uses it,
-   and the right still sends him. The right button orders on the
-   press and can be held and dragged to lead him along. The left
-   orders when it is let go, since a left drag turns the 3D view.
+   The right button is the way to go and the left is the one that
+   uses. A click on the floor sends the player there, with either
+   button. A left click on someone or something sends him up to it
+   and uses it; a right click sends him up to it and no more. Where
+   the ground itself is to be used from where he stands (water,
+   with a line to cast), the left button uses it, and the right
+   still sends him. The right button orders on the press and can be
+   held and dragged to lead him along. The left orders when it is
+   let go, since a left drag turns the 3D view.
    While the pointer is on something to use, the stage says so
    (the pointer becomes the hand, cursor.ts) and the game marks it.
 
@@ -38,8 +40,8 @@ export interface MouseHost<T> {
   same(a: T | null, b: T | null): boolean;
   /** The pointer came onto it, or went off it (null). */
   point(t: T | null): void;
-  /** Walk up to it and use it. */
-  use(t: T): void;
+  /** Walk up to it: to use it, or (`use` false) only to stand by it. */
+  use(t: T, use: boolean): void;
   /** The ground under this point of the page is to be used from where he stands (water, with a line to cast). `go`: use it. */
   useGround(x: number, y: number, go: boolean): boolean;
   /** Walk to the ground under this point of the page. `fresh`: a new order, not one being dragged along. */
@@ -68,7 +70,7 @@ export function bindMouse<T>(stage: HTMLElement, host: MouseHost<T>): { tick(): 
     }
     if (host.shut()) return;
     const t = fresh ? host.thingAt(x, y) : null;
-    if (t) host.use(t);
+    if (t) host.use(t, button === 0);
     else if (button !== 0 || !host.useGround(x, y, true)) host.walk(x, y, fresh);
   };
 
