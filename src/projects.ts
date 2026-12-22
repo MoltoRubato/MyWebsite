@@ -4,17 +4,18 @@
    cartridges under it. A cartridge that is picked drops into its slot,
    and the picture on the screen breaks into large pixels, changes at
    the coarsest step and sharpens again. Then the screen plays a few
-   seconds of the real thing, once.
-   The main button starts the real site: the picture on the screen grows
-   until it fills the browser window under the header, and the site comes
-   up in its place at its true size (never drawn smaller, which blurs it).
+   seconds of the real thing, over and over.
+   The main button starts the real site, and so does the screen itself:
+   its picture grows until it fills the browser window under the header,
+   and the site comes up in its place at its true size (never drawn
+   smaller, which blurs it).
    Back is the same way in reverse. A browser window too small for that
    opens the site in a tab of its own. This site is one of the four: the
    visitor is in it already, so its main button closes the window.
    Kept apart from header.ts (which reaches into the page as it
    loads) so the tests can render a project. What the console does is
-   decided by a few plain functions, step(), turnTo(), nextPicture() and
-   flight(); the rest puts their answer on the page.
+   decided by a few plain functions, step(), turnTo(), nextPicture(),
+   clipRuns() and flight(); the rest puts their answer on the page.
    ============================================================ */
 import type { ProjectItem } from "./core/types";
 
@@ -82,6 +83,11 @@ export function nextPicture(p: Picture): Picture {
   return { ...p, on: p.to };
 }
 
+/** The clip runs for as long as its picture is there to be seen, for a visitor who wants moving pictures. */
+export function clipRuns(now: { live: ConsoleState["live"]; turning: boolean; tabHidden: boolean; lessMotion: boolean; lessData: boolean }): boolean {
+  return now.live === "off" && !now.turning && !now.tabHidden && !now.lessMotion && !now.lessData;
+}
+
 /** A place on the page, in px. */
 export interface Rect {
   x: number;
@@ -112,16 +118,23 @@ const FLIGHT_STEPS = 24;
 /* ---------------- how it looks ---------------- */
 
 /** The one main action: start the real site inside the screen, or for this site go back to the world. */
-function mainButton(it: ProjectItem): string {
+function mainButton(it: ProjectItem, look: string): string {
   const what = it.link ? `<span class="vh"> ${it.h}</span>` : "";
-  return `<button type="button" class="pj-go px-btn gold" ${it.link ? "data-play" : "data-explore"}>${icon(it.link ? "play" : "home")}<span>${it.cta}${what}</span></button>`;
+  return `<button type="button" class="${look}" ${it.link ? "data-play" : "data-explore"}>${words(it.link ? "play" : "home", it.cta + what)}</button>`;
 }
 
 /** The second action always leaves the site: to the project's own page, or to its code. */
-function outLink(it: ProjectItem): string {
+function outLink(it: ProjectItem, look: string): string {
   const [href, label, pic] = it.link ? [it.link, it.open!, "ext"] : [it.source!, "Source", "github"];
   const named = label.includes(it.h) ? "" : it.link ? ` of ${it.h}` : ` code of ${it.h}`;
-  return `<a class="pj-out px-btn" href="${href}" ${EXT}>${icon(pic)}<span>${label}<span class="vh">${named}, opens in a new tab</span></span></a>`;
+  return `<a class="${look}" href="${href}" ${EXT} draggable="false">${words(pic, `${label}<span class="vh">${named}, opens in a new tab</span>`)}</a>`;
+}
+/** What stands on a button. On the screen this is all there is to see of it. */
+const words = (pic: string, label: string): string => `<span class="pj-words">${icon(pic)}<span>${label}</span></span>`;
+
+/** The screen is a button too: all of it, with its words in a corner. In a small window it is a link, as the gold button is there. */
+function screenHTML(it: ProjectItem): string {
+  return `<div class="pj-start">${mainButton(it, "pj-press")}${it.link ? outLink(it, "pj-press") : ""}</div>`;
 }
 
 /** One project's words and buttons, beside the screen. */
@@ -131,7 +144,7 @@ export function projectHTML(it: ProjectItem): string {
           <h3 class="pj-name">${it.h}</h3>
           <p class="pj-kind px-chip">${it.kind}</p>
           <p class="pj-desc">${it.p.replace(/\S+-\S+/g, "<span>$&</span>")}</p>
-          <div class="pj-acts">${mainButton(it)}${outLink(it)}</div>
+          <div class="pj-acts">${mainButton(it, "pj-go px-btn gold")}${outLink(it, "pj-out px-btn")}</div>
         </div>`;
 }
 
@@ -153,6 +166,7 @@ export function projectsHTML(items: ProjectItem[]): string {
               ${items.map((it) => `<img class="pj-still" src="${it.shot}" alt="${it.shotAlt}" width="1440" height="900" decoding="async" draggable="false">`).join("")}
               <canvas class="pj-mosaic" aria-hidden="true" hidden></canvas>
             </div>
+            ${items.map(screenHTML).join("")}
           </div>
         </div>
         <div class="pj-shelf">
@@ -160,7 +174,6 @@ export function projectsHTML(items: ProjectItem[]): string {
           <div class="pj-deck" aria-hidden="true">${items.map(() => "<i></i>").join("")}</div>
         </div>
         <div class="pj-bar">${items.map(projectHTML).join("")}</div>
-        <button type="button" class="pj-clip px-btn" aria-label="Play the clip">${icon("play")}</button>
       </div>`;
 }
 
@@ -171,9 +184,9 @@ export function liveHTML(s: ConsoleState, items: ProjectItem[]): string {
   return `
       <div class="pj-case px-window"></div>
       <div class="pj-strip">
-        <button type="button" class="px-btn gold" data-back>${icon("left")}<span>Back</span></button>
-        <span class="pj-live-name">${it.h}</span>
-        ${outLink(it)}
+        <button type="button" class="px-btn gold" data-back>${words("left", "Back")}</button>
+        <h2 class="pn-title">${it.h}</h2>
+        ${outLink(it, "pj-out px-btn")}
         <button type="button" class="panel-close" aria-label="Close" data-explore>✕</button>
       </div>
       <div class="pj-hole">
@@ -187,6 +200,7 @@ export function liveHTML(s: ConsoleState, items: ProjectItem[]): string {
 const STEP_MS = 22; // one step of a change; a whole change is seventeen of them
 const ENTRANCE_MS = 480; // the window is open and everything in it is in place (ui.css)
 const CLIP_AFTER = 260; // the still has been seen
+const DISSOLVE = 0.5; // s: the end of the clip gives way to its first picture, and it starts again from there (ui.css)
 const SWIPE = 40; // px
 const CLOSE_MS = 180; // the window is gone (ui.css winShut)
 const GROW_MS = 440, SHRINK_MS = 400; // the screen on its way to the whole window, and back
@@ -213,8 +227,8 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
   const $ = <T extends HTMLElement>(q: string): T => root.querySelector<T>(q)!;
   const all = <T extends HTMLElement>(q: string): T[] => [...root.querySelectorAll<T>(q)];
   const room = root.closest<HTMLElement>("#panel")!;
-  const pic = $(".pj-pic"), clipBtn = $<HTMLButtonElement>(".pj-clip");
-  const stills = all<HTMLImageElement>(".pj-still"), cards = all(".pj-card"), carts = all<HTMLButtonElement>(".pj-cart"), leds = all(".pj-deck i");
+  const pic = $(".pj-pic"), screen = $(".pj-screen");
+  const stills = all<HTMLImageElement>(".pj-still"), cards = all(".pj-card"), starts = all(".pj-start"), carts = all<HTMLButtonElement>(".pj-cart"), leds = all(".pj-deck i");
   const canvas = $<HTMLCanvasElement>(".pj-mosaic");
   const half = document.createElement("canvas");
   const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -227,45 +241,49 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
   let video: HTMLVideoElement | null = null;
 
   /* ---- the clip ---- */
-  function clipButton(): void {
-    const [label, pic] = video && !video.paused ? ["Pause the clip", "pause"] : video?.ended ? ["Play the clip again", "refresh"] : ["Play the clip", "play"];
-    clipBtn.setAttribute("aria-label", label);
-    clipBtn.firstElementChild!.className = `px-ic ic-${pic}`;
-  }
-  /** Over its own first frame, so nothing jumps, without sound. At its end the last frame stays. */
+  const lessData = !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  const clipMayRun = (): boolean => clipRuns({ live: state.live, turning: !!turning, tabHidden: document.hidden, lessMotion: lessMotion.matches, lessData });
+  /** Over its own first frame, so nothing jumps, without sound. Towards its end it dissolves into that frame, and runs again. */
   function playClip(): void {
+    if (!clipMayRun()) return;
     if (!video) {
       const v = (video = document.createElement("video"));
       v.muted = v.playsInline = true;
       v.tabIndex = -1;
       v.setAttribute("aria-hidden", "true");
-      v.addEventListener("playing", () => {
-        v.classList.add("on");
-        clipButton();
-      });
-      v.addEventListener("pause", clipButton);
-      v.addEventListener("ended", clipButton);
+      v.addEventListener("playing", () => v.classList.add("on"));
+      v.addEventListener("timeupdate", () => v.classList.toggle("on", v.currentTime < v.duration - DISSOLVE));
+      v.addEventListener("ended", () => (clipTimer = setTimeout(playClip, 1000 * DISSOLVE)));
       v.src = items[picture.on].clip;
       canvas.before(v);
     }
     video.play().catch(() => {}); // refused or not playable: the picture stays
   }
-  function dropClip(): void {
+  function pauseClip(): void {
     clearTimeout(clipTimer);
     video?.pause();
+  }
+  function dropClip(): void {
+    pauseClip();
     video?.remove();
     video = null;
-    clipButton();
   }
-  /** On its own only for a visitor who wants it: not for less motion or less data. */
   function playClipSoon(after = CLIP_AFTER): void {
     clearTimeout(clipTimer);
-    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    if (!saveData && !lessMotion.matches) clipTimer = setTimeout(playClip, after);
+    clipTimer = setTimeout(playClip, after);
   }
+  const onTabChange = (): void => (document.hidden ? pauseClip() : playClipSoon());
+  document.addEventListener("visibilitychange", onTabChange);
 
   /* ---- the picture ---- */
-  const onScreen = (): HTMLVideoElement | HTMLImageElement => (video?.classList.contains("on") ? video : stills[picture.on]);
+  /** Draw what the screen shows now: the still, and the clip over it as far as it is there. */
+  function drawScreen(g: CanvasRenderingContext2D, w: number, h: number): void {
+    g.drawImage(stills[picture.on], 0, 0, w, h);
+    if (!video) return;
+    g.globalAlpha = Number(getComputedStyle(video).opacity);
+    g.drawImage(video, 0, 0, w, h);
+    g.globalAlpha = 1;
+  }
   function drawMosaic(): void {
     canvas.hidden = !picture.level;
     if (!picture.level) return;
@@ -273,7 +291,7 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
     const halfCtx = half.getContext("2d")!;
     half.width = 1280;
     half.height = 800;
-    halfCtx.drawImage(onScreen(), 0, 0, 1280, 800);
+    drawScreen(halfCtx, 1280, 800);
     let w = 1280;
     for (; w / 2 >= COLS[picture.level - 1]; w /= 2) halfCtx.drawImage(half, 0, 0, w, w / 1.6, 0, 0, w / 2, w / 3.2);
     canvas.width = COLS[picture.level - 1];
@@ -283,6 +301,7 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
   function showWords(): void {
     cards.forEach((c, i) => c.classList.toggle("on", i === picture.on));
     stills.forEach((s, i) => s.classList.toggle("on", i === picture.on));
+    starts.forEach((s, i) => s.classList.toggle("on", i === picture.on));
   }
   /** Runs with the screen's own frames, so that no two steps wait for each other. */
   function turn(from: number): void {
@@ -304,8 +323,7 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
   }
   function changePicture(): void {
     picture = turnTo(picture, state.at, lessMotion.matches);
-    clearTimeout(clipTimer);
-    video?.pause(); // it breaks up from the frame it is on
+    pauseClip(); // it breaks up from the frame it is on
     if (turning) return;
     if (picture.on === picture.to && !picture.level) {
       dropClip();
@@ -318,7 +336,6 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
 
   /* ---- the real site ---- */
   let stage: HTMLElement | null = null; // it, and all that stands around it
-  let clipWasOn = false;
   const place = (el: Element): Rect => {
     const { x, y, width: w, height: h } = el.getBoundingClientRect();
     return { x, y, w, h };
@@ -335,9 +352,7 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
   /** The visitor asked for the real site: the picture on the screen grows to the whole window, and the site loads behind it. */
   function openSite(): void {
     const from = place(stage?.querySelector(".pj-fly") ?? pic); // from halfway back, if it was on its way there
-    clearTimeout(clipTimer);
-    clipWasOn ||= !!video && !video.paused;
-    video?.pause();
+    pauseClip();
     stage?.remove();
     const mine = (stage = document.createElement("div"));
     mine.className = "pj-stage";
@@ -345,7 +360,7 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
     const shot = mine.querySelector<HTMLCanvasElement>(".pj-shot")!, frame = mine.querySelector("iframe")!;
     shot.width = 1440;
     shot.height = 900;
-    shot.getContext("2d")!.drawImage(onScreen(), 0, 0, 1440, 900);
+    drawScreen(shot.getContext("2d")!, 1440, 900);
     mine.querySelector("[data-back]")!.addEventListener("click", () => send({ type: "back" }));
     mine.querySelector("[data-explore]")!.addEventListener("click", explore);
     // the site starts as the screen lands: a game that starts takes the graphics card for itself, and the way there would stutter
@@ -379,8 +394,7 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
       if (stage !== mine) return;
       mine.remove();
       stage = null;
-      if (clipWasOn && !turning) playClipSoon();
-      clipWasOn = false;
+      if (!turning) playClipSoon(); // on from the frame it was on
     }, () => {});
     main().focus({ preventScroll: true });
   }
@@ -415,17 +429,13 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
   carts.forEach((c, i) => c.addEventListener("click", () => i !== state.at && send({ type: "pick", at: i })));
   all("[data-explore]").forEach((b) => b.addEventListener("click", explore));
   all("[data-play]").forEach((b) => b.addEventListener("click", () => send({ type: "play", small: matchMedia(SMALL).matches })));
-  clipBtn.addEventListener("click", () => (video && !video.paused ? video.pause() : playClip()));
 
-  // the screen: a click on the picture is the main button, a swipe turns to the next project
+  // a swipe over the screen turns to the next project
   let downX = 0, downY = 0;
-  pic.addEventListener("pointerdown", (e) => ([downX, downY] = [e.clientX, e.clientY]));
-  pic.addEventListener("pointerup", (e) => {
+  screen.addEventListener("pointerdown", (e) => ([downX, downY] = [e.clientX, e.clientY]));
+  screen.addEventListener("pointerup", (e) => {
     const dx = e.clientX - downX, dy = e.clientY - downY;
     if (e.pointerType !== "mouse" && Math.abs(dx) > SWIPE && Math.abs(dx) > 2 * Math.abs(dy)) send({ type: "key", key: dx < 0 ? "ArrowRight" : "ArrowLeft" });
-  });
-  pic.addEventListener("click", () => {
-    if (!matchMedia(SMALL).matches) main().click();
   });
 
   markCart();
@@ -443,8 +453,8 @@ export function startConsole(root: HTMLElement, items: ProjectItem[], { first, e
     },
     close() {
       cancelAnimationFrame(turning);
-      clearTimeout(clipTimer);
-      video?.pause();
+      document.removeEventListener("visibilitychange", onTabChange);
+      pauseClip();
       send({ type: "close" });
       // the site stops at once; its picture goes with the window
       const mine = stage;

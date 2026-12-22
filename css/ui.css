@@ -573,16 +573,36 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 .pj-pic>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .pj-still{visibility:hidden}
 .pj-still.on{visibility:visible}
-.pj-pic video{opacity:0}
+.pj-pic video{opacity:0;transition:opacity .5s linear}   /* .5s: DISSOLVE in src/projects.ts */
 .pj-pic video.on{opacity:1}
 .pj-mosaic{image-rendering:pixelated}
 .pj-mosaic[hidden]{display:none}
-@media (hover:hover) and (pointer:fine) and (min-width:1000px) and (min-height:600px){.pj-pic{cursor:pointer}}
 #panel.in .pj-pic{animation:pjOn .34s var(--motion-ease-out) .12s backwards}
 @keyframes pjOn{from{opacity:0;transform:scaleY(.01)}}
 
-/* stop the clip, or see it again */
-.pj-clip{grid-area:bar;place-self:end;z-index:1;display:grid;place-items:center;width:44px;height:48px;padding:0}
+/* The whole screen is the project's button. Its words stand in the corner that no clip needs, and under the
+   pointer or the keyboard they turn gold and the screen lights up along its edge. */
+.pj-start{visibility:hidden}
+.pj-start.on{visibility:visible}
+.pj-press{position:absolute;inset:0;padding:0;border:0;color:var(--cream);text-align:left;touch-action:pan-y}
+.pj-press::after{content:"";position:absolute;inset:0;border:4px solid var(--kit-gold-l);opacity:0;transition:opacity .16s ease-out}
+.pj-press .pj-words{position:absolute;left:12px;bottom:12px;z-index:1;box-sizing:border-box;height:42px;padding:0 12px 0 8px;font-size:17px;line-height:22px;font-weight:600;
+  border:solid transparent;border-width:4px 4px 10px;border-image:var(--kit-btn-dark) 4 4 10 4 fill;image-rendering:pixelated;transition:transform .16s var(--motion-ease-out)}
+.pj-press .px-ic{--ic-row:2}
+.pj-press:is(:hover,:focus-visible){outline:none;color:var(--ui-ink)}
+.pj-press:is(:hover,:focus-visible)::after{opacity:1}
+.pj-press:is(:hover,:focus-visible) .pj-words{border-image-source:var(--kit-btn-gold-hover);transform:translateY(-4px)}
+.pj-press:is(:hover,:focus-visible) .px-ic{--ic-row:0}
+.pj-press:active{transform:none}
+.pj-press:active::after{border-color:var(--kit-wood);opacity:1}
+.pj-press:active .pj-words{border-width:8px 4px 6px;border-image:var(--kit-btn-gold-down) 8 4 6 4 fill;transform:none}
+.pj-press:active .px-ic{--ic-row:0}
+a.pj-press{display:none}
+/* on a small screen the words would hide the picture: the icon says it */
+@media (max-width:599px),(max-height:519px){
+  .pj-press .pj-words{width:42px;padding:0;justify-content:center}
+  .pj-press .pj-words>:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
 
 /* the words and buttons: the four stand in one place, so the window keeps its size whichever shows */
 .pj-bar{grid-area:bar;display:grid;padding-left:24px}
@@ -593,8 +613,9 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 .pj-desc{margin:0;font-size:17px;line-height:24px;color:var(--ui-ink);text-wrap:pretty}
 .pj-desc span{white-space:nowrap}
 .pj-acts{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:4px}
-:is(.pj-acts,.pj-strip) .px-btn{display:inline-flex;align-items:center;gap:6px;height:46px;padding:0 14px 0 10px;
-  font-size:17px;line-height:22px;font-weight:600;text-decoration:none;white-space:nowrap}
+.pj-words{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+:is(.pj-acts,.pj-strip) .px-btn{display:inline-flex;align-items:center;height:46px;padding:0 14px 0 10px;
+  font-size:17px;line-height:22px;font-weight:600;text-decoration:none}
 @supports (width:calc-size(max-content,size)){
   :is(.pj-acts,.pj-strip) .px-btn,.pj-kind{width:calc-size(max-content,round(up,size,2px))}
 }
@@ -621,18 +642,21 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 .pj-deck i{width:12px;height:4px;background:var(--kit-outline)}
 .pj-deck i.on{background:#9fd23c}
 
-/* The real site: it takes all of the window under the header at its true size, with the ways out in a bar above it.
-   The picture of the small screen comes along and stands behind the site until that is there (src/projects.ts). */
-.pj-stage{position:absolute;inset:4px 4px 10px;z-index:7;display:grid;grid-template-rows:auto minmax(0,1fr);row-gap:6px;padding:14px 16px 16px;color:var(--ui-ink);--focus-ring:var(--ui-ink)}
+/* The real site: the window, grown until it takes all there is under the header. Its heading row holds the ways out,
+   and the site stands in the bezel of the small screen, at its true size. The picture of the small screen comes along and stands behind the site until that is there (src/projects.ts). */
+.pj-stage{position:absolute;inset:4px 4px 10px;z-index:7;display:grid;grid-template-rows:auto minmax(0,1fr);row-gap:18px;padding:18px 20px 18px;color:var(--ui-ink);--focus-ring:var(--ui-ink)}
 .pj-case{position:absolute;inset:0}
-.pj-strip{position:relative;display:flex;align-items:center;gap:12px}
-.pj-case,.pj-strip{transition:opacity .22s ease-out}
-@starting-style{.pj-case,.pj-strip{opacity:0}}
+.pj-strip{position:relative;display:flex;align-items:baseline;gap:12px}
+.pj-case,.pj-strip,.pj-hole::before{transition:opacity .22s ease-out}
+@starting-style{.pj-case,.pj-strip,.pj-hole::before{opacity:0}}
 @keyframes pjFade{from{opacity:0}}
-.pj-live-name{flex:1;min-width:0;margin-bottom:10px;font-size:22px;line-height:28px}
-.pj-strip .px-btn{height:42px}
-.pj-strip .panel-close{position:relative;margin:0 4px 0 6px}
-.pj-hole{position:relative;container-type:size}
+/* every piece is one button high, and the name stands on the line of their words */
+.pj-strip .pn-title{flex:1;min-width:0;margin:0;padding:0}
+.pj-strip :is(.px-btn,.panel-close){position:relative;height:42px}
+.pj-strip .panel-close{width:42px}
+.pj-hole{position:relative;margin:0 10px 10px 8px;container-type:size}
+.pj-hole::before{content:"";position:absolute;inset:-8px -10px -10px -8px;border:solid transparent;border-width:8px 10px 10px 8px;
+  border-image:var(--kit-lcd) 8 10 10 8 fill;image-rendering:pixelated}
 .pj-fly{position:absolute;inset:0;overflow:hidden;transform-origin:0 0}
 .pj-shown{position:absolute;inset:0}
 .pj-shot{position:absolute;left:50%;top:50%;width:max(100cqw,160cqh);height:max(62.5cqw,100cqh);translate:-50% -50%}
@@ -647,7 +671,7 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 /* the window waits behind the site, out of reach, from the moment that the frame of the site covers it */
 .is-live .panel-card{visibility:hidden;transition:visibility 0s .24s}
 .is-leaving{pointer-events:none}
-.is-leaving :is(.pj-case,.pj-strip){opacity:0}
+.is-leaving :is(.pj-case,.pj-strip),.is-leaving .pj-hole::before{opacity:0}
 /* the frame has the mouse and a pointer of its own: the site's (src/cursor.ts) would stand still at its edge */
 body:has(.pj-shown iframe:hover) #pxCursor{visibility:hidden}
 
@@ -655,7 +679,6 @@ body:has(.pj-shown iframe:hover) #pxCursor{visibility:hidden}
 @media (max-width:899px),(max-height:519px){
   #panel[data-kind="projects"]{--info:0px;--rest:400px}
   .pj{grid-template:"tv" calc(var(--ph) + 18px) "bar" auto "shelf" auto/minmax(0,1fr)}
-  .pj-clip{grid-area:tv;margin:0 16px 14px 0}
   .pj-bar{padding-left:0}
   .pj-card{grid-template-columns:auto minmax(0,1fr);column-gap:12px;row-gap:8px}
   .pj-kind{align-self:center;margin:0}
@@ -664,7 +687,8 @@ body:has(.pj-shown iframe:hover) #pxCursor{visibility:hidden}
 }
 /* a tab of its own (SMALL in src/projects.ts): this window is too small for a real site at its true size */
 @media (max-width:999px),(max-height:599px){
-  .pj-acts .pj-go[data-play]{display:none}
+  .pj-acts .pj-go[data-play],.pj-press[data-play]{display:none}
+  a.pj-press{display:block}
   .pj-go[data-play]~.pj-out{--b-up:var(--kit-btn-gold);--b-hover:var(--kit-btn-gold-hover);--b-down:var(--kit-btn-gold-down)}
 }
 /* a phone */
@@ -901,6 +925,10 @@ body.touch .load-controls{visibility:hidden}
 #loader.out{opacity:0;transition:opacity .6s ease;pointer-events:none}
 /* entering the world: the title fades as its picture gives way to the room (src/opening.ts) */
 #loader.opening{background:transparent;pointer-events:none}
+/* the dark with the light of the door in it, and the glow of that light (src/opening.ts grows them) */
+.load-soft{position:absolute;left:0;top:0;width:1024px;height:1024px;will-change:transform,opacity}
+.load-dark{background:radial-gradient(closest-side,rgba(7,9,16,0) 7%,rgba(7,9,16,.5) 12%,rgb(7,9,16) 17%)}
+.load-warm{opacity:.01;background:radial-gradient(closest-side,rgba(255,196,118,.16),rgba(255,196,118,.3) 8%,rgba(255,196,118,0) 19%)}
 #loader.opening .load-overlay{opacity:0;transition:opacity .16s var(--motion-ease-out)}
 /* phones: the one-line title is wider than the screen at 48px, which pushed the
    whole card off-centre */
@@ -926,10 +954,6 @@ body.touch #toasts{bottom:150px} /* clear the action button */
 /* the trophy: the kit's glyph on a gold tile */
 .toast-ic{box-sizing:border-box;width:36px;height:38px;flex:none;border:solid transparent;border-width:4px 4px 10px;
   border-image:var(--kit-btn-gold) 4 4 10 4 fill;image-rendering:pixelated;display:grid;place-items:center}
-/* the dark with the light of the door in it, and the glow of that light (src/opening.ts grows them) */
-.load-soft{position:absolute;left:0;top:0;width:1024px;height:1024px;will-change:transform,opacity}
-.load-dark{background:radial-gradient(closest-side,rgba(7,9,16,0) 7%,rgba(7,9,16,.5) 12%,rgb(7,9,16) 17%)}
-.load-warm{opacity:.01;background:radial-gradient(closest-side,rgba(255,196,118,.16),rgba(255,196,118,.3) 8%,rgba(255,196,118,0) 19%)}
 .toast.in .toast-ic{animation:toastIc .5s var(--motion-spring) .12s backwards}
 @keyframes toastIc{from{opacity:0;transform:scale(.6) rotate(-14deg)}}
 .toast-body{display:flex;flex-direction:column;line-height:1.25}
