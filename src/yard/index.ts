@@ -338,7 +338,7 @@ function hideCard(): void {
 
 // ---------- entering and leaving ----------
 const SOUNDS = [
-  "yard-wisp-0", "yard-wisp-1", "yard-wisp-2", "yard-cast", "yard-plop-0", "yard-plop-1", "yard-bite", "yard-reel", "yard-catch", "yard-lost", "yard-sundial", "yard-latch", "yard-creak", "yard-snap",
+  "yard-wisp-0", "yard-wisp-1", "yard-wisp-2", "yard-cast", "yard-plop-0", "yard-plop-1", "yard-bite", "yard-reel", "yard-catch", "yard-lost", "yard-sundial", "yard-creak", "yard-snap",
   "yard-paddle-0", "yard-paddle-1", "yard-paddle-2", "yard-thunk-0", "yard-thunk-1", "yard-bump", "yard-clink", "yard-cork", "yard-paper", "yard-bell-0", "yard-bell-1",
   "yard-crackle-0", "yard-crackle-1", "yard-crackle-2", "yard-flare", "yard-sizzle", "yard-flame", "yard-match", "yard-skip-0", "yard-skip-1", "yard-skip-2", "yard-plunk", "yard-throw", "yard-scuff-0", "yard-scuff-1",
   "yard-wade-0", "yard-wade-1", "yard-wade-2", "yard-swim-0", "yard-swim-1", "yard-swim-2", "yard-splash-0", "yard-splash-1", "yard-dive",
@@ -587,6 +587,10 @@ const order = {
   door: false,
   push: { vx: 0, vy: 0, mag: 0 } as Push,
 };
+/** This is what the action button would do with `thing`. */
+const uses = (act: Action | null, thing: Thing): boolean => (thing.kind === "canoe" ? act?.kind === "board" : act?.kind === "spot" && act.spot === thing.spot);
+/** He can use `thing` from where he stands. */
+export const inReachOf = (player: Player, thing: Thing): boolean => uses(actionFor(player), thing);
 const here = (player: Player): Place => ({ x: player.x / TILE, z: player.y / TILE });
 const dry = (p: Place): boolean => L.onDock(p.x, p.z) || L.heightAt(p.x, p.z) > 0.05;
 
@@ -651,7 +655,7 @@ function orderPush(player: Player, dt: number, host?: YardHost): Push | null {
   }
   const act = actionFor(player);
   // in reach of what he was sent to: use it, if that is what he came for
-  if (o.thing && act && (o.thing.kind === "canoe" ? act.kind === "board" : act.kind === "spot" && act.spot === o.thing.spot)) {
+  if (o.thing && uses(act, o.thing)) {
     const use = o.use;
     stopWalk();
     if (use && host) interact(player, host);
@@ -1387,7 +1391,6 @@ export function interact(player: Player, host: YardHost): void {
       host.openPanel("projects");
       break;
     case "mailbox":
-      SFX.play("yard-latch", { volume: 0.5 });
       host.openPanel("contact");
       break;
     case "shrine":

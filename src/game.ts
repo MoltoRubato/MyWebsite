@@ -24,8 +24,11 @@ import * as POKER from "./activities/poker";
 import * as GUESTBOOK from "./activities/guestbook";
 import * as RACK from "./activities/rack";
 import * as SFX from "./sfx";
+import { greet, speak, warmVoices } from "./voices";
+import { goSound, pickSound, touchSound, warmWorldSounds } from "./world-sfx";
 import * as YARD from "./yard";
 import { onDock } from "./yard/layout";
+import { depthAt } from "./yard/move";
 import type { FrameState, View3D } from "./view3d";
 import { AutoWalk, REACH } from "./autowalk";
 import type { Push } from "./core/path";
@@ -162,6 +165,7 @@ function ensureRoom(k: RoomKey): Room {
   if (!r) {
     r = EN.buildRoom(k);
     rooms[k] = r;
+    warmVoices([...r.npcs.map((n) => n.key), ...(r.pets || []).map((p) => p.name)]);
   }
   return r;
 }
@@ -187,6 +191,8 @@ function bindInput(): void {
     const k = e.key.toLowerCase();
     // (these would scroll the page. Space on the prompt is let through: there it is the button's own click)
     if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k) || (k === " " && e.target !== hintEl)) e.preventDefault();
+    // (Enter opens windows, and a window takes the focus: the same press must not go on to its Close button)
+    if (k === "enter" && e.target === document.body) e.preventDefault();
     if (intro) return; // opening cinematic owns input until it finishes
     if (DIALOGUE.isOpen()) {
       if (k === "enter" || k === " ") DIALOGUE.advance();
@@ -297,6 +303,8 @@ function bindInput(): void {
     else interact();
   };
   act.addEventListener("click", press);
+  // (what they do makes the sound of the press)
+  act.dataset.sfx = hintEl.dataset.sfx = "none";
   // The prompt is a button for the mouse: a press does what the key on it does, and holding it holds the key
   // (reeling a fish in). A click leaves the keyboard with the world: the prompt takes no focus from it.
   let onPrompt = false;
@@ -353,12 +361,14 @@ function interact(): void {
 }
 /** Use this one: talk to them, pet it, open it. (The key uses the nearest; a click, the one clicked.) */
 function use(near: Target): void {
+  if (near.kind === "obj") touchSound(near.ref.type);
   if (near.kind === "npc") talkTo(near.ref);
   else if (near.kind === "pet") {
     // count only pets that actually start (petStart ignores non-idle pets)
     if (near.ref.state === "idle") {
       P.flag(`pet_${near.ref.name}`);
       P.inc("petsGiven");
+      greet(near.ref.name);
     }
     EN.petStart(near.ref);
   }
@@ -639,19 +649,31 @@ function sendTo(cx: number, cy: number, fresh: boolean): void {
     if (!end) return;
     // (on the island's own grain: a texel is a sixteenth of a tile)
     if (Math.hypot(end.x - player.x / TS, end.z - player.y / TS) > (YARD.isAboard() ? MARK_GOES.canoe : MARK_GOES.island)) goalMark.put(Math.round(end.x * 16) / 16, Math.round(end.z * 16) / 16, fresh);
+    if (fresh) goSound(YARD.isAboard() || depthAt(end.x, end.z) > 0 ? "water" : onDock(end.x, end.z) ? "floor" : "ground");
     setMoved();
     return;
   }
   const p = floorAt(cx, cy);
   if (!p || !auto.goTo(HITBOXES.solids(curRoom), HITBOXES.doors(curRoom), player, p.x, p.y)) return;
+  if (fresh) goSound("floor");
   const end = auto.spot;
   // (round his feet, on the art's own pixels: an art pixel is 2 room px)
   if (end && Math.hypot(end.x - player.x, end.y - player.y) > MARK_GOES.room) goalMark.put(Math.round(end.x / 2) * 2, Math.round((end.y - EN.WALK.feet.h / 2) / 2) * 2, fresh);
   setMoved();
 }
+/** The sound of a click on someone or something. What he can reach already is used at once, and makes its own. */
+function orderSound(t: Pointed, use: boolean): void {
+  if (!use) goSound(outside ? (YARD.isAboard() ? "water" : "ground") : "floor");
+  else if (!inRoom(t)) {
+    if (!YARD.inReachOf(player, t)) pickSound();
+  } else if (t.kind === "npc") speak(t.ref.key);
+  else if (t.kind === "pet") speak(t.ref.name);
+  else if (Math.hypot(t.x - player.x, t.y - player.y) > REACH) pickSound();
+}
 /** Send him up to someone or something: to use it, or (`use` false) only to stand by it. */
 function sendToUse(t: Pointed, use: boolean): void {
   goalMark.lift();
+  orderSound(t, use);
   if (inRoom(t)) auto.goUse(HITBOXES.solids(curRoom), player, { what: t, at: () => ({ x: t.ref.x, y: t.ref.y }), stand: !use });
   else YARD.walkUp(player, t, use);
   setMoved();
@@ -1612,6 +1634,7 @@ function start(): void {
   }
   bindView3d();
   SFX.preload([...STEP_SFX.floor, ...STEP_SFX.ground, ...STEP_SFX.dock, "world-door-0", "world-door-1", "world-tv"]);
+  warmWorldSounds();
   schedule();
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && running && performance.now() - lastFrameAt > 250) {

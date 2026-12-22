@@ -7,17 +7,30 @@
    follows the header mute through SFX.
    ============================================================ */
 import * as SFX from "./sfx";
+import type { PanelKey } from "./core/types";
 
 /* ---------------- UI sounds ----------------
-   The interface is quiet on purpose: no hover, click, switch, open or close
-   sounds. Three things are left. A soft wooden tick (one tap of a wooden die on
-   a table) for the few presses that decide something: picking a line in a
-   conversation, and switching the sound back on, where it doubles as the
-   proof that sound works. A small desk bell when an achievement lands. And the
-   console in the projects window, which is a machine and sounds like one. */
-// Opt in with data-sfx="tick"; data-sfx="none" still opts a control out.
-const SFX_TICK_SEL = '.dlg-choice,[data-nav="sound"],[data-sfx="tick"]';
+   One press makes one sound. What a press does may have a sound of its own: a
+   window that opens, a cartridge, a chip, somebody who answers. Every other
+   button and link gets one soft tap on a tuned wooden key. A firmer wooden tick
+   (a die on a table) is for the presses that decide something: a line picked in
+   a conversation, and the sound switched back on, where it doubles as the proof
+   that sound works. Nothing sounds on hover. A small desk bell rings when an
+   achievement lands.
+   Controls that play an instrument (outside SFX) opt out with data-sfx="none",
+   on themselves or on what holds them. */
+const PRESS_SEL = 'button,a[href],[role="button"]';
+const TICK_SEL = '.dlg-choice,[data-nav="sound"]';
+const CLICKS = ["ui-click-1", "ui-click-2", "ui-click-3", "ui-click-4"];
+/** Presses closer than this share one tap (ms): rapid clicks stay a row of taps, not a noise. */
+const CLICK_GAP_MS = 70;
+const TABS = ["about", "experience", "trophies", "contact"] as const;
+/** Due on the visitor's first press, so they are ready before it. */
+const FIRST = ["ui-enter", ...CLICKS];
 const SFX_WARM = ["ui-tick", "ui-bell"];
+
+/** How loud each kind is asked to play (sfx-mix.ts holds what that comes to). */
+export const UI_LEVEL = { click: 0.3, tick: 0.3, tab: 0.3, enter: 0.4 };
 
 let armed = false; // browsers only allow audio after the first real input
 let warmed = false; // the everyday samples are decoded and ready
@@ -32,9 +45,63 @@ export function uiSound(name: string | string[], opts?: SFX.PlayOpts): void {
   if (armed) SFX.play(name, opts);
 }
 
+let lastClickAt = -1e9;
+/** The tap of a press. `soft` (0..1) brings it down for a press that only moves things along. */
+export function clickSound(soft = 1): void {
+  const now = performance.now();
+  if (now - lastClickAt < CLICK_GAP_MS) return;
+  lastClickAt = now;
+  uiSound(CLICKS, { volume: UI_LEVEL.click * soft, jitter: 0.05 });
+}
+/** The tick of a choice. */
+const tickSound = (): void => uiSound("ui-tick", { volume: UI_LEVEL.tick });
+/** The press that is under way: its sound is due once everything it does has happened. */
+let due: { sound: () => void; asked: number } | null = null;
+function answer(sound: () => void): void {
+  due = { sound, asked: SFX.soundsAsked() };
+  setTimeout(settle, 0); // (for a control that keeps its click from the page, and for a key)
+}
+/**
+ * It sounds, unless what it did made a sound of its own. (The sound switch has flipped by now too, so its tick is
+ * heard when sound comes on and not when it goes off.)
+ */
+function settle(): void {
+  const press = due;
+  due = null;
+  if (press && SFX.soundsAsked() === press.asked) press.sound();
+}
+/** A choice made with the keys: the same tick as one made with the mouse. */
+export function chooseSound(): void {
+  answer(tickSound);
+}
+
+/** The way into the world: a key goes down and the place opens. */
+export function enterSound(): void {
+  uiSound("ui-enter", { volume: UI_LEVEL.enter, jitter: 0 });
+}
+
+let tab: PanelKey | null = null;
+/**
+ * The window of the header that shows now (null: none). It sounds as it opens, and as it closes; from one window
+ * straight to another only the new one does. One family, each made of what its window is about: a page, a work
+ * folder, a small cup, a letterbox and its bell. The projects window is a machine, and sounds like one.
+ */
+export function tabSound(now: PanelKey | null): void {
+  const kind = now ?? tab;
+  if (now === tab || !kind) return;
+  tab = now;
+  if (kind === "projects") consoleSound(now ? "on" : "off");
+  else uiSound(`ui-tab-${kind}-${now ? "open" : "close"}`, { volume: UI_LEVEL.tab, jitter: 0.04 });
+}
+/** Have the windows' sounds ready before the first one opens. */
+export function warmTabs(): void {
+  SFX.preload(TABS.flatMap((t) => [`ui-tab-${t}-open`, `ui-tab-${t}-close`]));
+  warmConsole();
+}
+
 /**
  * Play the sound of a window that is a real object (the guestbook's cover,
- * a page turning). Ordinary windows open and close in silence.
+ * a page turning).
  */
 export function windowSound(name: string | string[], opts: SFX.PlayOpts = {}): void {
   uiSound(name, { volume: 0.2, jitter: 0.04, ...opts });
@@ -51,7 +118,7 @@ export function consoleSound(what: ConsoleSound, at = 0): void {
   uiSound(consoleFile(what, at), { volume: what === "sweep" ? 0.19 : 0.38, jitter: 0.05 });
 }
 /** Have them ready before the window opens: the first one is due on the frame of the click. */
-export function warmConsole(): void {
+function warmConsole(): void {
   SFX.preload([...(["on", "off", "sweep", "start", "stop"] as const).map((s) => consoleFile(s, 0)), ...Array.from({ length: CARTS }, (_, i) => consoleFile("insert", i))]);
 }
 
@@ -126,12 +193,12 @@ export function initUISounds(): void {
   if (sfxWired) return;
   sfxWired = true;
   for (const ev of ["pointerdown", "pointerup", "keydown"]) document.addEventListener(ev, arm, { capture: true, passive: true });
+  // (on the way down, so it knows the state before the press, and no control can keep the press from it)
   document.addEventListener("click", (e) => {
-    const el = (e.target as Element | null)?.closest?.(SFX_TICK_SEL) as HTMLElement | null;
-    if (!el || el.dataset.sfx === "none" || (el as HTMLButtonElement).disabled) return;
-    // After every click handler has run: the sound switch has flipped by then,
-    // so the tick is heard when sound comes on and not when it goes off.
-    setTimeout(() => uiSound("ui-tick", { volume: 0.3 }), 0);
-  });
+    const el = (e.target as Element | null)?.closest?.(PRESS_SEL);
+    if (el && !el.closest('[data-sfx="none"]')) answer(el.matches(TICK_SEL) ? tickSound : clickSound);
+  }, { capture: true, passive: true });
+  document.addEventListener("click", settle);
+  SFX.preload(FIRST);
   watchToasts();
 }

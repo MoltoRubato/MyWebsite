@@ -1,0 +1,24 @@
+The sounds of the windows, of a press and of a click on the world. All sources are CC0 1.0
+(public domain). Each file is cut and layered from the recordings below, mono 44.1 kHz Ogg
+Vorbis and levelled. The notes are those of the projects console (ui-console-credits.txt):
+one ring of a bell with one tap on glass, here a little rounder.
+
+impactBell_heavy_000, impactGlass_light_002, impactWood_light_000..004, impactSoft_medium_000..004,
+impactTin_medium_002, footstep_carpet_000, _001, _003, footstep_grass_000..002
+                                  Kenney, Impact Sounds   https://kenney.nl/assets/impact-sounds
+bookFlip3, bookPlace1, bookClose, handleSmallLeather, metalPot3, metalLatch
+                                  Kenney, RPG Audio       https://kenney.nl/assets/rpg-audio
+switch_01, switch_02, paper_01, plop_01, plop_02
+                                  rubberduck    https://opengameart.org/content/100-cc0-sfx
+sfx100v2_air_02                   rubberduck    https://opengameart.org/content/100-cc0-sfx-2
+
+ui-tab-about-open, -close         a page (bookFlip3) + switch_01, notes E G / G E + a soft thud
+ui-tab-experience-open, -close    leather + a folder on a desk (bookPlace1) + a thud, notes D A / bookClose, notes A D
+ui-tab-trophies-open, -close      a small metal cup (metalPot3, higher), notes C E G / notes G C
+ui-tab-contact-open, -close       a letterbox flap (metalLatch + tin) + paper_01, notes A D / D, the flap, A
+ui-click-1..4                     one tap on wood, tuned to C, D, E or G, + switch_01
+ui-enter                          the wooden key + sfx100v2_air_02 (rising), notes C E G C E
+world-go-floor-1..3               footstep_carpet + a low tap on wood
+world-go-ground-1..3              footstep_grass + a soft thud
+world-go-water-1..3               plop_02 + plop_01, lower
+world-pick-1..3                   two light taps on wood, the second higher

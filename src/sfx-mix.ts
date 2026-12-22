@@ -20,6 +20,8 @@
      - doors and the TV: 12-14 LU under
      - games: 8-16 LU under, peaks under -6 dBTP
      - UI: 18 LU under (the sweep of the projects console: 24)
+     - the voices: 18 LU under; the other windows: 20
+     - a press, and a click on the world: 23-24 LU under
    Bright sounds also get a low-pass so no more than a set share
    of their energy is above 4 kHz (8% for steps, 12% for water,
    25% for island actions, 35% for games). A route gain above 1
@@ -87,9 +89,10 @@ export const ROUTES: readonly Route[] = [
   ["yard-wisp-0", "world", 1.65, 2400],
   ["yard-wisp-1", "world", 1.35, 2500],
   ["yard-wisp-2", "world", 1, 3500],
-  ["yard-latch", "world", 1, 3000],
   ["yard-paper", "world", 1.25, 3500],
   ["yard-reel", "world", 1, 4000],
+  ["world-go", "world"], // "go there": a click on the ground
+  ["world-pick", "world"], // "that one": a click on a thing across the room
   ["world-", "world"],
   ["yard-", "world"],
   // ---- games: peaks held under -6 dBTP, the brightest given a high cut ----
@@ -124,7 +127,12 @@ export const ROUTES: readonly Route[] = [
   ["ui-page", "direct", 0.89, 8000],
   ["ui-pen", "direct", 0.69, 8000],
   ["ui-stamp", "direct", 0.38],
+  ["ui-tab", "direct", 1, 8000],
+  ["ui-click", "direct"],
+  ["ui-enter", "direct"],
   ["music-needle", "direct", 0.95],
+  // ---- the characters and the pets ----
+  ["voice-", "direct"],
 ];
 
 /** Web Audio reads a low-pass Q in dB: -3.01 dB is Q = 1/sqrt(2), a flat (Butterworth) response. */

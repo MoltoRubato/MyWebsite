@@ -599,9 +599,9 @@ function shell(touch: boolean): string {
           <div class="pn-say" id="pnSay">Tuning up…</div>
         </div>
         <div class="pn-oct">
-          <button class="ctl-btn ghost" id="pnOctDn" data-sfx="none" aria-label="Octave down"><i class="px-ic ic-left"></i>${touch ? "" : "<kbd>Z</kbd>"}</button>
+          <button class="ctl-btn ghost" id="pnOctDn" aria-label="Octave down"><i class="px-ic ic-left"></i>${touch ? "" : "<kbd>Z</kbd>"}</button>
           <span class="pn-octbox"><span class="pn-octlbl" id="pnOctLbl">${octLabel()}</span><span class="pn-pips" id="pnPips" aria-hidden="true">${pips}</span></span>
-          <button class="ctl-btn ghost" id="pnOctUp" data-sfx="none" aria-label="Octave up">${touch ? "" : "<kbd>X</kbd>"}<i class="px-ic ic-right"></i></button>
+          <button class="ctl-btn ghost" id="pnOctUp" aria-label="Octave up">${touch ? "" : "<kbd>X</kbd>"}<i class="px-ic ic-right"></i></button>
         </div>
       </div>
       <div class="pn-kbdwrap"><div class="pn-stage" id="pnStage"><canvas id="pnRoll" aria-hidden="true"></canvas><canvas id="pnKbd"></canvas></div></div>
