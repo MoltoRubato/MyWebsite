@@ -14,7 +14,7 @@ import { MARK } from "../../walkmark";
 import { CharActor, lightAt, makeMarker } from "../actors";
 import { ATLAS_URL } from "./art";
 import { addHook, CEL, cel, celLambert, figureLight, loadAtlas } from "./cel";
-import { figureMarkPass, HULL, markFigure, OVERLAY, TEXEL, WATERLINE, type PixelFrame } from "./pixel";
+import { figureMarkPass, HULL, markFigure, OVERLAY, snapCard, TEXEL, WATERLINE, type PixelFrame } from "./pixel";
 import { Puffs } from "./puffs";
 import { COLLAR, Marks, RIPPLE, WAKE } from "./marks";
 import { buildBuoy, buildDressing, buildGrass, buildLake, buildLandmarks, buildNature, buildSky, buildTerrain, buildWater, FADE_ORDER, kitModel, makeNoiseTexture, modelGroup, shared, TWIN_CAP, type FadeOne, type Landmarks } from "./world";
@@ -106,6 +106,10 @@ function bottleGeo(src: THREE.BufferGeometry): THREE.BufferGeometry {
   bottleGeoMade = g;
   return g;
 }
+/** Shader hook: marks a sprite as an overlay for the ink pass (pixel.ts OVERLAY). */
+const overlaid = (sh: THREE.WebGLProgramParametersWithUniforms): void => void (sh.fragmentShader = sh.fragmentShader.replace("#include <fog_fragment>", "#include <fog_fragment>\n  " + OVERLAY));
+/** The "use me" marker, in texels. */
+const MARKER_W = 11, MARKER_H = 7;
 /**
  * A sprite of the effects sheet, a texel to a pixel (1/16 tile). Cut out (no blending) and marked
  * as an overlay for the ink pass (pixel.ts OVERLAY): it wears its own drawn outline, and no line of
@@ -115,7 +119,7 @@ function fxSprite(x: number, y: number, w: number, h: number): THREE.Sprite {
   // (it writes no depth, and is drawn after the scene: a glow's depth made the outline pass ring every
   // dot of it with dark texels, and it hides nothing anyway)
   const m = new THREE.SpriteMaterial({ map: fxFrame(x, y, w, h), transparent: false, alphaTest: 0.5, toneMapped: false, depthWrite: false });
-  addHook(m, "overlay", (sh) => (sh.fragmentShader = sh.fragmentShader.replace("#include <fog_fragment>", "#include <fog_fragment>\n  " + OVERLAY)));
+  addHook(m, "overlay", overlaid);
   const s = new THREE.Sprite(m);
   s.scale.set(w / 16, h / 16, 1);
   s.renderOrder = FX_ORDER;
@@ -277,7 +281,11 @@ export function createYard(grassCount: number, shadowSize: number, parts?: YardP
   const lantern = new THREE.PointLight(0xffe8cc, 0, 1.5, 1);
   scene.add(lantern);
   // (the rooms' gold triangle, drawn on the island's own grain: 11 x 7 texels, one pixel of art each)
-  const marker = makeMarker(11, 7, TEXEL);
+  // Drawn as the effects are: painted whole after the water's marks, and no outline of the scene is drawn across it.
+  const marker = makeMarker(MARKER_W, MARKER_H, TEXEL);
+  marker.material.blending = THREE.NoBlending;
+  marker.material.alphaTest = 0.5;
+  addHook(marker.material, "overlay", overlaid);
   scene.add(marker);
 
   // ---- campfire ----
@@ -1194,7 +1202,10 @@ export function createYard(grassCount: number, shadowSize: number, parts?: YardP
     fadeHiders(px, actor.group.position.y, pz, y.heading, cam, frame, y.stance === "sit" || y.stance === "row" || y.stance === "swim", time, dt);
 
     marker.visible = !!y.marker;
-    if (y.marker) marker.position.set(y.marker.x, Math.max(0, L.groundAt(y.marker.x, y.marker.z)) + y.marker.y + Math.sin(time * 4.2) * 0.1, y.marker.z);
+    if (y.marker) {
+      marker.position.set(y.marker.x, Math.max(0, L.groundAt(y.marker.x, y.marker.z)) + y.marker.y + Math.sin(time * 4.2) * 0.1, y.marker.z);
+      snapCard(marker.position, cam as THREE.OrthographicCamera, frame, MARKER_W, MARKER_H);
+    }
 
     // ---- campfire ----
     const lit = y.fireLit ? 1 : 0;
