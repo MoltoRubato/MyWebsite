@@ -16,7 +16,7 @@ import * as P from "../progress";
 import * as SFX from "../sfx";
 import * as L from "./layout";
 import { FISH, SWEET, cast, formatWeight, step as stepFishing, timeBand, type Fish, type Fishing } from "./fishing";
-import { boatSpeed, makeBoat, stepBoat, type Boat, type BoatEnv } from "./boat";
+import { BOAT, boatSpeed, makeBoat, stepBoat, type Boat, type BoatEnv } from "./boat";
 import type { Push } from "../core/path";
 import { IslandWalk, type Spot as Place } from "./route";
 import { MEDALS, arm, cancel as cancelCourse, formatTime, makeCourse, medalFor, stepCourse, type Course } from "./course";
@@ -564,7 +564,7 @@ const SPOT_THINGS: Thing[] = ALL_SPOTS.map((spot) => ({ kind: "spot", x: spot.x,
 const CANOE: Thing = { kind: "canoe", x: 0, z: 0, y: 1.9, r: 1.7 };
 const WITH_CANOE: Thing[] = [...SPOT_THINGS, CANOE];
 /** The canoe is there: within this of the point paddled for (tiles), or making no way for this long (seconds). */
-const PADDLE_NEAR = 2;
+const PADDLE_NEAR = 1.5;
 const PADDLE_STUCK = 1.5;
 const order = {
   walk: new IslandWalk(),
@@ -667,7 +667,8 @@ function orderPush(player: Player, dt: number, host?: YardHost): Push | null {
     }
     out.vx = dx / d;
     out.vy = dz / d;
-    out.mag = 1;
+    // (a canoe glides a long way: the last strokes are left out, and the way it has on brings it to the point)
+    out.mag = d > boatSpeed(b) / BOAT.dragAlong ? 1 : 0;
     return out;
   }
   if (!o.walk.on) return null;

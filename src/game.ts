@@ -141,7 +141,7 @@ const auto = new AutoWalk<Target>(EN.WALK);
 const autoPush: Push = { vx: 0, vy: 0, mag: 0 };
 /** The ring on the floor where he was sent: room px in a room, tiles out on the island. It starts to go this close to him. */
 const goalMark = new WalkMark(REDUCED_MOTION);
-const MARK_GOES = { room: 20, island: 1, canoe: 2.6 };
+const MARK_GOES = { room: 20, island: 1, canoe: 1.6 };
 let markArt: MarkArt | null = null; // its picture, fetched when it is first laid
 let markLies = false; // there is a picture of it to draw this frame
 let pointed: Pointed | null = null; // what the mouse is on
