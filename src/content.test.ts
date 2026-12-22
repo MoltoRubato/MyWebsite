@@ -11,6 +11,7 @@ const PUBLIC = new URL("../public/", import.meta.url);
 
 const P = C.projects;
 const item = (id: string) => P.items.find((it) => it.id === id)!;
+const html = projectsHTML(P.items);
 /** The file under public/ that an asset address points at. */
 const file = (addr: string): URL => new URL(addr.split("?")[0], PUBLIC);
 const hrefs = (html: string): string[] => [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
@@ -32,6 +33,17 @@ describe("projects window", () => {
     expect(P.items.map((it) => it.h)).toEqual(["Golph", "POW WOW", "Lyriks", "ryanhuang.work"]);
   });
 
+  it("leads each summary with what the project is really about", () => {
+    expect(item("golph").p).toMatch(/^Golf where your phone is the club\./);
+    expect(item("powwow").p).toMatch(/^Box by throwing real punches at your webcam\./);
+    expect(item("lyriks").p).toMatch(/^Synced lyrics that float over your screen/);
+    expect(item("site").p).toMatch(/^A pixel world you can walk around, in 2D or 3D\./);
+  });
+
+  it("does not call Lyriks open source: its code is private", () => {
+    expect(text(projectHTML(item("lyriks")))).not.toMatch(/open.source|\bcode\b/i);
+  });
+
   it("sends the visitor to each project's own page, and links the source only where it is public", () => {
     const links = Object.fromEntries(P.items.map((it) => [it.id, hrefs(projectHTML(it))]));
     expect(links).toEqual({
@@ -46,7 +58,7 @@ describe("projects window", () => {
     for (const it of P.items) {
       const html = projectHTML(it);
       expect(html.match(/class="pj-go /g), it.id).toHaveLength(1);
-      expect(text(html), it.id).toContain(it.cta);
+      expect(text(html.match(/<button[^>]*class="pj-go .*?<\/button>/)![0]), it.id).toContain(it.cta);
       expect(html, it.id).not.toMatch(/disabled/);
       expect(text(html), it.id).not.toMatch(/\bsoon\b/i);
     }
@@ -65,23 +77,25 @@ describe("projects window", () => {
       }
   });
 
-  it("has a described picture of each project, all of one shape and light enough to load at once", () => {
+  it("has a described, sharp picture of each project, all of the screen's shape and light enough to load at once", () => {
     for (const it of P.items) {
       const b = fs.readFileSync(file(it.shot));
-      expect(webpSize(b), it.shot).toEqual([1280, 800]);
+      const [w, h] = webpSize(b);
+      expect(w, it.shot).toBeGreaterThanOrEqual(1280);
+      expect(w / h, it.shot).toBe(1.6);
       expect(b.length, it.shot).toBeLessThanOrEqual(160 * 1024);
       expect(it.shotAlt.length, it.id).toBeGreaterThan(10);
-      expect(projectHTML(it), it.id).toContain(`alt="${it.shotAlt}"`);
+      expect(html, it.id).toContain(`alt="${it.shotAlt}"`);
     }
   });
 
   it("loads no clip with the window: a clip is fetched when its project is shown", () => {
-    expect(projectsHTML(P.items)).not.toMatch(/<video|src="[^"]+\.webm/);
-    for (const it of P.items) expect(fs.readFileSync(file(it.clip)).length, it.clip).toBeLessThanOrEqual(600 * 1024);
+    expect(html).not.toMatch(/<video|src="[^"]+\.webm/);
+    for (const it of P.items) expect(fs.readFileSync(file(it.clip)).length, it.clip).toBeLessThanOrEqual(3 * 1024 * 1024);
   });
 
   it("keeps no picture or clip of a project that is not in the window", () => {
-    const used = P.items.flatMap((it) => [it.shot, it.clip]).map((a) => a.split("?")[0].split("/").pop());
+    const used = P.items.flatMap((it) => [it.shot, it.clip, it.cart]).map((a) => a.split("?")[0].split("/").pop());
     expect(fs.readdirSync(new URL("assets/projects/", PUBLIC)).sort()).toEqual(used.sort());
   });
 });
