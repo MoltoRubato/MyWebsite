@@ -15,7 +15,7 @@ import { GAME } from "./game";
 import * as HEADER from "./header";
 import * as EDITOR from "./editor";
 import { initUISounds, prefersReducedMotion } from "./fx";
-import { open } from "./opening";
+import { open, prepareOpening, type TitleRoom } from "./opening";
 import { initCursor } from "./cursor";
 
 // expose GAME for debugging / preview tooling (matches the old window.GAME)
@@ -71,6 +71,8 @@ const INTRO: { gyf: number; baseDiv: number; cast: CastMember[] } = {
   ],
 };
 
+/** Where the room stands behind the title: it covers the window, and drifts a little. */
+let titleRoom: TitleRoom = { x: 0, y: 0, w: 0 };
 function drawScene(now: number): void {
   const W = lc.width, H = lc.height, P = INTRO;
   lctx.clearRect(0, 0, W, H);
@@ -84,6 +86,7 @@ function drawScene(now: number): void {
     }
     const pan = Math.sin(now / 4000) * 20;
     const ox = (W - dw) / 2 + pan, oy = (H - dh) / 2;
+    titleRoom = { x: ox, y: oy, w: dw };
     lctx.drawImage(room, ox, oy, dw, dh);
     // the furniture (the TV, its console, the low table) lives on the props and top layers
     for (const k of ["room_lounge_props", "room_lounge_top"]) {
@@ -155,6 +158,7 @@ function showReady(): void {
   statusEl.textContent = "READY";
   enterBtn.classList.remove("hidden");
   HEADER.rehearse();
+  prepareOpening(loader);
 }
 
 // status flavor text
@@ -178,7 +182,7 @@ function enterWorld(): void {
   HEADER.reveal();
   EDITOR.init(GAME);
   GAME.start();
-  open(loader, lc, GAME.openingAt);
+  open(loader, GAME.openingAt, titleRoom);
   // once the first room has been drawn, fetch in the background what comes next (the 3D
   // view, the island, sounds, the chess engine): see preload.ts
   requestAnimationFrame(() =>

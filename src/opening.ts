@@ -1,53 +1,92 @@
 /*
- * Entering the world, the same in 2D and 3D. The title picture breaks into blocks from
- * where the player stands, and under it the room's light comes up around them as they walk
- * in through the front door, warm specks of dust rising in it. The light is drawn on a layer
- * of its own over both views (#openLight), under the room's name and the hints.
+ * Entering the world, the same in 2D and 3D. The title picture gives way to the room in one
+ * smooth movement, and under it the room's light comes up around the player as they walk in
+ * through the front door, warm specks of dust rising in it. The light is drawn on a layer of
+ * its own over both views (#openLight), under the room's name and the hints.
+ *
+ * Two ways to give way stand side by side until one is picked, by ?opening=a or ?opening=b:
+ * irisOpen() and moveIn(). The other one goes then, and pickOpening() with it.
  */
 import { prefersReducedMotion } from "./fx";
+import { ROOMS } from "./world";
 
 /** The player's middle on screen (viewport px), and how far the walk in has got (0..1); null once it is over. */
 export type OpeningAt = () => { p: number; x: number; y: number } | null;
+/** Where the title draws the lounge, all of it (viewport px). */
+export interface TitleRoom {
+  x: number;
+  y: number;
+  w: number;
+}
 
 const SHADE = "7,9,16"; // the title's own shade (main.ts drawScene)
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const ROOM_W = 960; // the width of a room's picture, in room px
 
-export function open(loader: HTMLElement, lc: HTMLCanvasElement, at: OpeningAt): void {
-  const still = prefersReducedMotion();
-  if (still) {
+/** The way in: by the light of the door (a), by the camera (b), or a plain fade for a visitor who asks for less motion. */
+export function pickOpening(search: string, lessMotion: boolean): "a" | "b" | "fade" {
+  if (lessMotion) return "fade";
+  return new URLSearchParams(search).get("opening") === "a" ? "a" : "b";
+}
+
+export function open(loader: HTMLElement, at: OpeningAt, room: TitleRoom): void {
+  const way = pickOpening(location.search, prefersReducedMotion());
+  if (way === "fade") {
     loader.classList.add("out");
     setTimeout(() => loader.classList.add("hidden"), 650);
   } else {
     loader.classList.add("opening");
-    setTimeout(() => breakUp(loader, lc, at), 120); // once the title has faded
+    if (way === "a") irisOpen(loader, at);
+    else moveIn(loader, room);
   }
-  lightUp(at, still);
+  lightUp(at, way === "fade");
 }
 
-/** The title picture goes a block at a time, nearest the player first, a dither keeping the edge ragged. */
-function breakUp(loader: HTMLElement, lc: HTMLCanvasElement, at: OpeningAt): void {
-  const g = lc.getContext("2d")!;
-  const W = lc.width, H = lc.height;
-  const B = Math.max(12, Math.min(32, Math.round(Math.min(W, H) / 30)));
-  const cols = Math.ceil(W / B), rows = Math.ceil(H / B);
-  // (the loader fills the window, so its px are the viewport's)
-  const o = at();
-  const ox = (o ? o.x : W / 2) / B, oy = (o ? o.y : H / 2) / B;
-  const far = Math.max(Math.hypot(ox, oy), Math.hypot(cols - ox, oy), Math.hypot(ox, rows - oy), Math.hypot(cols - ox, rows - oy));
-  const when: number[] = []; // 0..1: the step each block goes at
-  for (let r = 0; r < rows; r++)
-    for (let c = 0; c < cols; c++) when.push(0.7 * (Math.hypot(c + 0.5 - ox, r + 0.5 - oy) / far) + 0.3 * (BAYER[(r % 4) * 4 + (c % 4)] / 16));
-  const STEPS = 10;
-  let step = 0;
-  const next = (): void => {
-    const from = step / STEPS, to = ++step / STEPS;
-    when.forEach((t, i) => {
-      if (t >= from && t < to) g.clearRect((i % cols) * B, Math.floor(i / cols) * B, B, B);
-    });
-    if (step < STEPS) setTimeout(next, 50);
-    else loader.classList.add("hidden");
+const WAY_MS = 1700, MELT_MS = 600;
+const PACE = "cubic-bezier(.37,0,.63,1)"; // that of his walk (game.ts stepIntro)
+const SOFT = 1024; // the side of the two soft pictures, px (ui.css)
+/** The dark and the light of (a), put behind the title while it waits: a browser draws them for the first time there, and not on the way in. */
+export function prepareOpening(loader: HTMLElement): void {
+  if (pickOpening(location.search, prefersReducedMotion()) !== "a") return;
+  loader.insertAdjacentHTML("afterbegin", '<div class="load-soft load-dark"></div><div class="load-soft load-warm"></div>');
+}
+/** (a) The title melts into the dark, where one warm light stands open: the door, with the player in it. The light grows, soft at its edge, until the room is all there is. */
+function irisOpen(loader: HTMLElement, at: OpeningAt): void {
+  const { x, y } = at() ?? { x: innerWidth / 2, y: innerHeight / 2 };
+  const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  // both only grow about the door: nothing in them has an edge to lose
+  const sized = (times: number): string => `translate(${x - SOFT / 2}px,${y - SOFT / 2}px) scale(${(times * far) / SOFT})`;
+  const timing: KeyframeAnimationOptions = { duration: WAY_MS, easing: PACE, fill: "forwards" };
+  const [dark, warm] = loader.querySelectorAll(".load-soft");
+  const grown = dark.animate({ transform: [sized(2.2), sized(19)] }, timing).finished;
+  warm.animate({ transform: [sized(2.2), sized(19)], opacity: [1, 0] }, timing);
+  const title = loader.querySelector<HTMLElement>("#loadCanvas")!;
+  title.style.background = `rgb(${SHADE})`; // (it has holes, and the world is behind them now)
+  void melt(title);
+  void grown.then(() => loader.classList.add("hidden"));
+}
+/** The title picture goes, evenly. */
+function melt(el: Element): Promise<unknown> {
+  return el.animate({ opacity: [1, 0] }, { duration: MELT_MS, easing: "ease-out", fill: "forwards" }).finished;
+}
+
+/** (b) One camera move: the title and the world show the same lounge, so the world starts at the title's framing, exactly under it, and both come in to the world's own while the title melts away. */
+function moveIn(loader: HTMLElement, title: TitleRoom): void {
+  const game = document.querySelector<HTMLCanvasElement>("#game")!;
+  const box = game.getBoundingClientRect(), view = ROOMS.lounge.view;
+  // the room's place in the world's own framing: its view fits the canvas (game.ts camera)
+  const s = Math.min(box.width / view.w, box.height / view.h);
+  const x = box.x + (box.width - view.w * s) / 2 - view.x * s, y = box.y + (box.height - view.h * s) / 2 - view.y * s;
+  const k = title.w / ROOM_W / s; // the title's scale, seen from the world's
+  /** Put a layer where every point p of the window goes to p * scale + (dx, dy). */
+  const placed = (el: Element, scale: number, dx: number, dy: number): string => {
+    const at = el.getBoundingClientRect(); // (it scales about its middle)
+    return `translate(${dx + (scale - 1) * (at.x + at.width / 2)}px,${dy + (scale - 1) * (at.y + at.height / 2)}px) scale(${scale})`;
   };
-  next();
+  const timing: KeyframeAnimationOptions = { duration: WAY_MS, easing: PACE };
+  game.animate({ transform: [placed(game, k, title.x - x * k, title.y - y * k), "none"] }, timing); // (the 3D view starts from where this picture stands, and so comes along)
+  const picture = loader.querySelector("#loadCanvas")!;
+  picture.animate({ transform: ["none", placed(picture, 1 / k, x - title.x / k, y - title.y / k)] }, timing);
+  void melt(loader).then(() => loader.classList.add("hidden"));
 }
 
 /** The room starts dark and lights up from the player outward; under reduced motion the dark just lifts. */
