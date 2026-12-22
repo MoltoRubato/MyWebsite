@@ -317,12 +317,13 @@ body::after{content:var(--kit-window) var(--kit-ornate) var(--kit-card) var(--ki
 @keyframes dlgBump{0%{transform:none}28%{transform:translateY(-5px) rotate(-2deg)}100%{transform:none}}
 @keyframes dlgBumpFace{0%{transform:none}28%{transform:scale(1.08)}100%{transform:none}}
 /* Keep the nameplate and portrait on one shared edge and width. The plate is
-   the kit's dark screen: each speaker's name is set in their own (light) colour. */
+   the portrait's own card, with the name in ink on it; each speaker's colour
+   (src/dialogue.ts sets it as the text colour) is the strip along its foot. */
 .dlg-name{position:absolute;top:-34px;left:4px;width:88px;min-height:38px;padding:0;
-  border-style:solid;border-color:transparent;border-width:8px 10px 10px 8px;border-radius:0;
-  border-image:var(--kit-lcd) 8 10 10 8;background:#23233a padding-box;image-rendering:pixelated;
-  display:grid;place-items:center;text-align:center;
-  font-size:18px;line-height:20px;letter-spacing:1px;color:var(--kit-gold-l);font-weight:600}
+  border:8px solid transparent;border-radius:0;border-image:var(--kit-card) 8 fill;background:var(--kit-cream) padding-box;image-rendering:pixelated;
+  display:grid;place-items:start center;text-align:center;
+  font-size:18px;line-height:18px;letter-spacing:.5px;color:var(--kit-gold);-webkit-text-fill-color:var(--ui-ink);font-weight:600}
+.dlg-name::after{content:"";position:absolute;inset:auto -4px -4px;height:4px;background:currentColor}
 .dlg-body{display:flex;align-items:center;min-height:78px;padding-inline-end:38px}
 #dlgText{margin:0;font-size:20px;line-height:1.45;color:var(--ui-ink);font-weight:500;text-wrap:pretty}
 /* the untyped remainder is laid out but invisible, so words never jump to the
