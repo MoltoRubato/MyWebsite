@@ -243,7 +243,7 @@ function shell(): string {
           <div class="wk-stat"><span class="wk-k">Best</span><b id="wkBest">${best}</b></div>
         </div>
         <button class="ctl-btn" id="wkStart">Start training</button>
-        <div class="wk-dpad wk-pad" id="wkDpad">
+        <div class="wk-dpad wk-pad" id="wkDpad" data-sfx="none">
           ${padBtn("left")}${padBtn("down")}${padBtn("up")}${padBtn("right")}
         </div>
       </div>

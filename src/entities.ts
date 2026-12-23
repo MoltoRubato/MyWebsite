@@ -135,6 +135,9 @@ const OBJECTS: Partial<Record<RoomKey, ObjSpec[]>> = {
   gym: [
     // the dumbbell rack at the top-left wall hosts the re-racking puzzle
     { type: "rack", name: "Weight rack", px: 225, py: 170, hint: "Re-rack the weights", markerY: 88 },
+    // the wall mirror, used from the top edge of the mats below it (low enough that Amelia, who never wanders
+    // above y 222, is never the nearer one there): shadowboxing in it is the webcam boxing game, so it opens that project
+    { type: "mirror", name: "Mirror", px: 336, py: 172, hint: "Shadowbox in the mirror", markerY: 90 },
   ],
   lounge: [
     // anchored at the front of the coffee table: you work the TV from the floor in front of it

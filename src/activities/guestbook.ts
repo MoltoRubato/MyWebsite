@@ -87,8 +87,8 @@ function shell(): string {
           <div class="gb-sub">Visitors who wandered through Ryan's place</div>
         </div>
         <div class="gb-tabs" role="tablist">
-          <button class="gb-tab on" id="gbTabRead" role="tab" aria-selected="true" aria-controls="gbRead" data-sfx="none"><i class="px-ic ic-list"></i>Read</button>
-          <button class="gb-tab" id="gbTabSign" role="tab" aria-selected="false" aria-controls="gbSign" data-sfx="none"><i class="px-ic ic-edit"></i>Sign</button>
+          <button class="gb-tab on" id="gbTabRead" role="tab" aria-selected="true" aria-controls="gbRead"><i class="px-ic ic-list"></i>Read</button>
+          <button class="gb-tab" id="gbTabSign" role="tab" aria-selected="false" aria-controls="gbSign"><i class="px-ic ic-edit"></i>Sign</button>
         </div>
       </div>
       <div class="gb-book">
@@ -103,7 +103,7 @@ function shell(): string {
           </label>
           <input id="gbHp" name="website" class="gb-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
           <div class="gb-err" id="gbErr" role="alert"></div>
-          <button class="ctl-btn" id="gbSubmit" data-sfx="none"><i class="px-ic ic-edit"></i>Sign the book</button>
+          <button class="ctl-btn" id="gbSubmit"><i class="px-ic ic-edit"></i>Sign the book</button>
           <div class="gb-hint">Ryan reads every entry before it goes in the book — yours shows up once he approves it.</div>
         </div>
       </div>

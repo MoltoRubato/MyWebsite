@@ -187,17 +187,33 @@ export interface Experience {
 }
 
 export interface ProjectItem {
+  /** One lowercase word: how a character or a doorway names the project it opens the window on. */
+  id: string;
   h: string;
-  link?: string;
+  /** What it is, in two to four words, beside its name. */
+  kind: string;
+  /** What the visitor does or sees. */
   p: string;
-  logo?: string; // square-ish mark shown beside the entry; rows without one get a glyph tile
-  accent?: string; // per-project hue: drives the row's hover tint, letter wave, and particles
+  /** A picture at assets/projects/<id>.webp, as large as the clip, and what it shows. */
+  shot: string;
+  shotAlt: string;
+  /** A few silent seconds of it (WebM) that start on that picture. */
+  clip: string;
+  /** The small pixel picture on its cartridge. */
+  cart: string;
+  /** The main button's label. */
+  cta: string;
+  /** Where it runs. The main button starts it inside the screen. This site has none: its button goes back to the world. */
+  link?: string;
+  /** The label of the button that opens `link` in a tab of its own. */
+  open?: string;
+  /** Its public repo. */
+  source?: string;
 }
 
 export interface Projects {
   kicker: string;
   title: string;
-  lead: string;
   items: ProjectItem[];
 }
 
@@ -234,6 +250,8 @@ export interface Character {
   /** Header panel this character can open at the end of dialogue. */
   opens?: PanelKey;
   openLabel?: string;
+  /** The project (ProjectItem id) to show when this character opens the projects window. */
+  openFocus?: string;
   /** Pixel-icon override for the open choice (defaults to the panel's icon). */
   openIcon?: string;
   actLabel?: string;
@@ -245,6 +263,8 @@ export interface Character {
 export interface Track {
   name: string;
   file: string;
+  /** How loud the file is, measured over the whole of it. The jukebox plays them all equally loud (sfx-mix.ts). */
+  lufs: number;
 }
 
 export interface Content {

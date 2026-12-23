@@ -54,10 +54,31 @@ export const CONTENT: Content = {
   },
   projects: {
     kicker: "Projects",
-    title: "In the Works",
-    lead: "I'm reworking this section, and new projects are on the way. Coming soon!",
-    // none listed while the section is reworked: the window shows the lead and the dog on guard (header.ts)
-    items: [],
+    title: "What I've built",
+    // For each: <id>.webp, a picture of 1440x900; <id>.webm, a silent clip of the same size that starts on it; <id>-cart.png, the cartridge's picture, drawn at twice its size.
+    // Leave `source` out while a repo is private.
+    items: [
+      { id: "golph", h: "Golph", kind: "Phone-swing golf",
+        p: "Golf where your phone is the club. Swing it, or play with a mouse. Three 9-hole courses.",
+        shot: asset("assets/projects/golph.webp"), shotAlt: "A golfer on a tee by the sea, about to drive down a long green fairway",
+        clip: asset("assets/projects/golph.webm"), cart: asset("assets/projects/golph-cart.png"),
+        cta: "Play here", link: "https://golph.ryanhuang.work", open: "Open site" },
+      { id: "powwow", h: "POW WOW", kind: "Webcam boxing",
+        p: "Box by throwing real punches at your webcam. Fight a 3D boxer or a friend.",
+        shot: asset("assets/projects/powwow.webp"), shotAlt: "A boxer with red gloves up in the ring, seen over your own blue gloves",
+        clip: asset("assets/projects/powwow.webm"), cart: asset("assets/projects/powwow-cart.png"),
+        cta: "Play here", link: "https://powwow.ryanhuang.work", open: "Open site" },
+      { id: "lyriks", h: "Lyriks", kind: "Lyrics on your desktop",
+        p: "Synced lyrics that float over your screen for the song that plays. macOS and Windows.",
+        shot: asset("assets/projects/lyriks.webp"), shotAlt: "Three lyric lines that float over a music player on a desktop, the current one in mint",
+        clip: asset("assets/projects/lyriks.webm"), cart: asset("assets/projects/lyriks-cart.png"),
+        cta: "Try it here", link: "https://lyriks.ryanhuang.work", open: "Get Lyriks" },
+      { id: "site", h: "ryanhuang.work", kind: "This site",
+        p: "A pixel world you can walk around, in 2D or 3D. TypeScript, no framework.",
+        shot: asset("assets/projects/site.webp"), shotAlt: "The lounge of this site, with its characters and furniture",
+        clip: asset("assets/projects/site.webm"), cart: asset("assets/projects/site-cart.png"),
+        cta: "Look around", source: "https://github.com/MoltoRubato/MyWebsite" },
+    ],
   },
   contact: {
     kicker: "Contact",
@@ -68,16 +89,17 @@ export const CONTENT: Content = {
   // ---- Characters ----
   // room: where each lives. portrait + sprite filenames match assets folders.
   // opens   = header tab a character can pull up ("about"/"experience"/"projects"/"contact").
+  // openFocus = the project to show when "projects" opens (a ProjectItem id).
   // openLabel/actLabel/noLabel = funny choice-button text (game.ts builds the menu).
   characters: {
     Drod: {
       name: "Drod", room: "game", color: "#caa23a",
-      opens: "projects", openLabel: "Peek at the experiments",
+      opens: "projects", openLabel: "See what he shipped",
       actLabel: "Play a game", noLabel: "Maybe later",
       lines: [
         "Ah, another brave soul sent here to be 'humbled.' Apparently that's my entire purpose.",
         "Fun fact: I'm not real. Some guy coded me up over a weekend. I try not to dwell on it.",
-        "Anyway. Face me at the board. His other little experiments are back in the lab for now, so I'm the whole exhibit.",
+        "Anyway. Face me at the board, or go look at the stuff he actually shipped. One of them turns your phone into a golf club. Show-off.",
       ],
       // Session memory — first match wins, shown once per visit.
       reactions: [
@@ -153,12 +175,12 @@ export const CONTENT: Content = {
     },
     Gojo: {
       name: "Gojo", room: "gym", color: "#7aa0e5",
-      opens: "projects", openLabel: "What's he building?", openIcon: "hammer",
+      opens: "projects", openLabel: "Show me the webcam one", openFocus: "powwow", openIcon: "hammer",
       actLabel: "Hit the bag", noLabel: "Just stretching",
       lines: [
         "Throughout heaven and earth, I alone am the strongest… spotter in this gym, anyway.",
         "You wondering if the owner actually does stuff, or just hires cool guys to stand around? Valid question.",
-        "He's got new stuff in the works, and no, I'm not spoiling it. So pick: throw hands with the bag, or go see for yourself how secret it is.",
+        "He built a boxing game where your webcam reads your punches, blocks and dodges. No bag, no gloves. So pick: hit this bag, or go see that one.",
       ],
       reactions: [
         { when: (c) => c.num("gymBest") > 0, lines: ["{gymBest} points on the bag. Not bad. For reference, the owner once pulled a muscle reaching for his mouse, so the bar here is underground."] },
@@ -170,23 +192,23 @@ export const CONTENT: Content = {
   // music (keeps going after the jukebox window closes). Order is a loose
   // "day into night" vibe arc, ending on the chiptune cuts.
   tracks: [
-    { name: "Coffee", file: asset("assets/audio/Coffee.mp3") },
-    { name: "Cozy", file: asset("assets/audio/Cozy.mp3") },
-    { name: "Chill", file: asset("assets/audio/Chill.mp3") },
-    { name: "Rainy", file: asset("assets/audio/Rainy.mp3") },
-    { name: "Cabin", file: asset("assets/audio/Cabin.mp3") },
-    { name: "Garden", file: asset("assets/audio/Garden.mp3") },
-    { name: "Stroll", file: asset("assets/audio/Stroll.mp3") },
-    { name: "Drive", file: asset("assets/audio/Drive.mp3") },
-    { name: "Sunset", file: asset("assets/audio/Sunset.mp3") },
-    { name: "Night", file: asset("assets/audio/Night.mp3") },
-    { name: "Midnight", file: asset("assets/audio/Midnight.mp3") },
-    { name: "Serenity", file: asset("assets/audio/Serenity.mp3") },
-    { name: "Zen", file: asset("assets/audio/Zen.mp3") },
-    { name: "Ambience", file: asset("assets/audio/Ambience.mp3") },
-    { name: "Underwater", file: asset("assets/audio/Underwater.mp3") },
-    { name: "Vibe", file: asset("assets/audio/Vibe.mp3") },
-    { name: "Pixel", file: asset("assets/audio/Pixel.mp3") },
-    { name: "Chiptune", file: asset("assets/audio/Chiptune.mp3") },
+    { name: "Coffee", file: asset("assets/audio/Coffee.mp3"), lufs: -14.0 },
+    { name: "Cozy", file: asset("assets/audio/Cozy.mp3"), lufs: -13.6 },
+    { name: "Chill", file: asset("assets/audio/Chill.mp3"), lufs: -13.7 },
+    { name: "Rainy", file: asset("assets/audio/Rainy.mp3"), lufs: -13.6 },
+    { name: "Cabin", file: asset("assets/audio/Cabin.mp3"), lufs: -15.0 },
+    { name: "Garden", file: asset("assets/audio/Garden.mp3"), lufs: -16.3 },
+    { name: "Stroll", file: asset("assets/audio/Stroll.mp3"), lufs: -13.2 },
+    { name: "Drive", file: asset("assets/audio/Drive.mp3"), lufs: -13.9 },
+    { name: "Sunset", file: asset("assets/audio/Sunset.mp3"), lufs: -13.9 },
+    { name: "Night", file: asset("assets/audio/Night.mp3"), lufs: -13.6 },
+    { name: "Midnight", file: asset("assets/audio/Midnight.mp3"), lufs: -14.9 },
+    { name: "Serenity", file: asset("assets/audio/Serenity.mp3"), lufs: -15.0 },
+    { name: "Zen", file: asset("assets/audio/Zen.mp3"), lufs: -15.9 },
+    { name: "Ambience", file: asset("assets/audio/Ambience.mp3"), lufs: -16.4 },
+    { name: "Underwater", file: asset("assets/audio/Underwater.mp3"), lufs: -15.8 },
+    { name: "Vibe", file: asset("assets/audio/Vibe.mp3"), lufs: -14.3 },
+    { name: "Pixel", file: asset("assets/audio/Pixel.mp3"), lufs: -15.9 },
+    { name: "Chiptune", file: asset("assets/audio/Chiptune.mp3"), lufs: -15.5 },
   ],
 };

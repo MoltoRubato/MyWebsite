@@ -11,15 +11,21 @@
    which only takes the shrill top off. Game and UI sounds play
    straight through ("direct").
 
-   Levels are set against the jukebox music (median -16.3 LUFS
-   at full volume), loudest 400 ms of one play at the call's
-   top volume:
-     - a footstep: 26 LU under the music (walking streams too)
-     - wading, swimming, paddling: 21-25 LU under
-     - island and water one-offs: 10-19 LU under, peaks under -12 dBTP
-     - doors and the TV: 12-14 LU under
-     - games: 8-16 LU under, peaks under -6 dBTP
-     - UI: 18 LU under
+   Levels are set against the people: what they say must be easy
+   to hear, and everything that goes on by itself stays under it.
+   As the page plays them, in LUFS (one sound: its loudest 400 ms
+   at the call's top volume; what goes on: the whole of it):
+     - people: -23 for as long as they talk
+     - the pets: -24
+     - the jukebox: -28, and -34 while somebody talks
+     - the piano and the beat pad: -25 to -27
+     - games: -24 to -32
+     - windows, tabs and the projects console: -28 to -32
+     - doors and the TV: -29 to -31
+     - island and water one-offs: -27 to -35
+     - a press, and a click on the world: -34 to -35
+     - footsteps, wading, swimming, paddling: -36 to -41
+   No peak goes over -6 dBTP.
    Bright sounds also get a low-pass so no more than a set share
    of their energy is above 4 kHz (8% for steps, 12% for water,
    25% for island actions, 35% for games). A route gain above 1
@@ -87,9 +93,10 @@ export const ROUTES: readonly Route[] = [
   ["yard-wisp-0", "world", 1.65, 2400],
   ["yard-wisp-1", "world", 1.35, 2500],
   ["yard-wisp-2", "world", 1, 3500],
-  ["yard-latch", "world", 1, 3000],
   ["yard-paper", "world", 1.25, 3500],
   ["yard-reel", "world", 1, 4000],
+  ["world-go", "world", 1.25], // "go there": a click on the ground
+  ["world-pick", "world", 1.25], // "that one": a click on a thing across the room
   ["world-", "world"],
   ["yard-", "world"],
   // ---- games: peaks held under -6 dBTP, the brightest given a high cut ----
@@ -120,12 +127,42 @@ export const ROUTES: readonly Route[] = [
   ["gym-chain", "direct", 1, 8000],
   ["gym-whoosh", "direct", 0.75],
   // ---- UI ----
-  ["ui-bell", "direct", 3.1, 2500], // the trophy bell: its high ring cut 12 dB, the whole bell brought back up
-  ["ui-page", "direct", 0.89, 8000],
-  ["ui-pen", "direct", 0.69, 8000],
-  ["ui-stamp", "direct", 0.38],
-  ["music-needle", "direct", 0.95],
+  ["ui-bell", "direct", 4, 2500], // the trophy bell: its high ring cut 12 dB, the whole bell brought back up
+  ["ui-page", "direct", 1.4, 8000],
+  ["ui-pen", "direct", 1.05, 8000],
+  ["ui-stamp", "direct", 0.58],
+  ["ui-book", "direct", 1.6],
+  ["ui-tab", "direct", 1.6, 8000],
+  ["ui-console", "direct", 1.5],
+  ["ui-click", "direct", 1.4],
+  ["ui-tick", "direct", 1.45],
+  ["ui-enter", "direct", 1.6],
+  ["music-needle", "direct", 1.4],
+  // ---- the characters and the pets ----
+  // the deep voices lose the most on a small speaker, so they get a little more
+  ["voice-dj", "direct", 1.2],
+  ["voice-amelia", "direct", 1.2],
+  ["voice-drod", "direct", 1.12],
+  ["voice-gojo", "direct", 1.1],
+  ["voice-", "direct"],
 ];
+
+/**
+ * The jukebox, the beat pad and the piano run through a graph of their own (music.ts). They all reach its level meter
+ * at about `even`, so the visualizer treats them alike, and `out` then sets how loud all of it is on the page.
+ */
+export const MUSIC_MIX = {
+  /** What every jukebox track is turned down to (LUFS). */
+  even: -16.5,
+  /** The one knob for how loud the music is. */
+  out: 0.3,
+  /** The jukebox while somebody talks. */
+  underTalk: 0.5,
+  pad: 1.6,
+  piano: 0.6,
+};
+/** Turns a track of this loudness to `even`. A quiet one is never turned up: its peaks have no room. */
+export const trackGain = (lufs: number): number => Math.min(1, 10 ** ((MUSIC_MIX.even - lufs) / 20));
 
 /** Web Audio reads a low-pass Q in dB: -3.01 dB is Q = 1/sqrt(2), a flat (Butterworth) response. */
 export const BUTTERWORTH_Q_DB = -3.01;
