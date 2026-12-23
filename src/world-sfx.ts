@@ -20,7 +20,7 @@ export const TOUCH: Record<string, { name: string | string[]; volume: number; ra
   music: { name: "poker-chip-2", volume: 0.22, rate: 1.3 }, // a coin for the jukebox
 };
 
-export const WORLD_LEVEL = { go: 0.24, pick: 0.3 };
+const WORLD_LEVEL = { go: 0.24, pick: 0.3 };
 
 /** Orders closer than this share one sound (ms). */
 const GAP_MS = 110;

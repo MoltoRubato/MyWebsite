@@ -70,7 +70,7 @@ export const PETS: Readonly<Record<string, { file: string; takes: number }>> = {
   Mimi: { file: "mimi", takes: 4 },
   Batman: { file: "batman", takes: 4 },
 };
-export const PET_LEVEL = 0.9;
+const PET_LEVEL = 0.9;
 
 /* ---------------- who speaks now ---------------- */
 /** They are not greeted again this soon after a click on them (ms). A person has to be walked to first. */

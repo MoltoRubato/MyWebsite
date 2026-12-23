@@ -30,7 +30,7 @@ const FIRST = ["ui-enter", ...CLICKS];
 const SFX_WARM = ["ui-tick", "ui-bell"];
 
 /** How loud each kind is asked to play (sfx-mix.ts holds what that comes to). */
-export const UI_LEVEL = { click: 0.3, tick: 0.3, tab: 0.3, enter: 0.4 };
+const UI_LEVEL = { click: 0.3, tick: 0.3, tab: 0.3, enter: 0.4 };
 
 let armed = false; // browsers only allow audio after the first real input
 let warmed = false; // the everyday samples are decoded and ready
