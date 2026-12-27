@@ -4,7 +4,7 @@
    through a global, so the dependency is explicit.
    ============================================================ */
 import { CONTENT as C } from "./content";
-import { projectsHTML, startConsole, type Console } from "./projects";
+import { projectsHTML, showNumbers, startConsole, type Console, type Numbers } from "./projects";
 import * as MAP from "./map";
 import { animate, consoleSound, EASE_OUT, enterSound, prefersReducedMotion, tabSound, warmTabs } from "./fx";
 import { trophiesHTML as trophiesPanelHTML, wireTrophies } from "./journal";
@@ -111,7 +111,22 @@ function contactHTML(): string {
 // ---------- trophies + journal (src/journal.ts) ----------
 const trophiesHTML = (): string => trophiesPanelHTML(panelHead);
 
-const RENDER: Record<PanelKey, () => string> = { about: aboutHTML, experience: experienceHTML, projects: () => panelHead(C.projects.title) + projectsHTML(C.projects.items), contact: contactHTML, trophies: trophiesHTML };
+/** Asked for as the page loads: a number that came with the window open would push its words around. */
+let numbers: Numbers = {};
+async function askNumbers(): Promise<void> {
+  try {
+    numbers = await (await fetch("https://numbers.ryanhuang.work/totals")).json();
+    if (projects) showNumbers(panelInner, numbers);
+  } catch {
+    // the counter does not answer: the window stays as it is
+  }
+}
+void askNumbers();
+/** Their light says that they are live, so they are asked for again and again while the window is open. */
+const NUMBERS_MS = 10_000;
+let numbersTimer: ReturnType<typeof setInterval> | undefined;
+
+const RENDER: Record<PanelKey, () => string> = { about: aboutHTML, experience: experienceHTML, projects: () => panelHead(C.projects.title) + projectsHTML(C.projects.items, numbers), contact: contactHTML, trophies: trophiesHTML };
 // The trophies panel has no Content entry, so kickers live here, not on C.
 const PANEL_KICKER: Record<PanelKey, string> = { about: "About", experience: "Experience", projects: "Projects", contact: "Contact", trophies: "Trophies" };
 let panelHideTimer: ReturnType<typeof setTimeout> | null = null;
@@ -179,6 +194,7 @@ function dropConsole(): void {
   if (!projects) return;
   projects.close();
   projects = null;
+  clearInterval(numbersTimer);
 }
 
 /** Open a window. `focus` names the project to show when the window is "projects". */
@@ -210,6 +226,10 @@ export function openPanel(kind: PanelKey, focus?: string): void {
   panelInner.innerHTML = render();
   if (kind === "trophies") wireTrophies(panelInner, updatePanelFade);
   if (kind === "projects") projects = startConsole(panelInner, C.projects.items, { first: focus, explore: closePanel, sound: consoleSound, live: (on) => (on ? duckBg() : unduckBg()) });
+  if (projects) {
+    void askNumbers();
+    numbersTimer = setInterval(() => document.hidden || void askNumbers(), NUMBERS_MS);
+  }
   requestAnimationFrame(updatePanelFade);
   panel.setAttribute("aria-hidden", "false");
   panel.setAttribute("aria-label", PANEL_KICKER[kind] || "Section");

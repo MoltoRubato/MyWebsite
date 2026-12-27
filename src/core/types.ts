@@ -209,6 +209,8 @@ export interface ProjectItem {
   open?: string;
   /** Its public repo. */
   source?: string;
+  /** What its number counts (numbers/worker.ts), as it stands after the number. */
+  counts?: string;
 }
 
 export interface Projects {

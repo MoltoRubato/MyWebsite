@@ -17,6 +17,7 @@ import * as EDITOR from "./editor";
 import { initUISounds, prefersReducedMotion } from "./fx";
 import { open, type TitleRoom } from "./opening";
 import { initCursor } from "./cursor";
+import { countVisit } from "./count";
 
 // expose GAME for debugging / preview tooling (matches the old window.GAME)
 (window as unknown as { GAME: typeof GAME }).GAME = GAME;
@@ -175,6 +176,7 @@ const flavorTimer = setInterval(() => {
 function enterWorld(): void {
   if (entered) return;
   entered = true;
+  countVisit();
   clearInterval(flavorTimer);
   opened = true;
   HEADER.init(GAME);

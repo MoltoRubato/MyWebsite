@@ -1,0 +1,14 @@
+{
+  "name": "numbers",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "numbers.ryanhuang.work", "custom_domain": true }],
+  "durable_objects": { "bindings": [{ "name": "TALLY", "class_name": "Tally" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Tally"] }],
+  // for one address: more than any player starts, and too few to push a number up
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "4103", "simple": { "limit": 20, "period": 60 } }],
+  // the smallest number that the projects window shows
+  "vars": { "SHOW_FROM": 1000 }
+}
