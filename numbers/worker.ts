@@ -22,15 +22,17 @@ import { ownerPage } from "./page";
 export interface Project {
   id: string;
   name: string;
-  /** The only page that may count for it. */
+  /** The page that may count for it. */
   site: string;
+  /** A game site that runs it too, each game in a subdomain of its own. */
+  gameSite?: RegExp;
   /** What one play is. */
   unit: string;
   /** What Cloudflare Web Analytics counted before this counter, which does not know the people. */
   before?: { plays: number; from: string; to: string };
 }
 const PROJECTS: Project[] = [
-  { id: "golph", name: "Golph", site: "https://golph.ryanhuang.work", unit: "play" },
+  { id: "golph", name: "Golph", site: "https://golph.ryanhuang.work", gameSite: /^https:\/\/[\w.-]+\.crazygames\.com$/, unit: "play" },
   { id: "powwow", name: "POW WOW", site: "https://powwow.ryanhuang.work", unit: "fight" },
   { id: "lyriks", name: "Lyriks", site: "https://lyriks.ryanhuang.work", unit: "download" },
   { id: "site", name: "ryanhuang.work", site: "https://ryanhuang.work", unit: "visit", before: { plays: 370, from: "30 June", to: "27 December" } },
@@ -85,8 +87,9 @@ const isOwner = (req: Request, env: Env): boolean => !!env.OWNER_KEY && (req.hea
 const notFound = (): Response => new Response("Not found", { status: 404 });
 
 async function count(req: Request, env: Env, project: Project): Promise<Response> {
-  const answer = (status: number): Response => new Response(null, { status, headers: { "Access-Control-Allow-Origin": project.site } });
-  if (req.headers.get("Origin") !== project.site) return answer(403);
+  const origin = req.headers.get("Origin") ?? "";
+  const answer = (status: number): Response => new Response(null, { status, headers: { "Access-Control-Allow-Origin": origin } });
+  if (origin !== project.site && !project.gameSite?.test(origin)) return new Response(null, { status: 403 });
   if (!(await env.LIMIT.limit({ key: req.headers.get("CF-Connecting-IP") ?? "" })).success) return answer(429);
   const told = (await req.json().catch(() => null)) as { play?: unknown; person?: unknown } | null;
   const plays = Number(told?.play === true), people = Number(told?.person === true);
