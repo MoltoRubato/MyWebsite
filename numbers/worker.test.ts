@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import worker, { type Env, type Sum, Tally } from "./worker";
 
 const GOLPH = "https://golph.ryanhuang.work";
+const SITE = "https://ryanhuang.work";
 const KEY = "owner-key";
 
 /** The Worker with its store in memory. `showFrom` is the smallest number that the public gets to see. */
@@ -28,7 +29,7 @@ function open({ showFrom = 1000, flooded = false } = {}) {
     ask,
     use: (path: string, told: object, headers: Record<string, string> = { Origin: GOLPH }) => ask(path, { method: "POST", headers, body: JSON.stringify(told) }),
     totals: async () => (await ask("/totals")).json(),
-    page: async () => (await ask("/", { headers: { Cookie: `owner=${KEY}` } })).text(),
+    page: async () => (await (await ask("/", { headers: { Cookie: `owner=${KEY}` } })).text()).replace(/<style>.*?<\/style>|<[^>]+>/gs, " ").replace(/\s+/g, " "),
   };
 }
 
@@ -58,9 +59,16 @@ describe("the public totals", () => {
   it("leave a project out until it reached the number to show", async () => {
     const { use, totals } = open({ showFrom: 2 });
     await use("/golph", { play: true, person: true });
-    expect(await totals()).toEqual({});
+    expect(await totals()).not.toHaveProperty("golph");
     await use("/golph", { play: true });
-    expect(await totals()).toEqual({ golph: 2 });
+    expect(await totals()).toHaveProperty("golph", 2);
+  });
+
+  it("hold the visits from before this counter, too", async () => {
+    const { use, totals } = open({ showFrom: 371 });
+    expect(await totals()).toEqual({});
+    await use("/site", { play: true, person: true }, { Origin: SITE });
+    expect(await totals()).toEqual({ site: 371 });
   });
 });
 
@@ -83,7 +91,12 @@ describe("the owner's page", () => {
     const { use, page } = open();
     await use("/golph", { play: true, person: true });
     await use("/golph", { play: true });
-    const text = (await page()).replace(/<style>.*?<\/style>|<[^>]+>/gs, " ").replace(/\s+/g, " ");
-    expect(text).toContain("Golph 2 plays by 1 person");
+    expect(await page()).toContain("Golph 2 plays by 1 person");
+  });
+
+  it("says which visits are from before this counter, because nobody counted their people", async () => {
+    const { use, page } = open();
+    await use("/site", { play: true, person: true }, { Origin: SITE });
+    expect(await page()).toContain("ryanhuang.work 371 visits since 30 June 1 person since 27 December");
   });
 });

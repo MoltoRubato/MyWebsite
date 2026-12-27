@@ -26,12 +26,14 @@ export interface Project {
   site: string;
   /** What one play is. */
   unit: string;
+  /** What Cloudflare Web Analytics counted before this counter, which does not know the people. */
+  before?: { plays: number; from: string; to: string };
 }
 const PROJECTS: Project[] = [
   { id: "golph", name: "Golph", site: "https://golph.ryanhuang.work", unit: "play" },
   { id: "powwow", name: "POW WOW", site: "https://powwow.ryanhuang.work", unit: "fight" },
   { id: "lyriks", name: "Lyriks", site: "https://lyriks.ryanhuang.work", unit: "download" },
-  { id: "site", name: "ryanhuang.work", site: "https://ryanhuang.work", unit: "visit" },
+  { id: "site", name: "ryanhuang.work", site: "https://ryanhuang.work", unit: "visit", before: { plays: 370, from: "30 June", to: "27 December" } },
 ];
 
 export interface Sum {
@@ -67,7 +69,17 @@ export class Tally {
 }
 
 const tally = (env: Env): ReturnType<Env["TALLY"]["get"]> => env.TALLY.get(env.TALLY.idFromName("all"));
-const read = async (env: Env): Promise<Record<string, Sum>> => (await tally(env).fetch("https://tally/")).json();
+
+/** What each project has so far, with what came before this counter. */
+async function read(env: Env): Promise<Record<string, Sum>> {
+  const kept = (await (await tally(env).fetch("https://tally/")).json()) as Record<string, Sum>;
+  return Object.fromEntries(
+    PROJECTS.map(({ id, before }) => {
+      const { plays, people } = kept[id] ?? { plays: 0, people: 0 };
+      return [id, { plays: plays + (before?.plays ?? 0), people }];
+    }),
+  );
+}
 
 const isOwner = (req: Request, env: Env): boolean => !!env.OWNER_KEY && (req.headers.get("Cookie") ?? "").split("; ").includes(`owner=${env.OWNER_KEY}`);
 const notFound = (): Response => new Response("Not found", { status: 404 });
@@ -85,7 +97,7 @@ async function count(req: Request, env: Env, project: Project): Promise<Response
 
 async function totals(env: Env): Promise<Response> {
   const sums = await read(env);
-  const shown = PROJECTS.flatMap(({ id }) => (sums[id]?.plays >= env.SHOW_FROM ? [[id, sums[id].plays]] : []));
+  const shown = PROJECTS.filter(({ id }) => sums[id].plays >= env.SHOW_FROM).map(({ id }) => [id, sums[id].plays]);
   return Response.json(Object.fromEntries(shown), { headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=5" } });
 }
 

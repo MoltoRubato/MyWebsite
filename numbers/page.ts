@@ -6,12 +6,14 @@ const SITE = "https://ryanhuang.work";
 
 const figure = (n: number): string => `<b>${n.toLocaleString("en-AU")}</b>`;
 
-function card({ name, unit }: Project, { plays, people }: Sum): string {
+function card({ name, unit, before }: Project, { plays, people }: Sum): string {
+  const units = `${unit}${plays === 1 ? "" : "s"}`;
+  const persons = `${figure(people)} ${people === 1 ? "person" : "people"}`;
   return `
     <section>
       <h2>${name}</h2>
       <p class="sum">${figure(plays)}</p>
-      <p>${unit}${plays === 1 ? "" : "s"} by ${figure(people)} ${people === 1 ? "person" : "people"}</p>
+      ${before ? `<p>${units} since ${before.from}</p><p>${persons} since ${before.to}</p>` : `<p>${units} by ${persons}</p>`}
     </section>`;
 }
 
@@ -34,7 +36,7 @@ export function ownerPage(projects: Project[], sums: Record<string, Sum>): strin
   b{font:400 16px/16px Silkscreen,monospace}   /* for figures: the 2 and the 5 of Pixelify look alike */
   .sum b{font-size:40px;line-height:44px}
 </style>
-<main>${projects.map((p) => card(p, sums[p.id] ?? { plays: 0, people: 0 })).join("")}
+<main>${projects.map((p) => card(p, sums[p.id])).join("")}
 </main>
 </html>`;
 }
