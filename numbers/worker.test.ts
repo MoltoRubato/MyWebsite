@@ -5,6 +5,8 @@ import worker, { type Env, type Sum, Tally } from "./worker";
 
 const GOLPH = "https://golph.ryanhuang.work";
 const SITE = "https://ryanhuang.work";
+/** Where a game site keeps the files of a game: a subdomain of its own for each one. */
+const GAME_SITE = "https://golph.game-files.crazygames.com";
 const KEY = "owner-key";
 
 /** The Worker with its store in memory. `showFrom` is the smallest number that the public gets to see. */
@@ -41,6 +43,17 @@ describe("a use of a project", () => {
     await use("/golph", { play: false, person: true });
     await use("/lyriks", { play: true, person: true }, { Origin: "https://lyriks.ryanhuang.work" });
     expect(Object.fromEntries(kept)).toEqual({ golph: { plays: 2, people: 2 }, lyriks: { plays: 1, people: 1 } });
+  });
+
+  it("counts for Golph on a game site too, which hears that it counted", async () => {
+    const { kept, use } = open();
+    const answer = await use("/golph", { play: true, person: true }, { Origin: GAME_SITE });
+    expect(answer.status).toBe(204);
+    expect(answer.headers.get("Access-Control-Allow-Origin")).toBe(GAME_SITE);
+    expect((await use("/powwow", { play: true }, { Origin: GAME_SITE })).status).toBe(403);
+    expect((await use("/golph", { play: true }, { Origin: "https://crazygames.com.example.com" })).status).toBe(403);
+    expect((await use("/golph", { play: true }, { Origin: "https://notcrazygames.com" })).status).toBe(403);
+    expect(Object.fromEntries(kept)).toEqual({ golph: { plays: 1, people: 1 } });
   });
 
   it("does not count for another site, a flood from one address, an unknown project or a message without a use", async () => {
