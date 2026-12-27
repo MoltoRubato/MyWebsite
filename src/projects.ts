@@ -137,13 +137,19 @@ export function startHTML(it: ProjectItem): string {
   return `<div class="pj-start">${mainButton(it)}${it.link ? outLink(it, "pj-press") : ""}</div>`;
 }
 
-/** One project's words and its second action, beside the screen. */
-export function projectHTML(it: ProjectItem): string {
+/** How often each project was used, by its id. One that is not in it has no number to show yet. */
+export type Numbers = Record<string, number>;
+
+const inWords = (n: number): string => n.toLocaleString("en-AU");
+
+/** One project's words, how often it was used and its second action, beside the screen. */
+export function projectHTML(it: ProjectItem, used?: number): string {
   return `
         <div class="pj-card" role="tabpanel" id="pj-${it.id}" aria-labelledby="pj-tab-${it.id}">
           <h3 class="pj-name">${it.h}</h3>
           <p class="pj-kind px-chip">${it.kind}</p>
-          <p class="pj-desc">${it.p.replace(/\S+-\S+/g, "<span>$&</span>")}</p>
+          <p class="pj-desc">${it.p.replace(/\S+-\S+/g, "<span>$&</span>")}</p>${used ? `
+          <p class="pj-count px-lcd"><i aria-hidden="true"></i><b>${inWords(used)}</b> ${it.counts}</p>` : ""}
           <div class="pj-acts${it.link ? " pj-visit" : ""}">${outLink(it, "pj-out px-btn")}</div>
         </div>`;
 }
@@ -157,7 +163,7 @@ function cartHTML(it: ProjectItem): string {
 }
 
 /** The shelf comes before the main buttons, so that Tab goes from the cartridge that was picked to its screen. */
-export function projectsHTML(items: ProjectItem[]): string {
+export function projectsHTML(items: ProjectItem[], numbers: Numbers = {}): string {
   return `
       <div class="pj">
         <div class="pj-tv">
@@ -173,7 +179,7 @@ export function projectsHTML(items: ProjectItem[]): string {
           <div class="pj-deck" aria-hidden="true">${items.map(() => "<i></i>").join("")}</div>
         </div>
         ${items.map(startHTML).join("")}
-        <div class="pj-bar">${items.map(projectHTML).join("")}</div>
+        <div class="pj-bar">${items.map((it) => projectHTML(it, numbers[it.id])).join("")}</div>
       </div>`;
 }
 
@@ -205,6 +211,14 @@ const SWIPE = 40; // px
 const CLOSE_MS = 180; // the window is gone (ui.css winShut)
 const GROW_MS = 440, SHRINK_MS = 400; // the screen on its way to the whole window, and back
 const EASE = "cubic-bezier(.32,.72,0,1)"; // = --motion-ease-drawer in ui.css
+
+/** The numbers go up in the open window. One that is new comes the next time it opens, so that no words move. */
+export function showNumbers(root: HTMLElement, numbers: Numbers): void {
+  for (const [id, used] of Object.entries(numbers)) {
+    const el = root.querySelector(`#pj-${id} .pj-count b`);
+    if (el) el.textContent = inWords(used);
+  }
+}
 
 export interface Console {
   /** A key pressed anywhere in the window. */

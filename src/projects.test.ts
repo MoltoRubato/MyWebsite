@@ -95,6 +95,15 @@ describe("the clip on the screen", () => {
   });
 });
 
+describe("how often a project was used", () => {
+  it("stands beside its words once there is a number to show, and is not there before", () => {
+    const html = projectsHTML(items, { golph: 1240 });
+    expect(html.replace(/<[^>]+>/g, "")).toContain("1,240 plays");
+    expect(html.match(/pj-count/g)).toHaveLength(1);
+    expect(projectsHTML(items)).not.toContain("pj-count");
+  });
+});
+
 describe("the screen as a button", () => {
   const screens = items.map(startHTML);
 
