@@ -145,7 +145,6 @@ export interface GameApi {
 export interface Owner {
   name: string;
   email: string;
-  phone: string;
   phoneIntl: string;
   phoneDisplay: string;
   linkedin: string;
