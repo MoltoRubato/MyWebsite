@@ -6,7 +6,9 @@ import worker, { type Env, type Sum, Tally } from "./worker";
 const GOLPH = "https://golph.ryanhuang.work";
 const SITE = "https://ryanhuang.work";
 /** Where the game sites keep the files of a game. */
-const GAME_SITES = ["https://golph.game-files.crazygames.com", "https://item-cdn.y8.com"];
+const CRAZYGAMES = "https://golph.game-files.crazygames.com";
+const Y8 = "https://item-cdn.y8.com";
+const ITCH = "https://html-classic.itch.zone";
 const KEY = "owner-key";
 
 /** The Worker with its store in memory. `showFrom` is the smallest number that the public gets to see. */
@@ -45,15 +47,18 @@ describe("a use of a project", () => {
     expect(Object.fromEntries(kept)).toEqual({ golph: { plays: 2, people: 2 }, lyriks: { plays: 1, people: 1 } });
   });
 
-  it.each(GAME_SITES)("counts for Golph on %s too, which hears that it counted", async (site) => {
+  it.each([["golph", CRAZYGAMES], ["golph", Y8], ["golph", ITCH], ["powwow", ITCH]])("counts for %s on %s too, which hears that it counted", async (game, site) => {
     const { kept, use } = open();
-    const answer = await use("/golph", { play: true, person: true }, { Origin: site });
+    const answer = await use(`/${game}`, { play: true, person: true }, { Origin: site });
     expect(answer.status).toBe(204);
     expect(answer.headers.get("Access-Control-Allow-Origin")).toBe(site);
-    expect((await use("/powwow", { play: true }, { Origin: site })).status).toBe(403);
-    expect((await use("/golph", { play: true }, { Origin: "https://crazygames.com.example.com" })).status).toBe(403);
-    expect((await use("/golph", { play: true }, { Origin: "https://notcrazygames.com" })).status).toBe(403);
-    expect(Object.fromEntries(kept)).toEqual({ golph: { plays: 1, people: 1 } });
+    expect(Object.fromEntries(kept)).toEqual({ [game]: { plays: 1, people: 1 } });
+  });
+
+  it.each([["powwow", CRAZYGAMES], ["lyriks", ITCH], ["golph", "https://crazygames.com.example.com"], ["golph", "https://notcrazygames.com"], ["powwow", "https://itch.zone.example.com"]])("does not count for %s on %s", async (project, site) => {
+    const { kept, use } = open();
+    expect((await use(`/${project}`, { play: true }, { Origin: site })).status).toBe(403);
+    expect(kept.size).toBe(0);
   });
 
   it("does not count for another site, a flood from one address, an unknown project or a message without a use", async () => {

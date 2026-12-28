@@ -24,7 +24,7 @@ export interface Project {
   name: string;
   /** The page that may count for it. */
   site: string;
-  /** The game sites that run it too: a subdomain for each game on CrazyGames, one for all games on Y8. */
+  /** The game sites that run it too: a subdomain for each game on CrazyGames, one for all games on Y8 and on itch.io. */
   gameSite?: RegExp;
   /** What one play is. */
   unit: string;
@@ -32,8 +32,8 @@ export interface Project {
   before?: { plays: number; from: string; to: string };
 }
 const PROJECTS: Project[] = [
-  { id: "golph", name: "Golph", site: "https://golph.ryanhuang.work", gameSite: /^https:\/\/[\w.-]+\.(crazygames|y8)\.com$/, unit: "play" },
-  { id: "powwow", name: "POW WOW", site: "https://powwow.ryanhuang.work", unit: "fight" },
+  { id: "golph", name: "Golph", site: "https://golph.ryanhuang.work", gameSite: /^https:\/\/[\w.-]+\.((crazygames|y8)\.com|itch\.zone)$/, unit: "play" },
+  { id: "powwow", name: "POW WOW", site: "https://powwow.ryanhuang.work", gameSite: /^https:\/\/[\w.-]+\.itch\.zone$/, unit: "fight" },
   { id: "lyriks", name: "Lyriks", site: "https://lyriks.ryanhuang.work", unit: "download" },
   { id: "site", name: "ryanhuang.work", site: "https://ryanhuang.work", unit: "visit", before: { plays: 370, from: "30 June", to: "27 December" } },
 ];
