@@ -5,8 +5,8 @@ import worker, { type Env, type Sum, Tally } from "./worker";
 
 const GOLPH = "https://golph.ryanhuang.work";
 const SITE = "https://ryanhuang.work";
-/** Where a game site keeps the files of a game: a subdomain of its own for each one. */
-const GAME_SITE = "https://golph.game-files.crazygames.com";
+/** Where the game sites keep the files of a game. */
+const GAME_SITES = ["https://golph.game-files.crazygames.com", "https://item-cdn.y8.com"];
 const KEY = "owner-key";
 
 /** The Worker with its store in memory. `showFrom` is the smallest number that the public gets to see. */
@@ -45,12 +45,12 @@ describe("a use of a project", () => {
     expect(Object.fromEntries(kept)).toEqual({ golph: { plays: 2, people: 2 }, lyriks: { plays: 1, people: 1 } });
   });
 
-  it("counts for Golph on a game site too, which hears that it counted", async () => {
+  it.each(GAME_SITES)("counts for Golph on %s too, which hears that it counted", async (site) => {
     const { kept, use } = open();
-    const answer = await use("/golph", { play: true, person: true }, { Origin: GAME_SITE });
+    const answer = await use("/golph", { play: true, person: true }, { Origin: site });
     expect(answer.status).toBe(204);
-    expect(answer.headers.get("Access-Control-Allow-Origin")).toBe(GAME_SITE);
-    expect((await use("/powwow", { play: true }, { Origin: GAME_SITE })).status).toBe(403);
+    expect(answer.headers.get("Access-Control-Allow-Origin")).toBe(site);
+    expect((await use("/powwow", { play: true }, { Origin: site })).status).toBe(403);
     expect((await use("/golph", { play: true }, { Origin: "https://crazygames.com.example.com" })).status).toBe(403);
     expect((await use("/golph", { play: true }, { Origin: "https://notcrazygames.com" })).status).toBe(403);
     expect(Object.fromEntries(kept)).toEqual({ golph: { plays: 1, people: 1 } });
