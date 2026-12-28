@@ -43,7 +43,7 @@ export const CONTENT: Content = {
         p: "Built a secure document parser for a fintech platform, automating document extraction and verification to support faster approvals and early access to funds." },
       { company: "Lyra", role: "Forward Deployed Engineer", logo: asset("assets/logos/lyra.jpeg"), period: "Feb 2026 – Present", accent: "#6c5ce7",
         p: "Founding engineer for Silicon Valley startups." },
-      { company: "CSIRO", role: "Software Engineer", logo: asset("assets/logos/csiro.jpeg"), period: "Jan 2026 – Mar 2026", accent: "#00a9ce",
+      { company: "CSIRO", role: "Software Engineer", logo: asset("assets/logos/csiro.jpeg"), period: "Dec 2025 – Mar 2026", accent: "#00a9ce",
         p: "Built an AI-powered climate projection platform." },
       { company: "Deloitte", role: "Software Engineer", logo: asset("assets/logos/deloitte.jpeg"), period: "Nov 2025 – Dec 2025", accent: "#86bc25",
         p: "Digital Workplace (DWP) team." },
