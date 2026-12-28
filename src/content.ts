@@ -9,9 +9,8 @@ export const CONTENT: Content = {
   owner: {
     name: "Kerui (Ryan) Huang",
     email: "ryanhuang1234567890@gmail.com",
-    phone: "0481971130",
     phoneIntl: "+61481971130",
-    phoneDisplay: "0481 971 130",
+    phoneDisplay: "+61 481 971 130",
     linkedin: "https://www.linkedin.com/in/kerui-huang/",
     instagram: "https://www.instagram.com/itsryianx/",
     github: "https://github.com/MoltoRubato",
