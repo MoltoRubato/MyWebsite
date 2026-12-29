@@ -506,7 +506,7 @@
 @keyframes gbSeal{from{opacity:0;transform:rotate(10deg) scale(1.8)}}
 .gb-row-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;line-height:16px}
 .gb-row-name{font-family:'Silkscreen',monospace;font-size:12px;line-height:16px;color:var(--ui-gold-ink);overflow-wrap:anywhere}
-.gb-row-when{font-size:11px;line-height:16px;color:var(--ui-ink-soft);flex:none}
+.gb-row-status{font-size:11px;line-height:16px;color:var(--ui-ink-soft);flex:none}
 .gb-row-msg{margin:4px 0 0;font-size:15px;line-height:22px;color:var(--ui-ink);overflow-wrap:anywhere}
 .gb-form{display:flex;flex-direction:column;gap:12px}
 .gb-field{display:flex;flex-direction:column;gap:6px;position:relative;

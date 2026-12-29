@@ -25,7 +25,6 @@ interface OpenOpts {
 interface Entry {
   name: string;
   msg: string;
-  ts: number;
 }
 
 const API = "/api/guestbook";
@@ -172,9 +171,9 @@ function mockEntries(): Entry[] {
     saved = [];
   }
   const seed: Entry[] = [
-    { name: "Mimi", msg: "woof (translated: great snacks)", ts: Date.now() - 86400e3 * 3 },
-    { name: "Drod", msg: "I live here and I STILL signed it. Beat that.", ts: Date.now() - 86400e3 * 2 },
-    { name: "a pigeon", msg: "window was open. nice place. left a feather as tip", ts: Date.now() - 86400e3 },
+    { name: "Mimi", msg: "woof (translated: great snacks)" },
+    { name: "Drod", msg: "I live here and I STILL signed it. Beat that." },
+    { name: "a pigeon", msg: "window was open. nice place. left a feather as tip" },
   ];
   return [...saved, ...seed];
 }
@@ -217,15 +216,6 @@ function note(text: string): HTMLElement {
   return n;
 }
 
-function timeAgo(ts: number): string {
-  const s = Math.max(0, (Date.now() - ts) / 1000);
-  if (s < 60) return "just now";
-  if (s < 3600) return Math.floor(s / 60) + "m ago";
-  if (s < 86400) return Math.floor(s / 3600) + "h ago";
-  if (s < 86400 * 30) return Math.floor(s / 86400) + "d ago";
-  return new Date(ts).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-}
-
 /** All user text lands via textContent — never innerHTML. */
 function entryRow(e: Entry, pending = false): HTMLElement {
   const row = document.createElement("div");
@@ -235,10 +225,13 @@ function entryRow(e: Entry, pending = false): HTMLElement {
   const name = document.createElement("span");
   name.className = "gb-row-name";
   name.textContent = e.name;
-  const when = document.createElement("span");
-  when.className = "gb-row-when";
-  when.textContent = pending ? "signing…" : timeAgo(e.ts);
-  head.append(name, when);
+  head.append(name);
+  if (pending) {
+    const status = document.createElement("span");
+    status.className = "gb-row-status";
+    status.textContent = "signing…";
+    head.append(status);
+  }
   const msg = document.createElement("p");
   msg.className = "gb-row-msg";
   msg.textContent = e.msg;
@@ -303,7 +296,7 @@ async function submit(): Promise<void> {
   btn.disabled = true;
   uiSound("ui-pen", { volume: 0.3 });
   // optimistic: show your line in the book immediately
-  const entry: Entry = { name, msg, ts: Date.now() };
+  const entry: Entry = { name, msg };
   showView("read");
   const page = document.getElementById("gbRead");
   const row = entryRow(entry, true);
@@ -332,10 +325,10 @@ async function submit(): Promise<void> {
     if (mockMode) {
       // dev mock: no moderation queue, treat as instantly approved
       row.classList.remove("pending");
-      row.querySelector(".gb-row-when")!.textContent = "just now";
+      row.querySelector(".gb-row-status")!.remove();
     } else {
       // real backend holds it for approval — keep the row pending
-      row.querySelector(".gb-row-when")!.textContent = "awaiting approval";
+      row.querySelector(".gb-row-status")!.textContent = "awaiting approval";
       page?.prepend(note("Signed! Ryan checks every page before it goes in the book — yours is on his desk."));
     }
     try {
