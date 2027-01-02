@@ -1,8 +1,9 @@
 /* ============================================================
    numbers.ryanhuang.work — how often people use the projects.
    Golph tells it when a round gets its first shot, POW WOW when a
-   fight gets its first punch, the Lyriks page when somebody clicks a
-   download, and ryanhuang.work when somebody enters its world:
+   fight gets its first punch, the Lyriks page and the Typesay page when
+   somebody clicks a download, and ryanhuang.work when somebody enters
+   its world:
    POST /<project> { play, person }, where `person` is the first time
    in that browser. What stays is two sums for each project, and
    nothing about a visitor.
@@ -35,6 +36,7 @@ const PROJECTS: Project[] = [
   { id: "golph", name: "Golph", site: "https://golph.ryanhuang.work", gameSite: /^https:\/\/[\w.-]+\.((crazygames|y8)\.com|itch\.zone)$/, unit: "play" },
   { id: "powwow", name: "POW WOW", site: "https://powwow.ryanhuang.work", gameSite: /^https:\/\/[\w.-]+\.itch\.zone$/, unit: "fight" },
   { id: "lyriks", name: "Lyriks", site: "https://lyriks.ryanhuang.work", unit: "download" },
+  { id: "typesay", name: "Typesay", site: "https://typesay.ryanhuang.work", unit: "download" },
   { id: "site", name: "ryanhuang.work", site: "https://ryanhuang.work", unit: "visit", before: { plays: 370, from: "30 June", to: "27 December" } },
 ];
 
